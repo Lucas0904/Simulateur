@@ -60,7 +60,7 @@ export class Hub {
     if (u.s >= v.L - .3) { this.stop(`Repoussage terminé, frein de parc serré. Suis la ligne verte jusqu'à la piste ${this.pisteDepart()}.`); this.a.poste = null; this.but = { rwy: this.pisteDepart() }; this.r = null; this.t = 0; }
   }
   gene(u) { // avion derrière
-    const v = u.voie; for (const o of this.a.trafic.avions) { if (o.phase === 'parking' || o.haut > 40) continue; for (let s = 10; s < 70; s += 12) { const p = v.en(Math.min(v.L, u.s + s)); if (Math.hypot(o.X - p[0], o.Z - p[1]) < 42 && u.s + s < v.L + 40) return o; } } return null;
+    const v = u.voie; for (const o of this.a.trafic.avions) { if (o.phase === 'parking' || o.haut > 40 || !o.champ || o.champ !== this.a.trafic.C) continue; for (let s = 10; s < 70; s += 12) { const p = v.en(Math.min(v.L, u.s + s)); if (Math.hypot(o.X - p[0], o.Z - p[1]) < 42 && u.s + s < v.L + 40) return o; } } return null;
   }
 
   // --- guidage
