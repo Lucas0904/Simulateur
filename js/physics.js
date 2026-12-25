@@ -20,7 +20,7 @@ export class Flight {
     this.gear = 1; this.gearPos = 1;
     this.spoil = 0; this.spoilPos = 0; this.armed = false;
     this.park = true; this.trim = 0; this.reverse = 0; this.ab = 0;
-    this.eng = spec.engines.map(() => ({ n: 0.0, on: true, T: 0, fail: false }));
+    this.eng = spec.engines.map(() => ({ n: 0.0, on: true, T: 0, fail: false, r: 1, dem: 0 }));
     this.fuel = spec.fuel * (spec.fuel0 || 0.5);
     this.sf = { e: 0, a: 0, r: 0 };   // gouvernes réelles (-1..1)
     this.iq = 0; this.ip = 0;
@@ -32,7 +32,7 @@ export class Flight {
     this.stall = 0; this.overspeed = false; this.freeze = false;
     this.derive();
   }
-  get mass() { return this.s.empty + this.s.payload + this.fuel; }
+  get mass() { return this.s.empty + (this.payload ?? this.s.payload) + this.fuel; }
   get lat() { return (2 * Math.atan(Math.exp(this.y / 6378137)) - Math.PI / 2) * DEG; }
   get lon() { return this.x / 6378137 * DEG; }
 
@@ -298,6 +298,7 @@ export class Flight {
     let flow = 0;
     this.eng.forEach((en, k) => {
       const E = s.engines[k];
+      if (en.dem) { en.dem += dt / (E.type === 'jet' ? 24 : E.type === 'turboprop' ? 18 : 2.2); en.r = Math.min(1, en.dem); if (en.dem >= 1) { en.on = true; en.n = 0; en.dem = 0; } } else if (en.on && this.fuel > 0) en.r = 1; else en.r *= Math.exp(-dt / (E.type === 'piston' ? .7 : 7)); // r : rotation, 1 au ralenti
       const has = this.fuel > 0 && en.on && !en.fail;
       const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);

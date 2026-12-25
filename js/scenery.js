@@ -60,10 +60,10 @@ export class Grass { // grille de touffes qui suit l'avion au sol
       #include <colorspace_fragment>
       }` })); this.m.frustumCulled = false; scene.add(this.m);
   }
-  update(mx, my, agl, flat) { // agl : hauteur de la caméra
+  update(mx, my, agl, flat, dur) { // agl : hauteur de la caméra
     if (!this.n) return; this.m.visible = agl < 14; if (!this.m.visible) return; const sc = scaleAt(my), n = this.n, c = this.c / sc, gx = Math.floor(mx / c), gy = Math.floor(my / c), o = [0, 0, 0]; this.bx = this.bx ?? mx; this.by = this.by ?? my; if (Math.hypot(mx - this.bx, my - this.by) * sc > 3000) { this.bx = mx; this.by = my; this.id.fill(undefined); }
     this.m.position.set((this.bx - mx) * sc, 0, -(this.by - my) * sc); let ch = 0; const lin = v => v ** 2.2;
-    for (let j = 0; j < n && ch < 900; j++) for (let i = 0; i < n; i++) { const X = gx - (n >> 1) + i, Y = gy - (n >> 1) + j, k = ((Y % n + n) % n) * n + (X % n + n) % n, id = X * 4e6 + Y; if (this.id[k] === id) continue; const h = Math.abs(Math.sin(X * 12.9898 + Y * 78.233) * 43758.5453) % 1, h2 = h * 97 % 1, wx = (X + h) * c, wy = (Y + h2) * c; let H = 0; if (this.pick.at(wx, wy, o)) { const g = o[1] - Math.max(o[0] * .97, o[2]); if (g > .012 && !flat.onRunway(wx, wy)) H = .07 + h2 * .1; this.id[k] = id; } this.pos.setXYZW(k, (wx - this.bx) * sc, H ? this.t.height(wx, wy) - .01 : 0, -(wy - this.by) * sc, H); this.col.setXYZ(k, lin(o[0]) * 1.05, lin(o[1]) * 1.1, lin(o[2])); ch++; }
+    for (let j = 0; j < n && ch < 900; j++) for (let i = 0; i < n; i++) { const X = gx - (n >> 1) + i, Y = gy - (n >> 1) + j, k = ((Y % n + n) % n) * n + (X % n + n) % n, id = X * 4e6 + Y; if (this.id[k] === id) continue; const h = Math.abs(Math.sin(X * 12.9898 + Y * 78.233) * 43758.5453) % 1, h2 = h * 97 % 1, wx = (X + h) * c, wy = (Y + h2) * c; let H = 0; if (this.pick.at(wx, wy, o)) { const g = o[1] - Math.max(o[0] * .97, o[2]); if (g > .012 && !flat.onRunway(wx, wy) && !(dur && dur.bitume(wx, wy))) H = .07 + h2 * .1; this.id[k] = id; } this.pos.setXYZW(k, (wx - this.bx) * sc, H ? this.t.height(wx, wy) - .01 : 0, -(wy - this.by) * sc, H); this.col.setXYZ(k, lin(o[0]) * 1.05, lin(o[1]) * 1.1, lin(o[2])); ch++; }
     if (ch) { this.pos.needsUpdate = true; this.col.needsUpdate = true; }
   }
 }

@@ -178,11 +178,11 @@ export class Terrain {
     const S = WORLD / 2 ** n.z, x0 = n.x * S - WORLD / 2, y0 = WORLD / 2 - n.y * S, hz = this.hzFor(n.z);
     const t = this.best(hz, x0 + S / 2, y0 - S / 2, true); if (!t) return false;
     const W = N + 1, C = W * W + 4 * W, pos = n.pos || new Float32Array(C * 3), nr = n.nr || new Float32Array(C * 3), raw = n.raw || new Float32Array(C);
-    const flats = this.flat ? this.flat.near(x0, y0 - S, x0 + S, y0) : null, sc = scaleAt(y0 - S / 2), cell = S * sc / N;
+    const flats = this.flat ? this.flat.near(x0, y0 - S, x0 + S, y0) : null, aire = !!this.flat && S < 60000 && this.flat.touche(x0, y0 - S, x0 + S, y0), sc = scaleAt(y0 - S / 2), cell = S * sc / N;
     const E = new Float32Array((W + 2) * (W + 2)); let mn = 1e9, mx = -1e9;
     for (let j = -1; j <= W; j++) for (let i = -1; i <= W; i++) {
       const px = x0 + i / N * S, py = y0 - j / N * S; let h = this.sample(t, px, py); const r = h; h = Math.max(0, h);
-      if (flats && flats.length) { h = this.flat.apply(px, py, h, flats); if (cell < 60) for (const r of flats) { const q = ((px - r.x0) * r.dx + (py - r.y0) * r.dy) / r.L2; if (q > -.0005 && q < 1.0005 && Math.abs((px - r.x0) * r.dy - (py - r.y0) * r.dx) / Math.sqrt(r.L2) * r.s < r.w / 2 + .3) { h -= .06 + Math.min(.5, cell * .02); break; } } } // creusé sous la piste, qui a son propre maillage
+      if (flats && (flats.length || aire)) { h = this.flat.apply(px, py, h, flats); if (cell < 60) for (const r of flats) { const q = ((px - r.x0) * r.dx + (py - r.y0) * r.dy) / r.L2; if (q > -.0005 && q < 1.0005 && Math.abs((px - r.x0) * r.dy - (py - r.y0) * r.dx) / Math.sqrt(r.L2) * r.s < r.w / 2 + .3) { h -= .06 + Math.min(.5, cell * .02); break; } } } // creusé sous la piste, qui a son propre maillage
       E[(j + 1) * (W + 2) + i + 1] = h;
       if (i >= 0 && j >= 0 && i < W && j < W) { const k = j * W + i; pos[k * 3] = i / N; pos[k * 3 + 1] = h; pos[k * 3 + 2] = j / N; raw[k] = h > 0.5 ? 1 : r; mn = Math.min(mn, h); mx = Math.max(mx, h); }
     }

@@ -35,17 +35,19 @@ export class Cameras {
 
   // --- gestes
   bind(cv) {
-    const app = this.app, pts = new Map(); let tap = null, last = null, hold = 0, multi = false, vt = 0;
+    const app = this.app, pts = new Map(); let tap = null, last = null, hold = 0, multi = false, vt = 0, tch = false;
     const stopHold = () => { clearTimeout(hold); hold = 0; };
     cv.addEventListener('pointerdown', e => {
       pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
       if (app.phase !== 'fly') return;
-      this.v.a = this.v.e = 0; stopHold(); if (pts.size > 1) { multi = true; tap = null; return; }
+      this.v.a = this.v.e = 0; stopHold(); if (pts.size > 1) { multi = true; tap = null; if (tch) app.tch.lache(); tch = false; return; }
+      if (this.view === 'cockpit' && !app.paused && !document.body.classList.contains('clean') && app.tch.debut(e.clientX, e.clientY)) { tch = true; tap = null; multi = false; return; }
       multi = false; tap = { x: e.clientX, y: e.clientY, t: e.timeStamp };
       hold = setTimeout(() => { tap = null; app.ui.photo(); }, 650);
     });
     cv.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId); if (!p) return; const x = e.clientX, y = e.clientY, dx = x - p[0], dy = y - p[1];
+      if (tch) { if (app.tch.bouge(x, y)) { p[0] = x; p[1] = y; return; } tch = false; }
       if (tap && Math.hypot(x - tap.x, y - tap.y) > 9) { tap = null; stopHold(); }
       if (app.phase !== 'fly') { app.orb.a -= dx * .006; app.orb.e = clamp(app.orb.e + dy * .004, -.05, 1.45); p[0] = x; p[1] = y; return; }
       if (tap) return; // petit tremblement du doigt : on attend un vrai glissement
@@ -59,7 +61,7 @@ export class Cameras {
       p[0] = x; p[1] = y;
     });
     const up = e => {
-      if (!pts.delete(e.pointerId)) return; stopHold(); if (app.phase !== 'fly') return;
+      if (!pts.delete(e.pointerId)) return; stopHold(); if (tch) { tch = false; if (e.type === 'pointercancel') app.tch.lache(); else app.tch.fin(); return; } if (app.phase !== 'fly') return;
       if (e.timeStamp - (this.vt || 0) > 60 || multi) this.v.a = this.v.e = 0; if (!pts.size) multi = false;
       if (!tap || e.type === 'pointercancel') return; const d = last && e.timeStamp - last.t < 380 && Math.hypot(tap.x - last.x, tap.y - last.y) < 60; tap.t = e.timeStamp;
       if (d) { last = null; this.reset(); app.ui.toast('Vue de départ', 0, 900); } else { last = tap; if (document.body.classList.contains('clean')) app.ui.photo(); else { app.ui.closePanel(); document.getElementById('cams').hidden = true; } } tap = null;
