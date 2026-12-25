@@ -19,6 +19,7 @@ import { Ecran } from './ecran.js';
 import { Cameras } from './cameras.js';
 import { Replay } from './replay.js';
 import { Trace } from './trace.js';
+import { Trafic } from './trafic.js';
 import { Controls } from './controls.js';
 import { WX } from './content.js';
 import { BR } from './brume.js';
@@ -32,7 +33,7 @@ const $ = i => document.getElementById(i), store = { get(k, d) { try { return JS
 const h0 = (w, h) => h > w && w < 1100; // écran debout : le jeu se met en pause
 class App {
   constructor() {
-    this.set = Object.assign({ quality: 1, sens: 1, assist: true, sound: true, voice: true, ctl: 'stick', buildings: true, inst: 'ecrans', top: 'auto' }, store.get('set', {})); this.store = store; this.q = new URLSearchParams(location.search);
+    this.set = Object.assign({ quality: 1, sens: 1, assist: true, sound: true, voice: true, ctl: 'stick', buildings: true, trafic: true, inst: 'ecrans', top: 'auto' }, store.get('set', {})); this.store = store; this.q = new URLSearchParams(location.search);
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, stencil: true, powerPreference: 'high-performance' }); $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.set.quality) { this.set.quality--; store.set('set', this.set); } $('load').classList.remove('off'); this.prog("L'appareil a manqué de mémoire. Je relance avec des graphismes plus légers…", 100); setTimeout(() => location.reload(), 2200); }); r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; this.pr = Math.min(devicePixelRatio || 1, 2) * [.7, .85, 1][this.set.quality];
     this.world = new THREE.Scene(); this.near = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 2, 330000); this.cam2 = new THREE.PerspectiveCamera(60, 1, .05, 600);
     this.terrain = new Terrain(this.world, [.62, .82, 1][this.set.quality]); this.sky = new Sky(this.world, this.terrain); this.bld = new Buildings(this.world, this.terrain, this.set.quality / 2); this.grass = new Grass(this.world, this.terrain, this.set.quality / 2);
@@ -48,7 +49,7 @@ class App {
   }
   async init() {
     this.prog('Chargement des aérodromes…', 20); const rows = await (await fetch('data/airports.json')).json(); this.aps = parseAirports(rows); this.byId = new Map(this.aps.map(a => [a.id, a]));
-    this.flat = new Flattener(this.aps, this.terrain); this.terrain.flat = this.flat; this.bld.flat = this.flat; this.terrain.onHeight = t => this.flat.resolve(t); this.apv = new AirportView(this.world, this.aps, this.terrain, this.flat); this.resize(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 400); }); for (const ms of [600, 1500, 4000]) setTimeout(() => this.resize(), ms); this.ui = new UI(this); this.online = this.ui.mv.online = new Online(this); if (this.online.link) this.ui.tab = 'ami'; this.bind();
+    this.flat = new Flattener(this.aps, this.terrain); this.terrain.flat = this.flat; this.bld.flat = this.flat; this.terrain.onHeight = t => this.flat.resolve(t); this.apv = new AirportView(this.world, this.aps, this.terrain, this.flat); this.trafic = new Trafic(this); this.resize(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 400); }); for (const ms of [600, 1500, 4000]) setTimeout(() => this.resize(), ms); this.ui = new UI(this); this.online = this.ui.mv.online = new Online(this); if (this.online.link) this.ui.tab = 'ami'; this.bind();
     const L = store.get('last', {}); this.plan = Object.assign({ plane: 'a320', from: 'LFPG', rw: null, to: 'LFMN', start: 'rwy', wx: 'beau', hour: 11, day: Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5) }, L); if (this.plan.to !== this.plan.from) this.plan.to = null; if (!PLANES[this.plan.plane] || !this.byId.has(this.plan.from)) Object.assign(this.plan, { plane: 'a320', from: 'LFPG' });
     this.preview(); this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); this.ui.home(); await this.wait(9000); $('load').classList.add('off');
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
@@ -118,6 +119,13 @@ class App {
     this.cams.bind($('gl'));
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.phase === 'fly' && !this.paused && !this.over) this.ui.pause(); });
   }
+  murs() { // collision avec un bâtiment : nez, ailes, queue et ventre
+    const f = this.f, d = f.d; if (f.crashed || d.agl > 220 || f.time < 1 || !this.set.buildings || d.gs < .5) return; const s = f.s, sc = scaleAt(f.y), v = this.hv = this.hv || new THREE.Vector3(), lx = s.b / 2 * .97;
+    for (const p of this.hp && this.hp.id === s.id ? this.hp : (this.hp = Object.assign([[0, .3, -s.L * .46], [0, .3, 0], [0, .3, s.L * .44], [lx, .3, s.L * .04], [-lx, .3, s.L * .04], [lx * .5, .3, 0], [-lx * .5, .3, 0], [0, .3, -s.L * .23], [0, .3, s.L * .22]], { id: s.id }))) {
+      v.set(p[0], p[1], p[2]).applyQuaternion(f.q); const x = f.x + v.x / sc, y = f.y - v.z / sc; if (!this.bld.hit(x, y, f.pos.y + v.y) || this.flat.onRunway(x, y)) continue;
+      if (d.gs < 2.5) { f.vel.set(0, 0, 0); this.thr = 0; f.park = true; this.ui.toast('Tu touches un bâtiment. Recule dans le temps avec « Rembobiner » pour te dégager.', 1); f.x -= Math.sin(d.hdg * RAD) * .6 / sc; f.y -= Math.cos(d.hdg * RAD) * .6 / sc; return; } f.crash(Math.abs(p[0]) > 1 ? "L'aile a touché un bâtiment" : 'Collision avec un bâtiment'); return;
+    }
+  }
   // le manche débraye tout si les deux axes sont tenus, sinon seulement l'axe repris en main
   manche(ap, f, dt) {
     if (ap.full) { if (this.ctl.active) { ap.off(); this.ui.toast('Pilote automatique débrayé au manche', 1); } return; }
@@ -143,12 +151,12 @@ class App {
       const k = this.ctl.read(f.in, dt); if (k) this.thr = clamp(this.thr + k * dt * .5, 0, 1); if (ap.athr) this.thr = f.in.thr; else { const s = f.s; f.in.thr = s.supersonic ? Math.min(1, this.thr / .85) : this.thr; if (f.reverse) f.in.thr = Math.max(this.thr, .55); f.ab = s.supersonic ? smooth(.87, 1, this.thr) : 0; }
       if (ap.on && !ap.land) this.manche(ap, f, dt); if (this.ab && f.onGround && f.touch && f.d.gs > 3 && f.in.thr < .1 | f.reverse) f.in.brake = Math.max(f.in.brake, [0, .3, .55, 1][this.ab]);
       if (this.failAt !== null && f.time > this.failAt) { this.failAt = null; const e = f.eng[Math.floor(Math.random() * f.eng.length)]; e.on = false; this.ui.toast('Panne moteur', 1); }
-      const sub = Math.ceil(this.ts); for (let i = 0; i < sub; i++) { ap.update(dt); f.step(dt); this.trace.add(f); } if (ap.msg) { this.ui.toast(ap.msg); ap.msg = null; } this.hour += dt * this.ts / 3600; this.flightEvents(dt); this.snd.calls(f, ap); this.rep.rec();
+      const sub = Math.ceil(this.ts); for (let i = 0; i < sub; i++) { ap.update(dt); f.step(dt); this.trace.add(f); this.murs(); } if (ap.msg) { this.ui.toast(ap.msg); ap.msg = null; } this.hour += dt * this.ts / 3600; this.flightEvents(dt); this.snd.calls(f, ap); this.rep.rec();
     }
     if (f.freeze || !fly || this.rep.on) f.derive(); this.state(); if (this.fr % 90 === 5 && this.view === 'cockpit') this.terrMap(); this.snd.update(f, this.view, !fly || this.paused && !this.rep.on || this.rep.on && !this.rep.go, this);
     this.met.update(dt, run); this.cams.update(dt); const sc = scaleAt(f.y), c = this.cam, alt = c.position.y; sunDir(this.day, this.hour, f.lat, f.lon, this.sd = this.sd || new THREE.Vector3()); this.terrain.brume.update(this, f.x, f.y, sc, this.wx, alt, dt); this.sky.flash = this.met.flash; this.sky.setTime(this.sd, this.wx, alt); this.terrain.uni.uTime.value = this.t; this.terrain.uni.uSnow.value = this.met.blanc > .02 ? lerp(1500, -900, this.met.blanc) : this.day < 100 || this.day > 330 ? 1500 : this.day < 140 || this.day > 300 ? 2100 : 2900;
     const agl = Math.max(1, alt - f.d.gnd); c.near = clamp(agl * .12, .8, 60); c.updateProjectionMatrix(); this.terrain.update(f.x, f.y, c, alt); this.apv.update(f.x, f.y, c.position); this.apv.uni.uPx.value = this.r.domElement.height / 2 / Math.tan(c.fov * RAD / 2); this.apv.uni.uLight.value = Math.max(this.sky.night, this.wx.vis < 9000 || this.wx.fog ? .8 : 0, this.wx.cover > .9 ? .45 : 0); if (this.set.buildings) this.bld.update(f.x, f.y, f.d.agl, c); this.bld.trees.uni.uWinter.value = this.day < 100 || this.day > 325 ? 1 : 0; this.grass.update(f.x, f.y, agl, this.flat); if (this.S.wind) this.apv.wind(this.S.wind.d, this.S.wind.v, this.t); this.sky.updateClouds(f.x, f.y, sc, this.wx, c.position, run ? dt : 0);
-    this.near2(dt, fly); this.shadow(); this.terrain.uni.uShF.value = this.trans(f.d.gnd) ** 1.5; { const U = this.terrain.uni.uWet; U.value = lerp(U.value, this.env.wet ? 1 : 0, .02); } this.online.frame(dt);
+    this.trafic.update(dt, run || this.phase === 'home'); this.near2(dt, fly); this.shadow(); this.terrain.uni.uShF.value = this.trans(f.d.gnd) ** 1.5; { const U = this.terrain.uni.uWet; U.value = lerp(U.value, this.env.wet ? 1 : 0, .02); } this.online.frame(dt);
     const r = this.r; r.clear(); r.render(this.world, c); if (fly && this.view === 'cockpit') (this.pb = this.pb || new PareBrise()).draw(r, this, run ? dt : 0, alt < this.wx.base + 200 ? this.wx.rain : 0, alt < this.wx.base + 200 ? this.wx.snow : 0); r.clearDepth(); r.toneMapping = this.model.fg ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1.05; r.render(this.near, this.cam2); r.toneMapping = THREE.NoToneMapping;
     if (fly && this.fr % 3 === 0) this.ui.tick(); this.adapt(raw);
   }

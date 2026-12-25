@@ -1,6 +1,6 @@
 # Simulateur France
 
-Simulateur de vol pour iPad : la France en relief réel, avec photos aériennes et bâtiments 3D de l'IGN, 897 aérodromes, six avions et dix missions.
+Simulateur de vol pour iPad : la France en relief réel, avec photos aériennes et bâtiments 3D de l'IGN, trafic aérien au sol et en vol, 897 aérodromes, six avions et dix missions.
 
 **Jouer** : https://lucas0904.github.io/Simulateur/
 
@@ -32,5 +32,5 @@ Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 - `assets/sol/` : textures d'arbres et d'herbe tirées de FlightGear (fgdata), GPL-2.0.
 
 ## Données
-Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes : OurAirports. Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
+Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes : OurAirports. Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
 Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.
