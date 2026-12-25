@@ -117,25 +117,29 @@ export class Atc {
   avions() { // avions du trafic et amis en ligne, sous la même forme
     const a = this.a, L = []; if (a.trafic && a.trafic.avions) L.push(...a.trafic.avions); if (a.online && a.online.F) for (const f of a.online.F.values()) if (f.pos && f.fly) { const v = f.pos.v; L.push({ id: 'ami-' + f.id, cs: { nom: f.name, num: '' }, type: f.plane, x: f.pos.x, y: f.pos.y, alt: f.pos.h, hdg: wrap360(Math.atan2(v.x, -v.z) / RAD), gs: Math.hypot(v.x, v.z), vs: v.y, sol: f.pos.g, ami: 1 }); } return L;
   }
+  get vol() { return this.on && this.a.phase !== 'home'; } // le joueur est en vol, pas sur l'écran d'accueil
+  heure() { const t = this.a.trafic && this.a.trafic.t; return typeof t === 'number' ? t : this.t || 0; }
+  tous() { const L = this.avions(); if (this.vol) L.push(this.joueur()); return L; }
   joueur() { const f = this.a.f; return { id: 'moi', type: f.s.id, x: f.x, y: f.y, alt: f.pos.y, hdg: f.d.hdg, gs: f.d.gs, vs: f.d.vs, sol: f.onGround, cs: this.cs }; }
   bout(A, n) { for (const r of A.rw) for (const e of [0, 1]) if ((e ? r.he : r.le) === n) return { r, e }; return null; }
   axe(A, n) { const b = this.bout(A, n); if (!b) return null; const { r, e } = b, h = e ? wrap360(r.hdg + 180) : r.hdg, [x, y] = offset(e ? r.x1 : r.x0, e ? r.y1 : r.y0, h, e ? r.d1 : r.d0); return { x, y, hdg: h, r, e, len: r.len, elev: e ? r.e1 : r.e0, name: n }; }
   rep(t, x, y) { const s = scaleAt(t.y), dx = (x - t.x) * s, dy = (y - t.y) * s, S = Math.sin(t.hdg * RAD), C = Math.cos(t.hdg * RAD); return { a: -(dx * S + dy * C) / NM, xt: (dx * C - dy * S) / NM }; } // a : distance avant le seuil, xt : à droite de l'axe (NM)
   pt(t, a, xt) { const s = scaleAt(t.y), S = Math.sin(t.hdg * RAD), C = Math.cos(t.hdg * RAD); return [t.x + (-a * S + xt * C) * NM / s, t.y + (-a * C - xt * S) * NM / s]; }
   finale(A, n, sauf) { // avions en finale, du plus proche au plus lointain
-    const t = this.axe(A, n); if (!t) return []; return [...this.avions(), this.joueur()].filter(v => v.id !== sauf && !v.sol && !['parking', 'roulage', 'attente'].includes(v.phase)).map(v => ({ v, ...this.rep(t, v.x, v.y) })).filter(q => q.a > -.3 && q.a < 14 && Math.abs(q.xt) < .35 + q.a * .06 && Math.abs(wrap180(q.v.hdg - t.hdg)) < 40 && q.v.alt < t.elev + 400 + q.a * 130).sort((p, q) => p.a - q.a);
+    const t = this.axe(A, n); if (!t) return []; return this.tous().filter(v => v.id !== sauf && !v.sol && !['parking', 'roulage', 'attente', 'depart'].includes(v.phase) && !(v.ap === A.id && v.rwy && v.rwy !== n)).map(v => ({ v, ...this.rep(t, v.x, v.y) })).filter(q => q.a > -.3 && q.a < 14 && Math.abs(q.xt) < .1 + Math.max(0, q.a) * .05 && Math.abs(wrap180(q.v.hdg - t.hdg)) < 40 && q.v.alt < t.elev + 400 + q.a * 130).sort((p, q) => p.a - q.a);
   }
   dessus(A, n, sauf) { // avions sur la piste, ou juste au-dessus
-    const b = this.bout(A, n); if (!b) return []; const r = b.r; return [...this.avions(), this.joueur()].filter(v => { if (v.id === sauf || v.alt > Math.max(r.e0, r.e1) + 60) return false; const t = ((v.x - r.x0) * r.dx + (v.y - r.y0) * r.dy) / r.L2; if (t < -.01 || t > 1.01) return false; return Math.abs((v.x - r.x0) * r.dy - (v.y - r.y0) * r.dx) / Math.sqrt(r.L2) * r.s < r.w / 2 + 25; });
+    const b = this.bout(A, n); if (!b) return []; const r = b.r; return this.tous().filter(v => { if (v.id === sauf || v.alt > Math.max(r.e0, r.e1) + 60) return false; const t = ((v.x - r.x0) * r.dx + (v.y - r.y0) * r.dy) / r.L2; if (t < -.01 || t > 1.01) return false; return Math.abs((v.x - r.x0) * r.dy - (v.y - r.y0) * r.dx) / Math.sqrt(r.L2) * r.s < r.w / 2 + 25; });
   }
-  libre(A, n, type, sauf, marge = 2.4) { // la piste peut-elle servir à un départ ? sinon, pourquoi
-    const o = this.dessus(A, n, sauf); if (o.length) return { non: 'occupee', v: o[0] }; const F = this.finale(A, n, sauf); if (F.length && F[0].a < marge) return { non: 'finale', v: F[0].v, a: F[0].a }; const d = this.dep.get(A.id + n), w = d ? attente(d.type, type) - (this.t - d.t) : 0; return w > 0 ? { non: 'sillage', w, v: d } : { oui: 1 };
+  libre(A, n, type, sauf, marge = 2.4) { // la piste peut-elle servir à un départ ? sinon, pourquoi ; ceux qui attendent derrière ne gênent pas
+    let o = this.dessus(A, n, sauf); if (o.length) { const m = this.dessus(A, n).find(v => v.id === sauf), t = m && this.axe(A, n), a = m && this.rep(t, m.x, m.y).a; if (m) o = o.filter(v => this.rep(t, v.x, v.y).a <= a); } if (o.length) return { non: 'occupee', v: o[0] }; const F = this.finale(A, n, sauf); if (F.length && F[0].a < marge) return { non: 'finale', v: F[0].v, a: F[0].a }; const d = this.dep.get(A.id + n), w = d && d.id !== sauf ? attente(d.type, type) - (this.heure() - d.t) : 0; return w > 0 ? { non: 'sillage', w, v: d } : { oui: 1 };
   }
   permet(v, action) { // règle appliquée aux avions du trafic
-    const A = this.a.byId.get(v.ap), n = v.rwy; if (!A) return true; if (this.urg && this.B === A && action !== 'rouler') return false; if (action === 'repousser' || action === 'rouler' || !n) return true;
-    const k = A.id + n, r = this.res.get(k), t = this.t, moi = this.ph === 'aligne' && this.A === A && this.rwD === n || (this.cl.atterrit && this.B === A && this.rwA === n && this.dist() < 5); if (moi && action !== 'atterrir') return false; if (r && r.id !== v.id && t - r.t < 45) return action === 'atterrir' ? !this.dessus(A, n, v.id).length : false;
-    if (action === 'atterrir') return !this.dessus(A, n, v.id).length; if (action === 'traverser') { const l = this.libre(A, n, v.type, v.id, 1.8); return !!l.oui || l.non === 'sillage'; }
-    const l = this.libre(A, n, v.type, v.id); if (action === 'aligner') { if (l.oui || l.non === 'sillage') { this.res.set(k, { id: v.id, t }); return true; } return false; } if (l.oui) { this.res.set(k, { id: v.id, t }); this.dep.set(k, { t, type: v.type }); return true; } return false;
+    const A = this.a.byId.get(v.ap), n = v.rwy; if (!A) return true; if (this.vol && this.urg && this.B === A && action !== 'rouler') return false; if (action === 'repousser' || action === 'rouler' || !n) return true; if (action === 'traverser') return undefined; // la piste traversée n'est pas v.rwy : le trafic, qui la connaît, juge lui-même
+    const k = A.id + n, r = this.res.get(k), t = this.heure(), moi = this.vol && (this.ph === 'aligne' && this.A === A && this.rwD === n || (this.cl.atterrit && this.B === A && this.rwA === n && this.dist() < 5)); if (moi && action !== 'atterrir') return false; if (r && r.id !== v.id && t - r.t < 45 && action !== 'aligner') return action === 'atterrir' ? !this.dessus(A, n, v.id).length : false;
+    if (action === 'atterrir') return !this.dessus(A, n, v.id).length;
+    const l = this.libre(A, n, v.type, v.id); if (action === 'aligner') { const T = this.axe(A, n), e = o => Math.abs(this.rep(T, o.x, o.y).xt), m = e(v); if (this.avions().some(o => o.id !== v.id && o.ap === v.ap && o.rwy === n && (o.phase === 'aligne' || o.phase === 'attente' && e(o) < m - .01) || o.veut === A.rw.indexOf(T.r) && t - o.w0 > 25)) return false; // un seul aligné, le premier de la file d'abord, et ceux qui attendent de traverser passent
+      if (l.oui || l.non === 'sillage') { this.res.set(k, { id: v.id, t }); return true; } return false; } if (l.oui) { this.res.set(k, { id: v.id, t }); this.dep.set(k, { t, type: v.type, id: v.id }); return true; } return false;
   }
   dist() { const B = this.B, f = this.a.f; return B ? between(f.x, f.y, B.x, B.y).d / NM : 1e3; }
 
@@ -172,7 +176,7 @@ export class Atc {
     if (ph === 'repousse' || ph === 'roulage' || ph === 'attente') this.solPas(q);
     if (ph === 'aligne') {
       if (!c.decolle && this.t > 3 && this.calme() && !air) this.autoriseDecollage();
-      if (air) { this.ph = 'depart'; this.t0 = this.t; this.dep.set(A.id + this.rwD, { t: this.t, type: f.s.id }); if (!c.decolle) { this.file = []; this.due = null; c.decolle = this.rwD; } }
+      if (air) { this.ph = 'depart'; this.t0 = this.t; this.dep.set(A.id + this.rwD, { t: this.heure(), type: f.s.id, id: 'moi' }); if (!c.decolle) { this.file = []; this.due = null; c.decolle = this.rwD; } }
     }
     if (ph === 'depart' && this.calme()) {
       const up = organe(A, 'dep', this.rwD) || organe(A, 'app', this.rwD) || centre(f.lat, f.lon), h = (d.alt - A.elev) / FT;
@@ -187,7 +191,7 @@ export class Atc {
   }
   autoriseDecollage() {
     const A = this.A, n = this.rwD, ctl = this.u.role !== 'auto' && this.u.role !== 'afis', f = this.a.f; if (!ctl) return this.annonceDepart(); const l = this.libre(A, n, f.s.id, 'moi');
-    if (l.oui) { this.res.set(A.id + n, { id: 'moi', t: this.t }); this.ctl([`{i}, ${this.vent()}, piste {r${n}}, autorisé décollage`, `{i}, ${this.vent()}, runway {r${n}}, cleared for take-off`], [`autorisé décollage piste {r${n}}`, `cleared for take-off runway {r${n}}`], () => { this.cl.decolle = n; }); return; }
+    if (l.oui) { this.res.set(A.id + n, { id: 'moi', t: this.heure() }); this.ctl([`{i}, ${this.vent()}, piste {r${n}}, autorisé décollage`, `{i}, ${this.vent()}, runway {r${n}}, cleared for take-off`], [`autorisé décollage piste {r${n}}`, `cleared for take-off runway {r${n}}`], () => { this.cl.decolle = n; }); return; }
     if (this.une('att', 60)) { const T = TYPE[l.v && l.v.type] || 'avion'; this.ctl(l.non === 'sillage' ? [`{i}, maintenez, turbulence de sillage, un ${T} devant vous`, `{i}, hold position, wake turbulence, departing ${T} ahead`] : l.non === 'finale' ? [`{i}, maintenez, un ${T} en finale`, `{i}, hold position, ${T} on final`] : [`{i}, maintenez, piste occupée`, `{i}, hold position, runway occupied`], ['maintenons', 'holding']); }
   }
   bonjourAcc(monte) {
@@ -234,7 +238,7 @@ export class Atc {
     if (!this.av.tour && R.a < 12) { this.av.tour = 1; this.vers(tw, { contact: () => this.appelTour(tw) }); return; }
     if (this.av.tour && !this.av.appel) this.appelTour(tw); if (k !== 'tour') return;
     if (this.av.appel && !c.atterrit) {
-      const o = this.dessus(B, this.rwA, 'moi'), F = this.finale(B, this.rwA, 'moi').filter(x => x.a < R.a - .2); if (!o.length && !F.length && R.a < 9) { this.res.set(B.id + this.rwA, { id: 'moi', t: this.t }); this.ctl([`{i}, ${this.vent()}, piste {r${this.rwA}}, autorisé atterrissage`, `{i}, ${this.vent()}, runway {r${this.rwA}}, cleared to land`], [`autorisé atterrissage piste {r${this.rwA}}`, `cleared to land runway {r${this.rwA}}`], () => { c.atterrit = this.rwA; }); return; }
+      const o = this.dessus(B, this.rwA, 'moi'), F = this.finale(B, this.rwA, 'moi').filter(x => x.a < R.a - .2); if (!o.length && !F.length && R.a < 9) { this.res.set(B.id + this.rwA, { id: 'moi', t: this.heure() }); this.ctl([`{i}, ${this.vent()}, piste {r${this.rwA}}, autorisé atterrissage`, `{i}, ${this.vent()}, runway {r${this.rwA}}, cleared to land`], [`autorisé atterrissage piste {r${this.rwA}}`, `cleared to land runway {r${this.rwA}}`], () => { c.atterrit = this.rwA; }); return; }
       if (R.a < .8 && R.a > 0 && o.length && this.une('rem', 60)) { this.ctl([`{i}, remettez les gaz, je répète, remettez les gaz, piste occupée`, `{i}, go around, I say again, go around, runway occupied`], ['remettons les gaz', 'going around'], () => this.remise(1), { vite: 1 }); return; }
       const p = F[F.length - 1] || o.length && { v: o[0] }; if (p && this.une('num', 50)) this.ctl([`{i}, continuez l'approche, numéro ${F.length + 1}, ${p.a !== undefined ? `derrière un ${TYPE[p.v.type] || 'avion'} à ${Math.max(1, Math.round(R.a - p.a))} nautiques` : 'un avion dégage la piste'}`, `{i}, continue approach, number ${F.length + 1}, ${p.a !== undefined ? `${TYPE[p.v.type] || 'traffic'} ${Math.max(1, Math.round(R.a - p.a))} miles ahead` : 'traffic vacating'}`], ['continuons', 'continuing']);
     } else if (c.atterrit && R.a < 1 && R.a > .1 && this.dessus(B, this.rwA, 'moi').length && this.une('rem', 60)) { c.atterrit = null; this.ctl([`{i}, remettez les gaz immédiatement, piste occupée`, `{i}, go around immediately, runway occupied`], ['remettons les gaz', 'going around'], () => this.remise(1), { vite: 1 }); }

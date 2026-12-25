@@ -20,7 +20,7 @@ Ne pas utiliser pour la navigation réelle.
 - Départs nommés par leur dernier point, sans numéro ni lettre de version.
 - Caps vrais et non magnétiques ; altimètre sans erreur de calage ; altitude de transition de 5 000 ft partout.
 - ILS supposé sur les grandes pistes éclairées, approche RNP sinon.
-- Pas de circuit d'attente ni de créneau de départ. Le contrôle ne voit que les avions simulés et les amis en ligne.
+- Pas de circuit d'attente ni de créneau de départ. Le contrôle dirige les avions du trafic et voit les amis en ligne.
 - L'altitude minimale de guidage vient du relief du simulateur, pas de la carte publiée.
 - Tour de piste VFR standard, sans les consignes propres à chaque terrain.
 
@@ -29,3 +29,4 @@ Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. 
 
 ## Essais
 `node tests/atc.mjs [nom] [-v]` joue des vols entiers sans affichage et vérifie les organismes contactés, les autorisations et les écarts. `-v` écrit toute la radio.
+`node tests/atc-trafic.mjs [OACI] [minutes] [vent]` vérifie que les avions du trafic obéissent au contrôle sans se bloquer.
