@@ -6,7 +6,7 @@
 <meta name="description" content="Simulateur de vol pour iPad : la France en relief réel, six avions, près de 900 aérodromes.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Simu France">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Simu France">
 <meta name="theme-color" content="#0c1a26">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
@@ -21,7 +21,8 @@
   <div id="thr"><div id="thrT"></div><div id="thrK"><b id="thrV">0</b></div></div>
   <div id="left"><button data-a="rev" id="brev">Inverseurs</button><button data-a="brake" id="bbrk" class="hold">Freins</button></div>
   <div id="yaw"><span>Palonnier</span><div id="yawK"></div></div>
-  <div id="right"><button data-a="gear" id="bgear">Train</button><button data-a="flapu">Volets −</button><button data-a="flapd" id="bflap">Volets +</button><button data-a="spoil" id="bspoil">Spoilers</button><button data-a="park" id="bpark">Parking</button></div>
+  <div id="right"><button data-a="gear" id="bgear">Train</button><button data-a="flapu">Volets −</button><button data-a="flapd" id="bflap">Volets +</button><button data-a="spoil" id="bspoil">Spoilers</button><button data-a="park" id="bpark">Frein de parc</button></div>
+  <button id="palert" data-a="park" hidden><b>Frein de parc serré</b><span>L'avion ne peut pas avancer. Touche ici pour le desserrer.</span></button>
   <div id="stick"><div id="stickK"></div></div>
   <div id="trim"><button data-a="trimu" class="rep" aria-label="Compensateur à cabrer">▲</button><span id="trimV">Trim</span><button data-a="trimd" class="rep" aria-label="Compensateur à piquer">▼</button></div>
   <button id="cal" data-a="cal" hidden>Recentrer</button>

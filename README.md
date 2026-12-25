@@ -19,6 +19,10 @@ Aucune compilation : servir le dossier (`python3 -m http.server 8080`), puis ouv
 Essais en vol automatiques : `node tests/flight.mjs [avion]`.
 Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 
+## Modèles 3D et licences
+- `assets/dr400/` : DR400 Dauphin de FlightGear, sous licence GPL-2.0 (texte dans `assets/dr400/COPYING`). Auteurs : Bertrand Augras (3D), Clément de l'Hamaide (3D, systèmes), Christian Thiriot (textures), Daniel Dubreuil, Julio Santa Cruz et la PAF team. Source : https://github.com/bartacruz/dr400-dauphin. Converti sans autre retouche par `tools/fgmodel.py` avec `tools/avions/dr400.json`.
+- `assets/sol/` : textures d'arbres et d'herbe tirées de FlightGear (fgdata), GPL-2.0.
+
 ## Données
-Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan et bâtiments : IGN Géoplateforme. Pistes : OurAirports. Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT).
+Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes : OurAirports. Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT).
 Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.

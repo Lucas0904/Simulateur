@@ -43,9 +43,9 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map; uniform float hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff;
+uniform sampler2D map, herbe; uniform float hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff;
 varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
-float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 void main(){
   vec3 V = vW - cameraPosition; float d = length(V); V /= d;
@@ -62,8 +62,11 @@ void main(){
   vec3 c = proc;
   float ph = 0.; // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
   if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb; ph = 1. - smoothstep(.975, .995, min(a.r, min(a.g, a.b))); c = mix(proc, pow(texture2D(map, vUv).rgb, vec3(1.05)) * 1.04, ph); }
-  float near = 1. - smoothstep(15., 220., d);
-  if (near > 0.) c *= 1. + near * .28 * (ns(g * 2.3) * .5 + ns(g * 9.) * .5 - .5);
+  float near = 1. - smoothstep(60., 420., d);
+  if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
+    vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
+    float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, c * vec3(.96, 1.05, .84), green * near * .5);
+  }
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
   c = mix(c, vec3(.92,.94,.98), snowl * .92);
   float lum = dot(c, vec3(.3,.6,.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
@@ -99,10 +102,11 @@ export class Terrain {
     this.group = new THREE.Group(); scene.add(this.group);
     this.heights = new Map(); this.nodes = new Map(); this.flat = null;
     this.hl = new Loader(8); this.il = new Loader(16);
-    this.detail = 2.0 * quality; this.maxZ = 18; this.quality = quality;
+    this.detail = 2.0 * quality; this.maxZ = quality > .7 ? 19 : 18; this.quality = quality;
     this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
-    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 } };
+    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, herbe: { value: null } };
+    if (typeof document !== 'undefined') { const h = new THREE.TextureLoader().load('assets/sol/herbe.webp'); h.wrapS = h.wrapT = THREE.RepeatWrapping; h.colorSpace = THREE.SRGBColorSpace; h.anisotropy = 8; this.uni.herbe.value = h; }
     this.frame = 0; this.frustum = new THREE.Frustum(); this.blank = new THREE.DataTexture(new Uint8Array([90, 110, 70, 255]), 1, 1); this.blank.needsUpdate = true;
     // indices partagés, jupe comprise
     const idx = [], W = N + 1; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
@@ -159,7 +163,7 @@ export class Terrain {
     const E = new Float32Array((W + 2) * (W + 2)); let mn = 1e9, mx = -1e9;
     for (let j = -1; j <= W; j++) for (let i = -1; i <= W; i++) {
       const px = x0 + i / N * S, py = y0 - j / N * S; let h = this.sample(t, px, py); const r = h; h = Math.max(0, h);
-      if (flats && flats.length) h = this.flat.apply(px, py, h, flats);
+      if (flats && flats.length) { h = this.flat.apply(px, py, h, flats); if (cell < 60) for (const r of flats) { const q = ((px - r.x0) * r.dx + (py - r.y0) * r.dy) / r.L2; if (q > -.0005 && q < 1.0005 && Math.abs((px - r.x0) * r.dy - (py - r.y0) * r.dx) / Math.sqrt(r.L2) * r.s < r.w / 2 + .3) { h -= .06 + Math.min(.5, cell * .02); break; } } } // creusé sous la piste, qui a son propre maillage
       E[(j + 1) * (W + 2) + i + 1] = h;
       if (i >= 0 && j >= 0 && i < W && j < W) { const k = j * W + i; pos[k * 3] = i / N; pos[k * 3 + 1] = h; pos[k * 3 + 2] = j / N; raw[k] = h > 0.5 ? 1 : r; mn = Math.min(mn, h); mx = Math.max(mx, h); }
     }

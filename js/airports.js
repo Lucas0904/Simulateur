@@ -78,10 +78,28 @@ void main(){ vec4 w = modelMatrix * vec4(position,1.); vec3 to = cameraPosition 
  float s = size * uPx / max(d, 1.); gl_PointSize = clamp(s, 2.2, 26.); vC = vec4(col.rgb, a * max(uLight, day) * clamp(s * 1.4 + .35, 0., 1.) * exp(-d * uFog * .55)); }`;
 const LF = `varying vec4 vC; void main(){ float r = length(gl_PointCoord - .5) * 2.; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)); if (g * vC.a < .01) discard; gl_FragColor = vec4(mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7), g * vC.a); }`;
 
+// Matière des pistes : enrobé posé par bandes, joints, fissures pontées, rustines, peinture usée, bords mangés par l'herbe. vR = (longueur, travers, demi-largeur, genre).
+const SURF = `varying vec4 vR; varying vec3 vD;
+float hq(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float nq(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hq(i), hq(i+vec2(1,0)), f.x), mix(hq(i+vec2(0,1)), hq(i+vec2(1,1)), f.x), f.y); }
+void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = vR.xy; float fw = max(fwidth(p.x), fwidth(p.y)), fine = 1. - smoothstep(.02, .12, fw), mid = 1. - smoothstep(.15, .8, fw);
+  float big = nq(p * vec2(.012, .09)) * .6 + nq(p * vec2(.05, .31) + 7.) * .4, sp = nq(p * 1.3) * .5 + nq(p * 4.1) * .5, gr = fine > 0. ? nq(p * 38.) * .6 + nq(p * 95.) * .4 : .5;
+  if (vR.w < .5) {
+    float lane = 5., li = floor(p.y / lane + .5), lf = abs(fract(p.y / lane + .5) - .5) * lane; float wob = (nq(vec2(p.x * .35, li * 9.)) - .5) * .09;
+    c.rgb *= .80 + .34 * big; c.rgb *= 1. + mid * .16 * (sp - .5); c.rgb *= 1. + fine * .75 * (gr - .5); c.rgb *= .97 + .06 * hq(vec2(li, 3.));
+    float je = 1. - smoothstep(.02, .02 + max(.035, fw), abs(.5 * lane - lf + wob)); c.rgb *= 1. - .38 * je * mid;
+    float cx = p.x + (nq(vec2(p.y * .55, floor(p.x / 37.))) - .5) * 1.6, cc = abs(fract(cx / 37.) - .5) * 37.; float ck = 1. - smoothstep(.03, .03 + max(.05, fw), 18.5 - cc); c.rgb = mix(c.rgb, vec3(.028,.029,.031), ck * mid * .75 * step(.3, hq(vec2(floor(p.x / 37.), 5.))));
+    vec2 cr = p * vec2(.13, .21) + (vec2(nq(p * .5), nq(p * .5 + 9.)) - .5) * .9; float cv = nq(cr), v = abs(cv - .5) / max(fwidth(cv), 1e-5) * fw; c.rgb *= 1. - .4 * mid * (1. - smoothstep(.012, .02 + fw, v)) * smoothstep(.5, .6, nq(p * .03 + 4.));
+    vec2 pc = floor(p / vec2(46., 7.)), pf = fract(p / vec2(46., 7.)); float pa = step(.88, hq(pc + 2.)) * step(.12, pf.x) * step(pf.x, .12 + .5 * hq(pc)) * step(.1, pf.y) * step(pf.y, .8); c.rgb *= 1. - .26 * pa;
+    float e = vR.z - abs(p.y), en = (nq(vec2(p.x * .8, sign(p.y) * 5.)) - .5) * 1.1 + (nq(p * 3.) - .5) * .5; c.a *= smoothstep(-.12 - fw, .12 + fw, e + en * .5 - .25); c.rgb = mix(c.rgb, vec3(.11,.105,.075), .5 * (1. - smoothstep(0., 1.6, e + en)));
+  } else { float wear = nq(p * vec2(.7, 5.)) * .45 + sp * .35 + gr * .2; c.rgb *= .80 + .2 * big + .08 * gr; c.a *= mix(.8, 1. - smoothstep(.56, .74, wear) * .62, mid); }
+}
+`;
 export class AirportView {
   constructor(scene, aps, terrain, flat) {
     this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.uni = { uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog };
-    const near = m => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;'); }; return m; };
+    const near = m => { m.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
+        s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);'); }; return m; };
     this.mat = near(Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { userData: { pull: '.9965' } }));
   }
   update(mx, my, view) {
@@ -101,22 +119,22 @@ export class AirportView {
   drop(a, v) { this.g.remove(v.g); v.g.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material && o.material !== this.mat) o.material.dispose(); }); this.live.delete(a); }
 
   make(a) {
-    const s = scaleAt(a.y), g = new THREE.Group(), P = [], C = [], I = [], lp = [], lc = [], ld = [], ls = [], papis = [];
+    const s = scaleAt(a.y), g = new THREE.Group(), P = [], C = [], RW = [], I = [], lp = [], lc = [], ld = [], ls = [], papis = [];
     const pt = (r, u, w) => { // u : le long de la piste (m) ; w : à droite (m)
       const X = r.x0 + (r.dx * u / r.len) + r.dy / r.len * w, Y = r.y0 + (r.dy * u / r.len) - r.dx / r.len * w;
       return [(X - a.x) * s, this.flat.apply(X, Y, this.t.rawHeight(X, Y, 12)), -(Y - a.y) * s];
     };
     const quad = (r, u0, u1, w0, w1, c, al = 1, nu = 0) => { // subdivisé dans la longueur pour suivre le sol
       nu = nu || Math.max(1, Math.ceil(Math.abs(u1 - u0) / 60)); const nw = Math.abs(w1 - w0) > 12 ? 4 : 1, b = P.length / 3;
-      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); }
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); RW.push(lerp(u0, u1, i / nu) % 4096, lerp(w0, w1, j / nw), r.w / 2 + 1, c === W ? 1 : typeof c === 'function' && r.surf === 'H' ? 0 : 2); }
       for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = b + i * (nw + 1) + j; I.push(k, k + 1, k + nw + 1, k + 1, k + nw + 2, k + nw + 1); }
     };
     const light = (r, u, w, h, c, dir, size) => { const p = pt(r, u, w); lp.push(p[0], p[1] + h, p[2]); lc.push(...c, 1); if (dir === 0) ld.push(0, 0, 0); else { const q = (r.hdg + (dir > 0 ? 180 : 0)) * RAD; ld.push(Math.sin(q), -Math.cos(q), 1); } ls.push(size); return lp.length / 3 - 1; };
-    const W = [.86, .86, .83], wh = [1, .95, .82], rd = [1, .12, .08], gr = [.2, 1, .45], am = [1, .7, .2];
+    const W = [.72, .72, .69], wh = [1, .95, .82], rd = [1, .12, .08], gr = [.2, 1, .45], am = [1, .7, .2];
     for (const r of a.rw) {
       if (!r.ok) continue; const L = r.len, h = r.w / 2, hard = r.surf === 'H';
       if (hard) {
-        const con = L > 2400 ? .33 : .27; quad(r, 0, L, -h, h, (i, j) => { const e = Math.abs(j - 2) / 2, v = con - (1 - e) * .05 + ((i * 7919 + j * 31) % 13) / 13 * .018; return [v, v, v * 1.02]; });
+        const con = L > 2400 ? .21 : .165; quad(r, 0, L, -h - 1.4, h + 1.4, (i, j) => { const e = Math.abs(j - 2) / 2, v = con - (1 - e) * .05 + ((i * 7919 + j * 31) % 13) / 13 * .018; return [v, v, v * 1.02]; });
         const big = L > 1100, mk = .85;
         for (let u = big ? 120 : 60; u < L - (big ? 120 : 60); u += 50) quad(r, u, u + 30, -.45, .45, W, mk, 1);
         if (L > 1300) { quad(r, 0, L, -h + .6, -h + 1.5, W, mk); quad(r, 0, L, h - 1.5, h - .6, W, mk); }
@@ -145,15 +163,21 @@ export class AirportView {
       }
       if (hard && L > 900) for (const e of [0, 1]) { const D = e ? r.d1 : r.d0, u = D + (L > 1700 ? 330 : 220), ix = []; for (let k = 0; k < 4; k++) { const w = -(h + 14 + (3 - k) * 9); const n = light(r, e ? L - u : u, e ? -w : w, .8, wh, e ? -1 : 1, 3.2); ld[n * 3 + 2] = 2; ix.push(n); } const p = pt(r, e ? L - u : u, 0); papis.push({ ix, p, last: -1 }); }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setAttribute('rw', new THREE.Float32BufferAttribute(RW, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
     const m = new THREE.Mesh(geo, this.mat); m.renderOrder = 2; m.frustumCulled = false; g.add(m);
     const v = { g, s, papis };
     if (lp.length) {
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('col', new THREE.Float32BufferAttribute(lc, 4)); lg.setAttribute('dir', new THREE.Float32BufferAttribute(ld, 3)); lg.setAttribute('size', new THREE.Float32BufferAttribute(ls, 1));
       const l = new THREE.Points(lg, new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: this.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); l.renderOrder = 6; l.frustumCulled = false; g.add(l); v.col = lg.attributes.col;
     }
+    if (a.rw.some(q => q.ok)) v.sock = this.sock(a, g, s, pt);
     this.g.add(g); this.live.set(a, v); return v;
   }
+  sock(a, g, s, pt) { // manche à air
+    const r = a.rw.find(q => q.ok), p = pt(r, Math.min(r.len * .3, 380), r.w / 2 + 38), o = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }), pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .08, 6, 8), M(0xe8e8e4)), sk = new THREE.Group(); pole.position.y = 3; sk.position.y = 5.9;
+    for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.42 - k * .055, .42 - (k + 1) * .055, .62, 14, 1, true), M(k % 2 ? 0xf2efe8 : 0xe0451f)); c.rotation.z = Math.PI / 2; const q = new THREE.Group(); q.position.x = k * .6 + .35; c.position.set(0, 0, 0); q.add(c); sk.add(q); } o.position.set(...p); o.add(pole, sk); g.add(o); return sk;
+  }
+  wind(dir, kt, t) { for (const v of this.live.values()) if (v.sock) { const f = Math.min(1, kt / 15); v.sock.rotation.set(0, (dir + 180 + Math.sin(t * .9) * 6) * -RAD + Math.PI / 2, -(1 - f) * 1.25 + Math.sin(t * 3.1) * .05 * f, 'YZX'); } }
   papi(v, cam) {
     for (const p of v.papis) {
       const d = Math.hypot(cam.x - v.g.position.x - p.p[0], cam.z - v.g.position.z - p.p[2]); if (d > 15000) continue;

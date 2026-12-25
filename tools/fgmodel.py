@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Convertit un avion FlightGear (XML + AC3D) en modèle compact pour le simulateur.
+
+Usage : fgmodel.py <dossier Aircraft contenant l'avion> <model.xml relatif> <sortie> [config.json]
+Sortie : <sortie>/model.json, model.bin et les textures en WebP.
+config : {"alias": {"Aircraft/X": "chemin"}, "const": {prop: valeur}, "maxtex": 2048, "tex": {nom: taille}, "skip": [motifs]}
+"""
+import json, math, os, re, sys, xml.etree.ElementTree as ET
+import numpy as np
+from PIL import Image
+
+root, main, out = sys.argv[1:4]
+cfg = json.load(open(sys.argv[4])) if len(sys.argv) > 4 else {}
+const, skip = cfg.get('const', {}), [re.compile(s) for s in cfg.get('skip', [])]
+os.makedirs(out, exist_ok=True)
+
+def locate(path, here):
+    path = path.strip()
+    for a, b in cfg.get('alias', {}).items():
+        if path.startswith(a): path = b + path[len(a):]; break
+    for p in (os.path.join(here, path), os.path.join(root, path), path):
+        if os.path.exists(p): return os.path.normpath(p)
+    # noms à la casse différente
+    for base in (here, root):
+        cur = base
+        for part in path.split('/'):
+            if part in ('', '.'): continue
+            if part == '..': cur = os.path.dirname(cur); continue
+            m = [f for f in (os.listdir(cur) if os.path.isdir(cur) else []) if f.lower() == part.lower()]
+            if not m: cur = None; break
+            cur = os.path.join(cur, m[0])
+        if cur and os.path.exists(cur): return cur
+    return None
+
+def load_xml(path):
+    e = ET.fromstring(re.sub(rb'^[^<]*', b'', open(path, 'rb').read()))
+    here = os.path.dirname(path)
+    def expand(n, here):
+        inc = n.get('include')
+        if inc:
+            p = locate(inc, here)
+            if p:
+                sub = load_xml(p); own = {c.tag for c in n}
+                for c in list(sub): 
+                    if c.tag not in own or c.tag in ('animation', 'model'): n.append(c)
+            del n.attrib['include']
+        for c in n: expand(c, here)
+    expand(e, here); return e
+
+def params(e, over):
+    P = {c.tag: (c.text or '') for x in e.findall('params') for c in x}
+    P.update(over)
+    for n in e.iter():
+        m = re.search(r'(?:^|/)params/([\w.-]+)', n.get('alias') or '')
+        if m and m.group(1) in P: n.text = P[m.group(1)]
+    return P
+
+def num(n, tag, d=0.0):
+    t = n.findtext(tag) if n is not None else None
+    try: return float(t)
+    except (TypeError, ValueError): return d
+
+def rot(axis, deg):
+    x, y, z = np.array(axis, float) / (np.linalg.norm(axis) or 1); a = math.radians(deg); c, s = math.cos(a), math.sin(a); C = 1 - c
+    m = np.eye(4); m[:3, :3] = [[c + x*x*C, x*y*C - z*s, x*z*C + y*s], [y*x*C + z*s, c + y*y*C, y*z*C - x*s], [z*x*C - y*s, z*y*C + x*s, c + z*z*C]]; return m
+
+def offsets(n):
+    m = np.eye(4)
+    if n is None: return m
+    r = rot((0, 0, 1), num(n, 'heading-deg')) @ rot((1, 0, 0), num(n, 'roll-deg')) @ rot((0, 1, 0), num(n, 'pitch-deg'))
+    r[:3, 3] = [num(n, 'x-m'), num(n, 'y-m'), num(n, 'z-m')]; return r
+
+# --- conditions : constantes résolues ici, le reste évalué en vol
+def cond(n):
+    L = [c for c in (one(x) for x in n) if c is not None]
+    return ['and'] + L if len(L) != 1 else L[0]
+def one(x):
+    if x.tag == 'property': return ['p', (x.text or '').strip().lstrip('/')]
+    if x.tag in ('and', 'or'): return [x.tag] + [one(c) for c in x if one(c) is not None]
+    if x.tag == 'not': return ['not', cond(x)]
+    m = {'less-than': '<', 'greater-than': '>', 'equals': '=', 'not-equals': '!=', 'less-than-equals': '<=', 'greater-than-equals': '>='}.get(x.tag)
+    if not m: return None
+    v = [['p', (c.text or '').strip().lstrip('/')] if c.tag == 'property' else ['v', (c.text or '').strip()] for c in x if c.tag in ('property', 'value')]
+    return [m] + v if len(v) == 2 else None
+def fold(c):
+    if c[0] == 'p': return const[c[1]] if c[1] in const else c
+    if c[0] == 'v':
+        try: return float(c[1])
+        except ValueError: return c[1]
+    a = [fold(x) for x in c[1:]]; known = [not isinstance(x, list) for x in a]
+    if c[0] == 'and':
+        if any(k and not v for k, v in zip(known, a)): return False
+        a = [x for x in a if isinstance(x, list)]; return ['and'] + a if len(a) > 1 else a[0] if a else True
+    if c[0] == 'or':
+        if any(k and v for k, v in zip(known, a)): return True
+        a = [x for x in a if isinstance(x, list)]; return ['or'] + a if len(a) > 1 else a[0] if a else False
+    if c[0] == 'not': return (not a[0]) if known[0] else ['not', a[0]]
+    if all(known):
+        x, y = a
+        if isinstance(x, str) != isinstance(y, str): x, y = str(x), str(y)
+        return {'<': x < y, '>': x > y, '=': x == y, '!=': x != y, '<=': x <= y, '>=': x >= y}[c[0]]
+    return [c[0]] + [x if isinstance(x, list) else ['v', x] for x in a]
+
+# --- AC3D
+def load_ac(path):
+    L = open(path, 'r', errors='replace').read().split('\n'); i = 1; mats = []; objs = []
+    def tok(s): return re.findall(r'"[^"]*"|\S+', s)
+    def obj(i, T):
+        kind = L[i].split()[1]; i += 1; o = dict(name='', tex=None, rep=(1, 1), off=(0, 0), v=[], f=[], crease=cfg.get('crease', 40), kind=kind); loc = np.zeros(3); R = np.eye(3)
+        while i < len(L):
+            t = tok(L[i])
+            if not t: i += 1; continue
+            k = t[0]
+            if k == 'name': o['name'] = ' '.join(t[1:]).strip('"'); i += 1
+            elif k == 'data': i += 2
+            elif k == 'texture': o['tex'] = ' '.join(t[1:]).strip('"'); i += 1
+            elif k == 'texrep': o['rep'] = (float(t[1]), float(t[2])); i += 1
+            elif k == 'texoff': o['off'] = (float(t[1]), float(t[2])); i += 1
+            elif k == 'crease': o['crease'] = float(t[1]); i += 1
+            elif k == 'loc': loc = np.array(list(map(float, t[1:4]))); i += 1
+            elif k == 'rot': R = np.array(list(map(float, t[1:10]))).reshape(3, 3).T; i += 1
+            elif k == 'numvert':
+                n = int(t[1]); o['v'] = [list(map(float, L[i + 1 + j].split()[:3])) for j in range(n)]; i += 1 + n
+            elif k == 'numsurf':
+                n = int(t[1]); i += 1
+                for _ in range(n):
+                    while not L[i].lstrip().startswith('SURF'): i += 1
+                    fl = int(L[i].split()[1], 16); i += 1; mt = 0
+                    if L[i].startswith('mat'): mt = int(L[i].split()[1]); i += 1
+                    r = int(L[i].split()[1]); i += 1; f = [L[i + j].split() for j in range(r)]; i += r
+                    if fl & 15 == 0 and r > 2: o['f'].append((mt, fl, [(int(a[0]), float(a[1]), float(a[2])) for a in f]))
+            elif k == 'kids':
+                n = int(t[1]); i += 1; M = np.eye(4); M[:3, :3] = R; M[:3, 3] = loc; W = T @ M
+                if o['v'] and o['f']:
+                    v = np.c_[np.array(o['v']), np.ones(len(o['v']))] @ W.T; o['v'] = np.c_[v[:, 0], -v[:, 2], v[:, 1]]; objs.append(o)
+                for _ in range(n):
+                    while i < len(L) and not L[i].startswith('OBJECT'): i += 1
+                    if i >= len(L): break
+                    i, sub = obj(i, W)
+                    if o['kind'] == 'group' and o['name']:
+                        for s in sub: s.setdefault('groups', []).append(o['name'])
+                    objs_sub = sub
+                    o.setdefault('all', []).extend(sub)
+                return i, ([o] if len(o['v']) and o['f'] else []) + o.get('all', [])
+            else: i += 1
+        return i, []
+    while i < len(L):
+        if L[i].startswith('MATERIAL'):
+            m = re.search(r'rgb (\S+) (\S+) (\S+).*?emis (\S+) (\S+) (\S+)\s+spec (\S+) (\S+) (\S+)\s+shi (\S+)\s+trans (\S+)', L[i]); mats.append([float(x) for x in m.groups()]); i += 1
+        elif L[i].startswith('OBJECT'): i, _ = obj(i, np.eye(4))
+        else: i += 1
+    return mats, objs
+
+def tris(o):
+    """Triangles avec normales lissées sous l'angle de pli ; renvoie {matière: (pos, nrm, uv)}"""
+    V = o['v']; F = []; 
+    for mt, fl, f in o['f']:
+        idx = [a[0] for a in f]; p = V[idx]; n = np.zeros(3)
+        for a in range(len(p)): q, r = p[a], p[(a + 1) % len(p)]; n += np.cross(q, r)
+        l = np.linalg.norm(n)
+        if l < 1e-14: continue
+        F.append((mt, fl, f, n / l, l))
+    at = {}
+    for k, (mt, fl, f, n, l) in enumerate(F):
+        for a in f: at.setdefault(a[0], []).append(k)
+    c = math.cos(math.radians(o['crease'])); res = {}
+    for mt, fl, f, n, l in F:
+        P, N, U = res.setdefault((mt, bool(fl & 0x20)), ([], [], [])); vs = []
+        for i, u, v in f:
+            nn = n
+            if fl & 0x10:
+                nn = sum((F[k][3] * F[k][4] for k in at[i] if F[k][3] @ n >= c), np.zeros(3)); q = np.linalg.norm(nn); nn = nn / q if q > 1e-12 else n
+            vs.append((V[i], nn, (u * o['rep'][0] + o['off'][0], v * o['rep'][1] + o['off'][1])))
+        for k in range(1, len(vs) - 1):
+            for w in (vs[0], vs[k], vs[k + 1]): P.append(w[0]); N.append(w[1]); U.append(w[2])
+    return res
+
+# --- animations
+def axis(n):
+    a, c = n.find('axis'), n.find('center')
+    if a is not None and a.find('x1-m') is not None:
+        p = np.array([num(a, k + '1-m') for k in 'xyz']); q = np.array([num(a, k + '2-m') for k in 'xyz']); d = q - p; ctr = (p + q) / 2
+    else: d = np.array([num(a, k) for k in 'xyz']); ctr = np.zeros(3)
+    if c is not None and c.find('x-m') is not None or c is not None and c.find('y-m') is not None or c is not None and c.find('z-m') is not None: ctr = np.array([num(c, k + '-m') for k in 'xyz'])
+    l = np.linalg.norm(d); return (d / l if l else d), ctr
+def interp(n):
+    t = n.find('interpolation'); return sorted([[num(e, 'ind'), num(e, 'dep')] for e in t.findall('entry')]) if t is not None else None
+R6 = lambda a: [round(float(x), 6) for x in a]
+def anims(e):
+    r = []
+    for a in e.findall('animation'):
+        ty = (a.findtext('type') or 'none').strip(); names = [x.text.strip() for x in a.findall('object-name') if x.text]; prop = (a.findtext('property') or '').strip().lstrip('/')
+        c = a.find('condition'); cd = fold(cond(c)) if c is not None else True; o = None
+        if ty in ('rotate', 'spin', 'translate'):
+            d, ctr = axis(a); o = dict(t=ty, p=prop, a=R6(d), f=num(a, 'factor', 1), o=num(a, 'offset-deg', 0) if ty != 'translate' else num(a, 'offset-m', 0) * num(a, 'factor', 1))
+            if ty != 'translate': o['c'] = R6(ctr)
+            it = interp(a)
+            if it: o['i'] = it
+            for k, q in (('lo', 'min-deg' if ty != 'translate' else 'min-m'), ('hi', 'max-deg' if ty != 'translate' else 'max-m')):
+                v = a.findtext(q) or a.findtext(q.split('-')[0])
+                if v: o[k] = float(v)
+        elif ty == 'select' and c is not None: o = dict(t='select')
+        elif ty in ('textranslate', 'texrotate'):
+            ax = a.find('axis'); o = dict(t=ty, p=prop, a=R6([num(ax, 'x'), num(ax, 'y')]), f=num(a, 'factor', 1), s=num(a, 'step', 0), sc=num(a, 'scroll', 0), b=num(a, 'bias', 0), o=num(a, 'offset-deg', 0)); it = interp(a); c2 = a.find('center')
+            if c2 is not None: o['c'] = [num(c2, 'x'), num(c2, 'y')]
+            if it: o['i'] = it
+        elif ty == 'scale':
+            o = dict(t='scale', p=prop, f=[num(a, k + '-factor', 0) for k in 'xyz'], o=[num(a, k + '-offset', 1) for k in 'xyz'], c=R6([num(a.find('center'), k + '-m') for k in 'xyz'])); it = interp(a)
+            if it: o['i'] = it
+        elif ty == 'material':
+            em = a.find('emission'); tx = a.findtext('texture'); o = dict(t='mat')
+            if tx and not tx.strip().endswith('.rgb'): o['tex'] = tx.strip()
+            if em is not None: o['e'] = [num(em, k, 0) for k in ('red', 'green', 'blue')]; o['p'] = (em.findtext('factor-prop') or prop or '').strip().lstrip('/')
+            if not a.findtext('texture') and em is None: o = None
+        if o is None or cd is False and ty != 'select': continue
+        if ty == 'select': o['q'] = cd
+        elif cd is not True: o['q'] = cd
+        r.append((names, o))
+    return r
+
+parts, texs, props, miss = [], {}, set(), set()
+skipobj = [re.compile(x) for x in cfg.get('skipobj', [])]; screens = []
+def model(path, chain, over={}):
+    if any(s.search(path) for s in skip): return
+    here = os.path.dirname(path)
+    if path.endswith('.ac'): e, ac = ET.Element('PropertyList'), path
+    else:
+        e = load_xml(path); params(e, over); p = e.findtext('path'); ac = locate(p, here) if p else None
+        if p and not ac: miss.add(p)
+        chain = chain + [offsets(e.find('offsets'))]
+    A = anims(e); every = [o for n, o in A if not n and o['t'] != 'mat']
+    own = lambda name, groups=(): [o for n, o in A if name in n or any(g in n for g in groups)] 
+    if ac and ac.endswith('.ac'):
+        mats, objs = load_ac(ac); seen = set()
+        for ob in objs:
+            if id(ob) in seen: continue
+            seen.add(id(ob)); ch = chain + every + own(ob['name'], ob.get('groups', ()))
+            if any(isinstance(x, dict) and x['t'] == 'select' and x['q'] is False for x in ch): continue
+            if ob['name'] in cfg.get('screens', []): screens.append((ob['name'], ch, ob['v'])); continue
+            if any(x.search(ob['name']) for x in skipobj): continue
+            tex = ob['tex']
+            for x in ch:
+                if isinstance(x, dict) and x.get('tex'): tex = x['tex']
+            tp = None
+            if tex:
+                tp = locate(tex, os.path.dirname(ac)) or locate(tex, here) or locate(os.path.basename(tex), os.path.dirname(ac))
+                if not tp: miss.add(tex)
+            for (mt, two), (P, N, U) in tris(ob).items(): parts.append(dict(name=ob['name'], src=os.path.relpath(ac, root), tex=tp, mat=mats[mt] if mt < len(mats) else [1]*3+[0]*3+[0]*3+[0, 0], two=two, ch=ch, P=np.array(P), N=np.array(N), U=np.array(U)))
+    for m in e.findall('model'):
+        p = m.findtext('path'); c = m.find('condition')
+        if c is not None and fold(cond(c)) is False: continue
+        q = locate(p, here) if p else None
+        if not q: miss.add(p); continue
+        nm = (m.findtext('name') or '').strip(); ch = chain + every + (own(nm) if nm else [])
+        if any(isinstance(x, dict) and x['t'] == 'select' and x['q'] is False for x in ch): continue
+        model(q, ch + [offsets(m.find('offsets'))], {c.tag: (c.text or '') for c in (m.findall('overlay/params/*'))})
+
+model(locate(main, root), [])
+# repère du simulateur : droite, haut, arrière
+Q = np.eye(4); Q[:3, :3] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]
+groups = {}
+for p in parts:
+    ops, M = [], Q.copy(); emis = None
+    for x in p['ch']:
+        if isinstance(x, np.ndarray): M = M @ x
+        elif x['t'] == 'mat':
+            if 'e' in x: emis = {'e': x['e'], 'p': x['p'], **({'q': x['q']} if 'q' in x else {})}
+        elif x['t'] == 'select' and x['q'] is True: pass
+        else:
+            o = dict(x)
+            if 'c' in o and o['t'] in ('rotate', 'spin', 'scale'): o['c'] = R6((M @ np.array(o['c'] + [1]))[:3])
+            if o['t'] in ('rotate', 'spin', 'translate'): o['a'] = R6(M[:3, :3] @ np.array(o['a']))
+            ops.append(o); [props.add(o['p']) for _ in [0] if o.get('p')]
+    # toutes les opérations sont exprimées dans le repère final : les sommets portent déjà la partie fixe
+    P = (np.c_[p['P'], np.ones(len(p['P']))] @ M.T)[:, :3]; N = p['N'] @ M[:3, :3].T
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    # Les ops étant toutes appliquées de l'extérieur vers l'intérieur en repère final, l'ordre reste celui de la chaîne.
+    tn = None
+    if p['tex']:
+        if p['tex'] not in texs:
+            b = re.sub(r'\W+', '-', os.path.splitext(os.path.relpath(p['tex'], os.path.join(root, os.path.dirname(main))))[0]).strip('-').lower(); texs[p['tex']] = b
+        tn = texs[p['tex']]
+    key = json.dumps([tn, [round(v, 3) for v in p['mat']] , p['two'], ops, emis, p['name'] if cfg.get('names') or p['name'] in cfg.get('keep', []) else ''], sort_keys=True)
+    g = groups.setdefault(key, dict(tex=tn, mat=p['mat'], two=p['two'], ops=ops, em=emis, names=[], P=[], N=[], U=[])); g['P'].append(P); g['N'].append(N); g['U'].append(p['U'])
+    if p['name'] not in g['names']: g['names'].append(p['name'])
+SC = []
+for name, ch, v in screens: # écran : coin bas gauche, vecteurs largeur et hauteur
+    M = Q.copy()
+    for x in ch:
+        if isinstance(x, np.ndarray): M = M @ x
+    lo, hi = v.min(0), v.max(0); w = lambda q: (M @ np.array([*q, 1]))[:3]; o = w((hi[0], lo[1], lo[2])); SC.append(dict(name=name, o=R6(o), w=R6(w((hi[0], hi[1], lo[2])) - o), h=R6(w((hi[0], lo[1], hi[2])) - o)))
+bin_ = bytearray(); J = []
+for g in groups.values():
+    P, N, U = (np.concatenate(g[k]).astype(np.float32) for k in 'PNU')
+    A = np.c_[np.round(P, 5), np.round(N, 3), np.round(U, 5)].astype(np.float32); uq, inv = np.unique(A, axis=0, return_inverse=True); inv = inv.ravel()
+    lo, hi = uq[:, :3].min(0), uq[:, :3].max(0); sz = np.maximum(hi - lo, 1e-6)
+    pos = np.round((uq[:, :3] - lo) / sz * 65535).astype(np.uint16); nn = np.round(uq[:, 3:6] * 127).astype(np.int8); uv = uq[:, 6:].astype(np.float32); I = inv.astype(np.uint32 if len(uq) > 65535 else np.uint16)
+    def put(a):
+        while len(bin_) % 4: bin_.append(0)
+        o = len(bin_); bin_.extend(a.tobytes()); return o
+    d = dict(n=len(uq), i=len(I), w=int(I.itemsize), op=put(np.c_[pos, np.zeros(len(pos), np.uint16)]), on=put(np.c_[nn, np.zeros(len(nn), np.int8)]), ou=put(uv), oi=put(I), lo=R6(lo), sz=R6(sz), m=[round(v, 3) for v in g['mat']], name=g['names'][:4])
+    if g['tex']: d['tex'] = g['tex']
+    if g['two']: d['two'] = 1
+    if g['ops']: d['ops'] = g['ops']
+    if g['em']: d['em'] = g['em']
+    J.append(d)
+T = {}
+for p, n in texs.items():
+    im = Image.open(p); im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
+    a = 0
+    if im.mode == 'RGBA':
+        h = np.array(im)[..., 3]; a = 0 if h.min() > 250 else 1 if ((h > 12) & (h < 243)).mean() < .04 else 2
+        if not a: im = im.convert('RGB')
+    if k < 1: im = im.resize(size, Image.LANCZOS)
+    im.save(f'{out}/{n}.webp', quality=cfg.get('q', 86), method=6); T[n] = dict(a=a, s=size)
+open(f'{out}/model.bin', 'wb').write(bin_); json.dump(dict(parts=J, tex=T, screens=SC), open(f'{out}/model.json', 'w'), separators=(',', ':'))
+print(len(parts), 'objets ->', len(J), 'pièces ;', sum(g['i'] for g in J) // 3, 'triangles ;', len(bin_) // 1024, 'Ko ;', len(T), 'textures', sum(os.path.getsize(f'{out}/{n}.webp') for n in T) // 1024, 'Ko')
+print('manquants :', sorted(x for x in miss if x)); print('propriétés :'); [print('  ', p) for p in sorted(props)]

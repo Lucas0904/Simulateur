@@ -7,6 +7,8 @@ Le reste est estimé, puis réglé pour retrouver des performances plausibles (`
 Aucun constructeur ne publie ces données. Certaines plages de contrôle des essais sont elles aussi des estimations.
 
 ## Robin DR400/180
+
+Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de FlightGear (PAF team), textures d'origine comprises (décoration F-GNNE, plaque HB-KFQ). Les aiguilles, voyants, commandes et gouvernes suivent la simulation. Les fréquences radio affichées sont fixes, et le GPS est un dessin simplifié d'un GPSMAP 196.
 - **Manuel de vol** : VNE 308 km/h, VNO 260, VFE 170 ; décrochage 105, 99 et 95 km/h (volets 0°, 15° et 60°) ; masse maximale 1 100 kg ; surface 14,2 m² ; 8,72 × 6,96 m ; moteur O-360-A3A de 180 ch à 2 700 tr/min ; 190 L ; roulage au décollage 315 m ; montée 4,2 m/s ; rotation 100 km/h, approche 125 km/h ; finesse 9,5 à 150 km/h.
 - **Écart mesuré** : le roulage simulé est d'environ 360 m, contre 315 m dans le manuel.
 
