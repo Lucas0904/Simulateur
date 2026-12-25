@@ -7,7 +7,7 @@ import { LV, LF } from './airports.js';
 import { D } from './trafic.js';
 
 // --- petites pièces colorées réunies dans une seule géométrie ; l'avant est vers -z
-class Forme {
+export class Forme {
   constructor() { this.P = []; this.N = []; this.C = []; }
   add(g, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)); g = g.toNonIndexed().applyMatrix4(m); const c = new THREE.Color(col); this.P.push(...g.attributes.position.array); this.N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) this.C.push(c.r, c.g, c.b); return this; }
   b(w, h, l, col, x, y, z, rx = 0, ry = 0) { return this.add(new THREE.BoxGeometry(w, h, l), col, x, y, z, rx, ry); }

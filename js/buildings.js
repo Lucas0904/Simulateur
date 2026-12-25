@@ -67,7 +67,7 @@ float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33)
   }
   load(x, y) {
     const t = { x, y, z: Z, st: 1 }; this.tiles.set(x + '/' + y, t); this.busy++;
-    fetch(URL_(Z, x, y)).then(r => r.ok ? r.arrayBuffer() : r.status === 404 ? new ArrayBuffer(0) : Promise.reject(r.status)).then(b => { this.fail = 0; const P = decode(b, COUCHES); if (this.tiles.has(x + '/' + y)) this.sol.build(t, P, this.flat); this.build(t, P.filter(p => p.L === 'batiment'), P.filter(p => p.L === 'equipement_de_transport')); if (this.tiles.has(x + '/' + y)) this.trees.build(t, P.filter(p => p.L === 'zone_de_vegetation'), this.flat); }).catch(e => { this.fail++; }).finally(() => { t.st = 2; this.busy--; });
+    fetch(URL_(Z, x, y)).then(r => r.ok ? r.arrayBuffer() : r.status === 404 ? new ArrayBuffer(0) : Promise.reject(r.status)).then(b => { this.fail = 0; const P = decode(b, COUCHES); if (this.tiles.has(x + '/' + y)) { this.sol.build(t, P, this.flat); if (this.cars) this.cars.build(t, P); } this.build(t, P.filter(p => p.L === 'batiment'), P.filter(p => p.L === 'equipement_de_transport')); if (this.tiles.has(x + '/' + y)) this.trees.build(t, P.filter(p => p.L === 'zone_de_vegetation'), this.flat); }).catch(e => { this.fail++; }).finally(() => { t.st = 2; this.busy--; });
   }
   build(t, polys, eq = []) {
     const S = WORLD / 2 ** Z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S, sc = t.sc = scaleAt(y0 - S / 2), P = [], N = [], C = [], W = [], G2 = [], rec = [], L = S * sc, uvw = p => [p[0] / L, 1 - p[2] / L, -1, 0], lim = this.R > 2 ? 2600 : 1400; t.t1 = performance.now();
