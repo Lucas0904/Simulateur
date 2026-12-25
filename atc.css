@@ -10,3 +10,5 @@
 .clean #radio,.replay #radio{display:none!important}
 .tel #fly #radio{left:calc(var(--sl) + 193px);top:calc(82px + var(--T));width:min(330px,100vw - var(--sl) - var(--sr) - 193px - 118px);max-height:86px;padding:5px 9px;font-size:13px}.tel #radio p{-webkit-line-clamp:3;margin-top:2px}.tel #radio .rq button{margin-top:4px;min-height:40px;font-size:13px}
 .tel .strip{gap:6px}.tel .strip b{font-size:15px}
+#panel:not([hidden])~#radio,body:has(#panel:not([hidden])) #radio{display:none}
+.tel:has(#radio:not([hidden])) #toast,.tel body:has(#radio:not([hidden])) #toast{top:auto;bottom:calc(10px + var(--b,0px))}
