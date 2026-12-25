@@ -45,7 +45,7 @@ const $ = i => document.getElementById(i), store = { get(k, d) { try { return JS
 const h0 = (w, h) => h > w && w < 1100; // écran debout : le jeu se met en pause
 class App {
   constructor() {
-    this.set = Object.assign({ quality: 1, sens: 1, assist: true, sound: true, voice: true, froid: false, ctl: 'stick', buildings: true, trafic: true, guide: true, inst: 'ecrans', top: 'auto' }, store.get('set', {})); this.store = store; this.q = new URLSearchParams(location.search);
+    this.set = Object.assign({ quality: 1, sens: 1, assist: true, sound: true, voice: true, froid: false, ctl: 'stick', buildings: true, trafic: true, guide: true, fixe: false, inst: 'ecrans', top: 'auto' }, store.get('set', {})); this.store = store; this.q = new URLSearchParams(location.search);
     const r = this.r = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, stencil: true, powerPreference: 'high-performance' }); $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.set.quality) { this.set.quality--; store.set('set', this.set); } $('load').classList.remove('off'); this.prog("L'appareil a manqué de mémoire. Je relance avec des graphismes plus légers…", 100); setTimeout(() => location.reload(), 2200); }); r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; this.pr = Math.min(devicePixelRatio || 1, 2) * [.7, .85, 1][this.set.quality];
     this.world = new THREE.Scene(); this.near = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 2, 330000); this.cam2 = new THREE.PerspectiveCamera(60, 1, .05, 600);
     this.terrain = new Terrain(this.world, [.62, .82, 1][this.set.quality]); this.sky = new Sky(this.world, this.terrain); this.bld = new Buildings(this.world, this.terrain, this.set.quality / 2); this.grass = new Grass(this.world, this.terrain, this.set.quality / 2);
@@ -78,7 +78,10 @@ class App {
     const h = ih + gap; R.setProperty('--H', h + 'px'); R.setProperty('--B', gap + 'px'); const ios = navigator.standalone === true, G = Math.max(bar, ios && !this.tel && !document.fullscreenElement ? 32 : 0), C = document.documentElement.classList; C.toggle('nob', !G);  R.setProperty('--G', G + 'px');
     // iOS 26 floute le haut des applis installées, sauf si un bandeau uni (#bord) touche ce bord : le menu se place juste dessous
     const auto = this.tel ? bar : G; R.setProperty('--T', (this.set.top === 'aucune' ? 0 : auto + (this.set.top === 'bas' ? 26 : 0)) + 'px');
-    this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); for (const c of [this.cam, this.cam2]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+    this.dim = [w, h]; for (const c of [this.cam, this.cam2]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+  }
+  toile() { // redimensionner efface l'image : seulement si la taille change vraiment, et juste avant de redessiner, sinon l'écran clignote en noir
+    const [w, h] = this.dim, k = w + ',' + h + ',' + this.pr; if (k === this.toileK) return; this.toileK = k; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false);
   }
 
   // --- mise en place d'un vol
@@ -175,7 +178,7 @@ class App {
     this.met.update(dt, run); this.cams.update(dt); const sc = scaleAt(f.y), c = this.cam, alt = c.position.y; sunDir(this.day, this.hour, f.lat, f.lon, this.sd = this.sd || new THREE.Vector3()); this.terrain.brume.update(this, f.x, f.y, sc, this.wx, alt, dt); this.sky.flash = this.met.flash; this.sky.setTime(this.sd, this.wx, alt); this.terrain.uni.uTime.value = this.t; this.terrain.uni.uSnow.value = this.met.blanc > .02 ? lerp(1500, -900, this.met.blanc) : this.day < 100 || this.day > 330 ? 1500 : this.day < 140 || this.day > 300 ? 2100 : 2900;
     const agl = Math.max(1, alt - f.d.gnd); c.near = clamp(agl * .12, .8, 60); c.updateProjectionMatrix(); this.terrain.update(f.x, f.y, c, alt); this.apv.update(f.x, f.y, c.position); this.apv.uni.uPx.value = this.r.domElement.height / 2 / Math.tan(c.fov * RAD / 2); this.apv.uni.uLight.value = Math.max(this.sky.night, this.wx.vis < 9000 || this.wx.fog ? .8 : 0, this.wx.cover > .9 ? .45 : 0); if (this.set.buildings) this.bld.update(f.x, f.y, f.d.agl, c); this.bld.trees.uni.uWinter.value = this.day < 100 || this.day > 325 ? 1 : 0; this.grass.update(f.x, f.y, agl, this.flat, this.trafic.R); if (this.S.wind) this.apv.wind(this.S.wind.d, this.S.wind.v, this.t); this.sky.updateClouds(f.x, f.y, sc, this.wx, c.position, run ? dt : 0);
     this.trafic.update(dt, run || this.phase === 'home'); this.hub.update(dt); this.escale.update(run || this.phase === 'home' ? dt : 0); this.cars.update(run || this.phase === 'home' ? dt : 0); this.near2(dt, fly); this.shadow(); this.terrain.uni.uShF.value = this.trans(f.d.gnd) ** 1.5; { const U = this.terrain.uni.uWet; U.value = lerp(U.value, this.env.wet ? 1 : 0, .02); } this.online.frame(dt);
-    const r = this.r; r.clear(); r.render(this.world, c); if (fly && this.view === 'cockpit') (this.pb = this.pb || new PareBrise()).draw(r, this, run ? dt : 0, alt < this.wx.base + 200 ? this.wx.rain : 0, alt < this.wx.base + 200 ? this.wx.snow : 0); r.clearDepth(); r.toneMapping = this.model.fg || fly && this.view === 'cockpit' && this.cock.hemi ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1.05; r.render(this.near, this.cam2); r.toneMapping = THREE.NoToneMapping;
+    const r = this.r; this.toile(); r.clear(); r.render(this.world, c); if (fly && this.view === 'cockpit') (this.pb = this.pb || new PareBrise()).draw(r, this, run ? dt : 0, alt < this.wx.base + 200 ? this.wx.rain : 0, alt < this.wx.base + 200 ? this.wx.snow : 0); r.clearDepth(); r.toneMapping = this.model.fg || fly && this.view === 'cockpit' && this.cock.hemi ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1.05; r.render(this.near, this.cam2); r.toneMapping = THREE.NoToneMapping;
     if (fly && this.fr % 3 === 0) { this.ui.tick(); this.atc.ui.dessine(); } this.adapt(raw);
   }
   near2(dt, fly) { // avion, cabine et leur lumière
@@ -209,8 +212,9 @@ class App {
   lighten() { // encore trop lent à la définition minimale : on retire d'abord les ombres au sol, puis l'herbe et un arbre sur deux
     this.lite = (this.lite || 0) + 1; if (this.lite === 1) { this.bld.shade.visible = false; this.bld.trees.shadeMat().visible = false; } else { this.grass.n = 0; if (this.grass.m) this.grass.m.visible = false; this.bld.trees.max /= 2; for (const m of this.bld.trees.g.children) m.geometry.instanceCount >>= 1; }
   }
-  adapt(raw) { // ajuste la définition à la puissance de l'iPad
-    if (this.q.has('test') || raw > .5) return; this.ft = lerp(this.ft || .017, raw, .03); this.at = (this.at || 0) + raw; if (this.at < 2.5) return; const max = Math.min(devicePixelRatio || 1, 2) * [.7, .85, 1][this.set.quality]; let p = this.pr; if (this.ft > .027) p *= .88; else if (this.ft < .0185) p *= 1.06; p = clamp(p, Math.min(.75, max), max); if (this.phase === 'fly' && this.ft > .034 && this.pr <= Math.min(.75, max) + .04 && (this.lite || 0) < 2) this.lighten(); if (Math.abs(p - this.pr) > .03) { this.pr = p; this.resize(); } this.at = 0;
+  adapt(raw) { // baisse la définition si l'appareil peine, au plus deux fois, et ne la remonte jamais en cours de route
+    if (this.q.has('test') || this.set.fixe || this.phase !== 'fly' || this.paused || raw > .5) return; this.ft = lerp(this.ft || .017, raw, .03); this.at = (this.at || 0) + raw; if (this.at < 8 || (this.bas || 0) >= 4 || this.ft < .03) return; this.at = 0; this.bas = (this.bas || 0) + 1;
+    const min = Math.min(1, this.pr); if (this.bas <= 2 && this.pr > min + .03) this.pr = clamp(this.pr * Math.sqrt(.022 / this.ft), Math.max(min, this.pr * .75), this.pr); else if ((this.lite || 0) < 2) this.lighten();
   }
 }
 const app = new App(); window.app = app; app.init().catch(e => { $('loadT').textContent = 'Erreur au démarrage : ' + e.message; console.error(e); });
