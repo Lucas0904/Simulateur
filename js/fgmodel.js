@@ -28,7 +28,7 @@ export const FG = {
       ...[-.2921, .261].map(x => [[x, 2.8804, -30.2627], [x + .0311, 2.8804, -30.2627], [x, 2.8597, -30.2584], lcd(S => [['', S.std ? 'STD' : Math.round(S.qnh || 1013)]]), 96]),
     ] },
   // Rafale : extérieur seulement, la cabine reste celle de js/cockpit.js
-  rafale: { url: 'assets/rafale/', ext: true, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
+  rafale: { url: 'assets/rafale/', ext: true, masque: i => i < 14 && i !== 11 || i > 14 && i < 32 || i === 55 || i === 57, creux: (x, y, z) => Math.abs(x) < .385 && y > .2 && y < 1.46 && z > -6.1 && z < -2.62, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
     lights: { nav: [[-5.2, .2, 3, 'r'], [5.2, .2, 3, 'g'], [0, 3.1, 6.2, 'w']], land: [[0, -.7, -3.9]], k: 1.2 } },
 };
 const cache = {};
@@ -104,7 +104,11 @@ export class FGAircraft {
   texts(S) {
     const V = this.d.texts(S); for (const x of this.txt) { const v = V[x.n]; if (v === undefined || v === x.v) continue; x.v = v; const c = x.c; c.clearRect(0, 0, 192, 40); c.font = '30px Segments, monospace'; c.textBaseline = 'middle'; c.textAlign = x.al; c.fillStyle = '#ffb347'; c.fillText(v, x.al === 'right' ? 190 : x.al === 'left' ? 2 : 96, 21); x.t.needsUpdate = true; }
   }
-  inside(v) { if (this.isIn === v) return; this.isIn = v; if (this.d.noOut) { for (const o of this.inn) o.visible = v; for (const o of this.out) o.visible = !v; } for (const l of Object.values(this.L)) for (const m of l) m.visible = !v; }
+  evide(o) { // index sans les triangles qui tiennent dans le creux de la cabine, dessinée à part
+    this.plein = o.geometry.index; const P = o.geometry.attributes.position, I = this.plein.array, v = new THREE.Vector3(), s = this.d.scale || 1, O = this.d.off, d = new Uint8Array(P.count), k = []; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.userData.base).multiplyScalar(s); d[i] = this.d.creux(v.x + O[0], v.y + O[1], v.z + O[2]) ? 1 : 0; }
+    for (let i = 0; i < I.length; i += 3) if (!(d[I[i]] && d[I[i + 1]] && d[I[i + 2]])) k.push(I[i], I[i + 1], I[i + 2]); return new THREE.BufferAttribute(new I.constructor(k), 1);
+  }
+  inside(v) { if (this.isIn === v) return; this.isIn = v; if (this.d.masque) this.out.forEach((o, i) => { if (this.d.masque(i)) o.visible = !v; else if (this.glass.includes(o)) { o.material.side = v ? THREE.BackSide : THREE.FrontSide; o.material.opacity = v ? .05 : this.d.glassO; } else if (i === 11) o.geometry.setIndex(v ? this.vide || (this.vide = this.evide(o)) : (this.plein = this.plein || o.geometry.index)); }); if (this.d.noOut) { for (const o of this.inn) o.visible = v; for (const o of this.out) o.visible = !v; } for (const l of Object.values(this.L)) for (const m of l) m.visible = !v; }
 }
 // Les positions quantifiées imposent une échelle non uniforme : les normales, déjà bonnes, ne doivent pas la subir.
 function fixNormals(m, sz) { const s = new THREE.Vector3(...sz); m.onBeforeCompile = q => { q.uniforms.uSz = { value: s }; q.vertexShader = 'uniform vec3 uSz;\n' + q.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal * uSz;'); }; m.customProgramCacheKey = () => 'fg'; }

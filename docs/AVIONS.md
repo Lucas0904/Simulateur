@@ -39,7 +39,8 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 ## Dassault Rafale C
 - **Page Dassault** : 10,90 × 15,30 m ; 10 t à vide ; 4,7 t de carburant interne ; 2 × 7,5 t de poussée ; de −3,2 à +9 g ; Mach 1,8 et 750 kt ; approche sous 120 kt ; atterrissage en 450 m ; 50 000 ft.
 - **Estimé** : tout le reste. Le manuel de vol n'est pas public : aérodynamique, poussée sans postcombustion, consommation, incidence maximale et symbologie de la visualisation tête haute sont des reconstitutions.
-- **Modèle 3D extérieur** : Rafale B de FlightGear transformé en monoplace. La cabine est une reconstitution.
+- **Modèle 3D extérieur** : Rafale B de FlightGear transformé en monoplace.
+- **Cabine** (`js/cabine-rafale.js`, `js/ecrans-rafale.js`) : liste et rôle des écrans et des commandes d'après la [documentation AzurPoly](https://docs.azurpoly.com/rafale/general-description/) et l'[essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article) (tête haute de 30 × 20°, siège incliné de près de 30°, train limité à 230 kt). Tête haute dessinée d'après la [symbologie française enseignée à l'ISAE](https://www.fun-mooc.fr/c4x/isaesupaero/25001S02/asset/SymbologieTeteHaute.pdf) : maquette, vecteur vitesse, chevrons de pente totale, crochets d'incidence. Cotes, place exacte des panneaux, libellés et pages des écrans : reconstitués. Vus de la cabine, le nez, la perche, les canards et la voilure sont ceux du modèle extérieur ; l'image des rétroviseurs est peinte.
 - Pas d'armement ni de radar de combat.
 
 ## Terrain et navigation
