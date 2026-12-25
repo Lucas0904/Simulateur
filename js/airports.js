@@ -73,15 +73,15 @@ export class Flattener {
 
 const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111', L: '100100100100111', R: '110101110101101', C: '111100100100111' };
 
-const LV = `attribute vec4 col; attribute vec3 dir; attribute float size; uniform float uPx, uLight, uCurve, uFog; varying vec4 vC; varying vec2 vH;
+export const LV = `attribute vec4 col; attribute vec3 dir; attribute float size; uniform float uPx, uLight, uCurve, uFog; varying vec4 vC; varying vec2 vH;
 #include <brume_od>
 void main(){ vec4 w = modelMatrix * vec4(position,1.); vec3 to = cameraPosition - w.xyz; float d = length(to); vec2 q = w.xz - cameraPosition.xz; w.y -= dot(q,q)*uCurve;
- float a = dir.z < .5 ? 1. : smoothstep(0., .15, dot(normalize(to.xz), dir.xy)); float day = step(1.5, dir.z);
+ float a = dir.z < .5 || dir.z > 2.5 ? 1. : smoothstep(0., .15, dot(normalize(to.xz), dir.xy)); float day = step(1.5, dir.z);
  vec4 v = viewMatrix * w; v.xyz *= .985; gl_Position = projectionMatrix * v;
  float s = size * uPx / max(d, 1.); vec2 o2 = brOD(cameraPosition, -to / d, d); float od = o2.x + o2.y, on = a * max(uLight, day) * clamp(s * 1.4 + .35, 0., 1.);
  float core = clamp(s, 2.2, 26.), ha = (1. - exp(-od * 1.3)) * exp(-od * .62), hr = max(uPx * .021 * smoothstep(.05, .8, od) * (.6 + .6 * uLight), size * uPx * 2.2 / max(d, 60.) * smoothstep(.05, .5, od)); float nu = clamp(uLight * 5. - 4., 0., 1.); ha /= sqrt(max(1., hr * d / (uPx * 45.))); float S = max(core, min(hr * 2., 150.)); // feu direct, puis halo de diffusion
  gl_PointSize = S; vH = vec2(core / S, S > core + 1. ? ha * on * mix(.30, .85, nu) : 0.); vC = vec4(col.rgb, on * min(1., mix(22., 60., nu) * exp(-od - d * uFog * .55))); if (vC.a + vH.y < .006) gl_Position = vec4(2., 2., 2., 1.); }`;
-const LF = `varying vec4 vC; varying vec2 vH; void main(){ float q = length(gl_PointCoord - .5) * 2., r = q / vH.x; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)) * vC.a, h = vH.y * (exp(-q * 4.6) * .8 + exp(-q * q * 5.) * .2) * (1. - smoothstep(.7, 1., q)); if (g + h < .004) discard; gl_FragColor = vec4((mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7) * g + vC.rgb * h) / (g + h), g + h); }`;
+export const LF = `varying vec4 vC; varying vec2 vH; void main(){ float q = length(gl_PointCoord - .5) * 2., r = q / vH.x; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)) * vC.a, h = vH.y * (exp(-q * 4.6) * .8 + exp(-q * q * 5.) * .2) * (1. - smoothstep(.7, 1., q)); if (g + h < .004) discard; gl_FragColor = vec4((mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7) * g + vC.rgb * h) / (g + h), g + h); }`;
 
 // Matière des pistes : enrobé posé par bandes, joints, fissures pontées, rustines, peinture usée, bords mangés par l'herbe. vR = (longueur, travers, demi-largeur, genre).
 const SURF = `varying vec4 vR; varying vec3 vD;

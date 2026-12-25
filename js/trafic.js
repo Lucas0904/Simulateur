@@ -13,7 +13,7 @@ const ROLES = { // configurations habituelles des grands terrains parisiens, ven
   LFPG: [{ arr: ['26L', '27R'], dep: ['26R', '27L'] }, { arr: ['08R', '09L'], dep: ['08L', '09R'] }], LFPO: [{ arr: ['25'], dep: ['24'] }, { arr: ['06'], dep: ['07'] }],
 };
 const nz = id => -PLANES[id].gear.find(g => g.steer).p[2], mg = id => Math.max(...PLANES[id].gear.map(g => g.p[2])), bas = id => -Math.min(...PLANES[id].gear.map(g => g.p[1]));
-const D = Object.fromEntries(TAILLE.map(id => [id, { nez: nz(id), roues: mg(id), bas: bas(id), wb: nz(id) + mg(id), L: PLANES[id].L, b: PLANES[id].b, vr: PLANES[id].vr * KT, vref: PLANES[id].vref * KT, jet: id !== 'dr400' && id !== 'tbm930' }]));
+export const D = Object.fromEntries(TAILLE.map(id => [id, { nez: nz(id), roues: mg(id), bas: bas(id), wb: nz(id) + mg(id), L: PLANES[id].L, b: PLANES[id].b, vr: PLANES[id].vr * KT, vref: PLANES[id].vref * KT, jet: id !== 'dr400' && id !== 'tbm930' }]));
 const alea = L => L[Math.floor(Math.random() * L.length)];
 
 // Réseau d'un aérodrome
@@ -30,6 +30,10 @@ class Reseau {
     for (let i = 0; i < this.adj.length; i++) for (const [j, l] of this.adj[i]) { if (j < i) continue; const ax = this.X[i], az = this.Z[i], bx = this.X[j] - ax, bz = this.Z[j] - az; for (let u = 0; u <= l; u += 8) { const x = ax + bx * u / (l || 1), z = az + bz * u / (l || 1); for (let e = -1; e < 2; e++) for (let f = -1; f < 2; f++) for (const p of g.get((Math.floor(x / C) + e) + ',' + (Math.floor(z / C) + f)) || []) { if (p.etroit) continue; const d = D[TAILLE[p.k]], dx = x - p.cx, dz = z - p.cz, q = Math.hypot(dx, dz); if (q > (p.k > 2 ? 12 : 18) + d.b * .3) continue; const r = p.h * RAD, lat = Math.abs(dx * Math.cos(r) + dz * Math.sin(r)), an = Math.abs(Math.sin(Math.atan2(bx, -bz) - r)); if (lat < 7 && an < .6 || lat < 3) continue; if (q > 6) p.etroit = true; } } }
   }
   nomme() { const vu = new Map(); for (const p of this.postes) { const b = p.nom || (p.k > 2 ? 'Aviation légère ' : 'Poste '); const n = (vu.get(b) || 0) + 1; vu.set(b, n); p.nom = p.nom ? n > 1 ? p.nom + 'ABCDEFGH'[n - 1] : p.nom : b + n; } }
+  bitume(x, y) { // parking ou voie : pas d'herbe
+    if (!this.dur) { const S = this.dur = new Set(), C = 8, put = (X, Z, r) => { for (let a = Math.floor((X - r) / C); a <= (X + r) / C; a++) for (let b = Math.floor((Z - r) / C); b <= (Z + r) / C; b++) S.add(a * 1e5 + b); }; for (const p of this.postes) put(p.cx, p.cz, p.k < 2 ? 44 : p.k < 3 ? 20 : 8); for (let i = 0; i < this.adj.length; i++) for (const [j, l] of this.adj[i]) if (j > i) for (let u = 0; u <= l; u += 8) put(lerp(this.X[i], this.X[j], u / (l || 1)), lerp(this.Z[i], this.Z[j], u / (l || 1)), this.d.c ? 14 : 3); }
+    const [X, Z] = this.loc(x, y); return this.dur.has(Math.floor(X / 8) * 1e5 + Math.floor(Z / 8));
+  }
   loc(x, y) { return [(x - this.A.x) * this.s, -(y - this.A.y) * this.s]; }
   merc(X, Z) { return [this.A.x + X / this.s, this.A.y - Z / this.s]; }
   proche(X, Z, h) { let b = -1, d = 1e12; for (let i = 0; i < this.X.length; i++) { let q = (this.X[i] - X) ** 2 + (this.Z[i] - Z) ** 2; if (q > d) continue; if (h !== undefined && q > 25) { const a = Math.abs(wrap180(Math.atan2(this.X[i] - X, -(this.Z[i] - Z)) * DEG - h)); q *= 1 + (a / 60) ** 2; } if (q < d) { d = q; b = i; } } return b; }
