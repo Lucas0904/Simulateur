@@ -36,7 +36,7 @@ export class Buildings {
   }
   load(x, y) {
     const t = { x, y, st: 1 }; this.tiles.set(x + '/' + y, t); this.busy++;
-    fetch(URL_(Z, x, y)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => { this.fail = 0; this.build(t, decode(b, /^batiment$/)); }).catch(e => { this.fail++; }).finally(() => { t.st = 2; this.busy--; });
+    fetch(URL_(Z, x, y)).then(r => r.ok ? r.arrayBuffer() : r.status === 404 ? new ArrayBuffer(0) : Promise.reject(r.status)).then(b => { this.fail = 0; this.build(t, decode(b, /^batiment$/)); }).catch(e => { this.fail++; }).finally(() => { t.st = 2; this.busy--; });
   }
   build(t, polys) {
     const S = WORLD / 2 ** Z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S, sc = t.sc = scaleAt(y0 - S / 2), P = [], N = [], C = [], W = [], L = S * sc, lim = this.R > 2 ? 2600 : 1400;
