@@ -90,6 +90,7 @@ float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33)
     for (const T of tours) if (T.h && T.h > 12) this.tower(T, tube);
     if (!P.length || !this.tiles.has(t.x + '/' + t.y)) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('gh', new THREE.Float32BufferAttribute(G2, 2)); g.setAttribute('wall', new THREE.Float32BufferAttribute(W, 4)); const m = this.mat.clone(); m.uniforms = { ...this.t.uni, ph: { value: null }, uPh: { value: 0 } }; t.m = new THREE.Mesh(g, m); t.rec = rec; t.m.visible = false; this.roofs(t); const w = new THREE.Mesh(g, this.shade); w.renderOrder = 3; w.frustumCulled = false; t.m.add(w); t.m.frustumCulled = false; this.g.add(t.m);
   }
+  pret(x, y) { const X = (x / WORLD + .5) * 2 ** Z, Y = (.5 - y / WORLD) * 2 ** Z, t = this.tiles.get(Math.floor(X) + '/' + Math.floor(Y)); return !!(t && t.rec && t.m && t.m.visible); }
   // Un point de l'avion est-il dans un bâtiment ? (x, y : Mercator, h : altitude)
   hit(x, y, h) {
     const X = (x / WORLD + .5) * 2 ** Z, Y = (.5 - y / WORLD) * 2 ** Z, t = this.tiles.get(Math.floor(X) + '/' + Math.floor(Y)); if (!t || !t.rec || !t.m || !t.m.visible) return null; const u = X % 1, v = Y % 1;
