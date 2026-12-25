@@ -13,8 +13,10 @@ export function sunDir(day, utc, lat, lon, out) {
   return out.set(e, y, -n).normalize();
 }
 const SV = `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }`;
-const SF = `varying vec3 vD; uniform vec3 uZen, uHor, uSunC, uGlow, uSun, uFogC, uFogS; uniform float uNight, uHaze, uOver, uFog;
+const SF = `varying vec3 vD; uniform vec3 uZen, uHor, uSunC, uGlow, uSun, uFogC, uFogS; uniform float uNight, uHaze, uOver, uFog, uCi, uCt, uVb; uniform vec2 uCo;
 #include <brume>
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
 float h(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d, uSun), 0.);
  vec3 c = mix(uHor, uZen, pow(smoothstep(0., .85, y), .55));
@@ -23,6 +25,10 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d
  c += uSunC * (smoothstep(.99985, .99993, s) * 6. + pow(s, 900.) * .9 + pow(s, 60.) * .12) * (1. - uOver);
  if (uNight > .01) { vec3 q = floor(d * 190.); float r = h(q); vec3 f = fract(d * 190.) - .5; c += uNight * step(.9965, r) * smoothstep(.35, 0., length(f)) * (.4 + .8 * h(q + 3.)) * smoothstep(.02, .3, y) * (1. - uOver);
    vec3 m = normalize(vec3(-.4, .62, -.5)); float md = dot(d, m); c += uNight * vec3(.9,.92,1.) * (smoothstep(.99994, .99996, md) + pow(max(md, 0.), 700.) * .12) * (1. - uOver); }
+ if (uCi > .01 && d.y > .015) { vec2 q = d.xz / (d.y + .045) * .75 + uCo, w = vec2(q.x * .8 + q.y * .6, (q.y * .8 - q.x * .6) * 3.2); w += (vn(q * 1.7) - .5) * 1.3; float n = vn(w * .8) * .5 + vn(w * 1.9 + 7.) * .27 + vn(w * 4.3 + 3.) * .15 + vn(w * 9.1) * .08; float k = smoothstep(.62 - uCi * .42, .9 - uCi * .25, n) * smoothstep(.015, .22, d.y) * uCi;
+   vec3 cc = mix(uHor * 1.02 + uSunC * .10, uSunC * .85, .25 + .5 * pow(s, 8.)); c = mix(c, cc, k * .72 * (1. - uOver) * (1. - uNight * .93)); }
+ c += vec3(.55, .6, .75) * uCt * (.35 + .65 * exp(-y * 2.));
+ c = mix(uFogC, c, exp(-uVb / max(y, .012)));
  if (d.y < 0.) c = uFogC;
  { vec4 b = brumeD(vec3(0., uBrG.w, 0.), d, 60000., 0.); c = mix(c, b.rgb, b.a); }
  gl_FragColor = vec4(c, 1.);
@@ -70,7 +76,7 @@ function puffs() {
 export class Sky {
   constructor(scene, terrain) {
     this.scene = scene; this.sun = new THREE.Vector3(0, 1, 0); this.t = terrain;
-    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: this.sun }, uFogC: { value: new THREE.Color() }, uNight: { value: 0 }, uHaze: { value: .2 }, uOver: { value: 0 }, ...fogUni(terrain.uni) }; this.u.uSun.value = this.sun;
+    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: this.sun }, uFogC: { value: new THREE.Color() }, uNight: { value: 0 }, uHaze: { value: .2 }, uOver: { value: 0 }, uCi: { value: 0 }, uCt: { value: 0 }, uVb: { value: 0 }, uCo: { value: new THREE.Vector2() }, ...fogUni(terrain.uni) }; this.u.uSun.value = this.sun;
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ vertexShader: SV, fragmentShader: SF, uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthTest: false })); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
     this.light = new THREE.DirectionalLight(0xffffff, 1); this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f70, 1); scene.add(this.light, this.light.target, this.hemi);
     // nuages
@@ -83,22 +89,23 @@ export class Sky {
   }
   // cover 0..1, base et sommet en m, vis en m
   setTime(dir, wx, camAlt) {
-    this.sun.copy(dir); const el = Math.asin(dir.y) * DEG, p = palette(el), ov = smooth(.6, .95, wx.cover) * (1 - smooth(wx.base + (wx.top - wx.base) * .4, wx.top + 20, camAlt)), u = this.u;
+    this.sun.copy(dir); const el = Math.asin(dir.y) * DEG, p = palette(el), ov = Math.max(smooth(.6, .95, wx.cover), wx.storm ? .8 + .06 * wx.storm : 0) * (1 - smooth(wx.base + (wx.top - wx.base) * .4, wx.top + 20, camAlt)), u = this.u;
     this.el = el; this.night = 1 - smooth(-9, 1, el);
     const gray = (c, k, f = 1) => { const l = (c[0] * .3 + c[1] * .55 + c[2] * .15) * f; return c.map(v => lerp(v, l, k)); };
     const zen = gray(p.zen, ov * .9, 1.7), hor = gray(p.hor, ov * .9), fog = gray(p.fog, ov * .8), sun = p.sun.map(v => v * lerp(1, .16, ov)), amb = gray(p.amb, ov * .6).map(v => v * lerp(1, 1.15, ov));
     u.uZen.value.setRGB(...zen); u.uHor.value.setRGB(...hor); u.uSunC.value.setRGB(...sun); u.uGlow.value.setRGB(...p.sun.map((v, i) => v * [1, .75, .5][i] * smooth(25, 2, el) * (1 - ov))); u.uFogC.value.setRGB(...fog); u.uNight.value = 1 - smooth(-12, -3, el); u.uOver.value = ov; u.uHaze.value = 1 - smooth(4000, 40000, wx.vis);
+    const fl = this.flash || 0; if (fl > .01) { for (const c of [amb, fog, hor]) c.forEach((v, i) => c[i] = v + fl * [.30, .33, .42][i] * (.35 + .65 * ov)); u.uFogC.value.setRGB(...fog); u.uHor.value.setRGB(...hor); } u.uCt.value = fl * .25; u.uCi.value = lerp(u.uCi.value, wx.ci || 0, .03) * (camAlt > 9000 ? Math.max(0, 1 - (camAlt - 9000) / 1500) : 1); if (wx.wa) u.uCo.value.set(this.off * 4e-5 * Math.sin((wx.wa[0] + 180) * RAD) * wx.wa[1] * .5, -this.off * 4e-5 * Math.cos((wx.wa[0] + 180) * RAD) * wx.wa[1] * .5);
     const T = this.t.uni; T.uSun.value.copy(dir); T.uSunC.value.setRGB(...sun); T.uAmb.value.setRGB(...amb); T.uFogC.value.setRGB(...fog); T.uFogS.value.setRGB(...fog.map((v, i) => v + p.sun[i] * .22 * (1 - ov))); T.uNight.value = this.night;
     const H = 1600, avg = camAlt < 30 ? 1 : H / camAlt * (1 - Math.exp(-camAlt / H)); let dens = 3 / wx.vis * lerp(avg, 1, .08);
     if (this.puff > .001) dens = lerp(dens, 3 / 70, this.puff ** 2); // traversée d'un cumulus
     this.t.brume.colors(amb, sun, el, ov, this.night); for (const c of [T.uFogC.value, T.uFogS.value, u.uFogC.value]) c.lerp(BR.uBrL.value, ov * .82); this.inCloud = Math.max(this.puff || 0, clamp(this.t.brume.local(camAlt) * 90, 0, 1));
-    T.uFog.value = dens; this.cu.uFog.value = dens; this.cu.uSunC.value.setRGB(...p.sun); this.cu.uAmb.value.setRGB(...amb); this.cu.uDark.value = lerp(1, .62, wx.cover);
+    T.uFog.value = dens; this.cu.uFog.value = dens; this.cu.uSunC.value.setRGB(...p.sun); this.cu.uAmb.value.setRGB(...amb); this.cu.uDark.value = lerp(1, .62, wx.cover) * (1 - .13 * (wx.storm || 0)); u.uVb.value = dens * Math.max(200, Math.min(1600, wx.cover > .5 ? wx.base - camAlt : 1600)) * (1 - smooth(6000, 16000, wx.vis));
     this.light.color.setRGB(...sun); this.light.intensity = 3.1; this.light.position.copy(dir).multiplyScalar(100); this.hemi.color.setRGB(...amb); this.hemi.groundColor.setRGB(...amb.map((v, i) => v * [.62, .62, .5][i])); this.hemi.intensity = 3.1;
   }
   // champ de nuages déterministe autour de la caméra
   updateClouds(mx, my, sc, wx, cam, dt) {
     this.off += dt; const C = 5200, wxo = this.off * wx.wind[0], wzo = this.off * wx.wind[1];
-    const ex = mx * sc - wxo, ez = -my * sc - wzo, ci = Math.floor(ex / C), cj = Math.floor(ez / C), id = ci + ',' + cj + ',' + wx.cover + ',' + wx.base + ',' + wx.top;
+    const ex = mx * sc - wxo, ez = -my * sc - wzo, ci = Math.floor(ex / C), cj = Math.floor(ez / C), id = ci + ',' + cj + ',' + wx.cover + ',' + wx.base + ',' + wx.top + ',' + wx.c2 + ',' + wx.b2;
     if (id !== this.cell) {
       this.cell = id; this.list = []; const R = 8;
       if (wx.cover > .02) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
@@ -106,6 +113,10 @@ export class Sky {
         if (r() > wx.cover * 1.15) continue; const cx = (a + r()) * C, cz = (b + r()) * C, big = .6 + r() * 1.1, dk = wx.cover > .8, th = (wx.top - wx.base) * (.45 + r() * .5) * Math.min(1, big), n = dk ? Math.round(lerp(4, 7, r())) : Math.round(lerp(16, 30, r()) * big), dist = Math.hypot(i, j), keep = dk ? 1 : dist > 5 ? .22 : dist > 2.6 ? .45 : 1;
         for (let k = 0; k < Math.ceil(n * keep) && this.list.length < this.max; k++) { // base plate, sommet en dôme
           const h = dk ? r() : r() ** 1.5, a2 = r() * 6.283, rr = Math.sqrt(r()) * (1 - h * .72) * (dk ? 2300 : 980) * big, z = (dk ? 900 + r() * 700 : (250 + r() * 260) * (1 - h * .3)) * big / Math.sqrt(keep); this.list.push([cx + Math.cos(a2) * rr * 1.25, wx.base + z * .5 + h * th, cz + Math.sin(a2) * rr, z, Math.floor(r() * 8) + (r() > .5 ? 8.01 : .01), .86 + r() * .14, h]); }
+      }
+      if (wx.c2 > .04) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { // couche moyenne : bancs plats et moutonnés
+        const a = ci + i, b = cj + j; let s = Math.abs((a * 83492791) ^ (b * 42979183)) % 2147483646 + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; r(); r(); const dist = Math.hypot(i, j), n = Math.round((dist > 5 ? 4 : dist > 2.6 ? 7 : 12) * Math.min(1, wx.c2 * 1.3 + .1));
+        if (r() > wx.c2 * 1.3) continue; for (let k = 0; k < n && this.list.length < this.max; k++) { const z = (420 + r() * 420) * (dist > 5 ? 1.8 : dist > 2.6 ? 1.35 : 1); this.list.push([(a + r()) * C, wx.b2 + r() * 260, (b + r()) * C, z, Math.floor(r() * 8) + (r() > .5 ? 8.01 : .01), .5 + r() * .25, .55 + r() * .3]); }
       }
     }
     const L = this.list, cx = cam.x, cy = cam.y, cz = cam.z; let near = 0; for (const c of L) { const X = c[0] - ex, Z = c[2] - ez; c[7] = (X - cx) ** 2 + (c[1] - cy) ** 2 + (Z - cz) ** 2; const R = c[3] * .72; if (wx.cover <= .85 && c[7] < R * R) near += 1 - c[7] / (R * R); } this.puff = lerp(this.puff || 0, clamp(near * .9, 0, 1), Math.min(1, dt * 2.5));

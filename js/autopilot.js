@@ -3,20 +3,39 @@ import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleA
 
 export class Autopilot {
   constructor(f) {
-    this.f = f; this.on = false; this.athr = false;
+    this.f = f; this.athr = false; this.latOn = this.altOn = this.vsOn = false; // quatre modes indépendants : vitesse (athr), cap ou route (latOn), altitude, vario
+    this.set = {};                    // valeurs réglées à la main avant d'activer un mode
     this.hdg = 0; this.alt = 5000; this.vs = 0; this.spd = f.s.vy;
     this.lat = 'HDG'; this.ver = 'ALT'; this.app = false; this.gsCap = false; this.land = null;
     this.plan = []; this.wp = 0; this.ils = null; this.log = [];
   }
+  get on() { return this.latOn || this.altOn || this.vsOn; }
+  set on(v) { this.latOn = this.altOn = this.vsOn = !!v; }
+  get full() { return this.latOn && (this.altOn || this.vsOn); }
+  get vert() { return this.altOn || this.vsOn; }
+  get rate() { return this.f.s.fbw ? 1500 : this.f.s.id === 'dr400' ? 500 : 1200; } // vario habituel, ft/min
+  // valeur du moment, reprise si rien n'a été réglé
+  now(k) { const d = this.f.d, s = this.f.s; return k === 'spd' ? Math.round(clamp(d.cas || 0, 60, s.vmo)) : k === 'hdg' ? Math.round(d.hdg) % 360 : k === 'alt' ? Math.max(0, Math.round(d.alt / FT / 100) * 100) : Math.round(d.vs / FT * 60 / 100) * 100; }
+  // active ou coupe un seul mode ; rend un message si c'est refusé
+  toggle(k) {
+    const f = this.f; if (k === 'spd') { this.athr = !this.athr; if (this.athr) { if (!this.set.spd) this.spd = this.now('spd'); if (!f.onGround) this.spd = Math.max(this.spd, Math.round(f.s.vs1 * 1.1)); f.in.thr = Math.min(1, f.in.thr); f.ab = 0; } this.set.spd = false; return null; }
+    const act = k === 'hdg' ? this.latOn && this.lat === 'HDG' : k === 'alt' ? this.altOn && !this.gsCap : this.vsOn && !this.gsCap;
+    if (!act && f.d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft';
+    if (k === 'hdg') { if (this.lat === 'LOC' || act) this.app = this.gsCap = false; if (act) this.latOn = false; else { if (!this.set.hdg) this.hdg = this.now('hdg'); this.latOn = true; this.lat = 'HDG'; } }
+    else { if (this.gsCap) { this.app = this.gsCap = false; this.altOn = this.vsOn = false; }
+      if (k === 'alt') { this.altOn = !act; if (!act && !this.set.alt) this.alt = this.now('alt'); if (!act && !this.vsOn) { this.ver = 'ALT'; this.vs = 0; } }
+      else { this.vsOn = !act; if (!act && !this.set.vs) this.vs = this.now('vs'); this.ver = act ? 'ALT' : 'VS'; if (act) this.vs = 0; } }
+    this.set[k] = false; this.land = null; if (!this.on) this.off(); return null;
+  }
   engage() {
     const d = this.f.d;
     if (d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft';
-    this.on = true; this.hdg = Math.round(d.hdg); this.ver = 'VS'; this.vs = Math.round(d.vs / FT * 60 / 100) * 100;
+    this.latOn = this.altOn = this.vsOn = true; if (!this.set.hdg) this.hdg = Math.round(d.hdg); this.ver = 'VS'; if (!this.set.vs) this.vs = this.now('vs'); this.set = {};
     if (this.lat !== 'NAV' || !this.plan.length) this.lat = 'HDG';
     this.gsCap = false; this.land = null;
     return null;
   }
-  off() { this.on = false; this.f.law = null; this.land = null; this.gsCap = false; this.app = false; }
+  off() { this.latOn = this.altOn = this.vsOn = false; this.f.law = null; this.land = null; this.gsCap = false; this.app = false; }
 
   // écarts ILS : { loc (degrés), gs (degrés), dist (m) }
   dev(r = this.ils) {
@@ -60,20 +79,20 @@ export class Autopilot {
     this.bankCmd = bankC;
     // --- vertical
     let vsC;
-    if (this.app && !this.gsCap && this.lat === 'LOC' && dv && Math.abs(dv.gs) < 0.12) { this.gsCap = true; }
+    if (this.app && !this.gsCap && this.full && this.lat === 'LOC' && dv && Math.abs(dv.gs) < 0.12) { this.gsCap = true; }
     if (this.gsCap && dv) {
       vsC = -d.gs * Math.tan(3 * RAD) + clamp((dv.slope - dv.h) * 0.12, -4, 4);
       if (s.autoland) {
         const fl = clamp(-d.vs * 4.6, 9, 20);
         if (!this.land && d.ra < fl) this.land = 'FLARE';
       } else if (d.ra < 55) { this.off(); this.msg = 'Pilote auto coupé : à toi pour l’atterrissage'; return; }
-    } else if (this.ver === 'ALT') {
-      const e = this.alt * FT - d.alt, lim = Math.max(300, Math.abs(this.vs || 1500)) * FT / 60;
+    } else if (this.altOn && this.ver === 'ALT') {
+      const e = this.alt * FT - d.alt, lim = Math.max(300, Math.abs(this.vs || this.rate)) * FT / 60;
       vsC = clamp(e * 0.11, -lim, lim);
     } else {
       vsC = this.vs * FT / 60;
       const e = this.alt * FT - d.alt;
-      if (Math.sign(e) === Math.sign(vsC) && Math.abs(e) < Math.abs(vsC) * 9) { this.ver = 'ALT'; }
+      if (this.altOn && Math.sign(e) === Math.sign(vsC) && Math.abs(e) < Math.abs(vsC) * 9) { this.ver = 'ALT'; this.vsOn = false; }
     }
     if (this.land === 'FLARE') {
       vsC = -Math.max(0.7, d.ra * 0.17); bankC = clamp(bankC, -5, 5);
@@ -91,9 +110,9 @@ export class Autopilot {
     if (d.cas < s.vs0 * 1.12 && !this.land) vsC = Math.min(vsC, -1);
     const gC = Math.asin(clamp(vsC / V, -0.35, 0.35)), g = Math.asin(clamp(d.vs / V, -1, 1));
     const cp = Math.cos(d.bank * RAD), lim = (this.land ? 0.4 : s.fbw ? 0.25 : 0.3) * gv;
-    const qT = gv * Math.sin(d.bank * RAD) ** 2 / Math.max(0.5, cp);
+    const qT = gv * Math.sin(d.bank * RAD) ** 2 / Math.max(this.latOn ? 0.5 : 0.3, cp);
     const q = clamp((gC - g) * (this.land ? 1.5 : 0.75), -lim, lim) + qT;
     const p = clamp((bankC - d.bank) * 0.7, -6, 6) * RAD;
-    f.law = { q, p, ground: false }; if (rud !== undefined) f.law.rud = rud;
+    f.law = { q: this.vert ? q : undefined, p: this.latOn ? p : Math.abs(d.bank) > 60 ? clamp((Math.sign(d.bank) * 58 - d.bank) * 0.9, -40, 40) * RAD : undefined, ground: false }; // un axe absent reste au manche if (rud !== undefined) f.law.rud = rud;
   }
 }
