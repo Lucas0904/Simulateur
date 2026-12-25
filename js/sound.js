@@ -1,25 +1,91 @@
-// Sons synthétisés : moteurs, vent, roulage, alarmes, annonces vocales.
+// Sons : enregistrements réels bouclés et mélangés selon le régime, la vitesse et la place de la caméra.
+// Les sons synthétisés d'origine prennent le relais tant que les enregistrements ne sont pas chargés.
+import * as THREE from 'three';
 import { clamp, lerp } from './geo.js';
+
+const T = (x, ...p) => { if (x <= p[0]) return p[1]; for (let i = 2; i < p.length; i += 2) if (x <= p[i]) return lerp(p[i - 1], p[i + 1], (x - p[i - 2]) / (p[i] - p[i - 2])); return p[p.length - 1]; };
+const COMMON = ['roule', 'roulex', 'toucher', 'pneu', 'pluie', 'tirette', 'clic'], CALLS = [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5].map(n => 'v-' + n);
+const JET = ['c-idle', 'c-idle2', 'c-spool', 'c-hum', 'c-comb', 'c-comb2', 'c-rev', 'x-idle', 'x-idler', 'x-spool', 'x-low', 'x-rumble', 'x-dist', 'x-rev', 'vent', 'air', 'train', 'volets', 'levier', 'verrou'], GPWS = ['v-sink', 'v-pull', 'v-gear', 'v-flaps', 'v-bank'];
+const BANK = { dr400: ['dr-int', 'dr-ext', 'dr-helice', 'dr-vent', 'dr-decro', 'dr-volets', 'dr-arret'], tbm930: ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', ...GPWS], a320: [...JET, ...CALLS, ...GPWS, 'v-retard', 'stall', 'criquet', 'crc', 'ap-off'], falcon8x: [...JET, ...CALLS, ...GPWS], rafale: JET };
+BANK.a350 = BANK.a320;
+const TONE = { a320: 1, a350: .8, falcon8x: 1.17, rafale: 1.1 }; // hauteur du son : plus grave pour les grosses soufflantes
+const INSIDE = { cockpit: 1, aile: 1 };
+
 export class Sound {
-  constructor() { this.on = true; this.voice = true; this.said = {}; }
+  constructor() { this.on = true; this.voice = true; this.said = {}; this.buf = {}; this.loops = {}; this.prev = {}; }
   start() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } // le son sort même en mode silencieux
     if (this.a) { this.a.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const a = this.a = new A(); this.out = a.createGain(); this.out.gain.value = 0; const cp = a.createDynamicsCompressor(); this.out.connect(cp); cp.connect(a.destination);
     const n = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = n.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = .96 * b + .04 * w; d[i] = w * .5 + b * 2.2; }
     const noise = (type, f, q) => { const s = a.createBufferSource(); s.buffer = n; s.loop = true; const F = a.createBiquadFilter(); F.type = type; F.frequency.value = f; F.Q.value = q; const g = a.createGain(); g.gain.value = 0; s.connect(F); F.connect(g); g.connect(this.out); s.start(0, Math.random()); return { F, g }; }; const osc = (type, lp) => { const o = a.createOscillator(); o.type = type; const F = a.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = lp; const g = a.createGain(); g.gain.value = 0; o.connect(F); F.connect(g); g.connect(this.out); o.start(); return { o, F, g }; };
     this.wind = noise('bandpass', 500, .5); this.jet = noise('lowpass', 400, .3); this.roar = noise('lowpass', 160, .8); this.roll = noise('lowpass', 90, 1); this.w1 = osc('sine', 9000); this.w2 = osc('triangle', 6000); this.p1 = osc('sawtooth', 500); this.p2 = osc('square', 260); this.horn = osc('square', 2600); this.motor = osc('sawtooth', 700); this.horn.o.frequency.value = 780; this.motor.o.frequency.value = 180;
   }
+
+  // --- enregistrements
+  async load(id) { // charge la banque de l'avion, libère les autres
+    this.id = id; this.ready = false; for (const k in this.loops) this.stop(k); if (!this.a) return;
+    try {
+      const M = this.meta || (this.meta = await (await fetch('assets/sons/sons.json')).json()), L = [...COMMON, ...BANK[id]]; for (const k in this.buf) if (!L.includes(k)) delete this.buf[k];
+      await Promise.all(L.filter(k => !this.buf[k]).map(async k => { const r = await fetch(`assets/sons/${k}.mp3`); if (!r.ok) throw new Error(k); const b = await r.arrayBuffer(); this.buf[k] = await new Promise((ok, no) => this.a.decodeAudioData(b, ok, no)); }).map(q => q.catch(e => console.warn('son', e.message))));
+      if (!this.far) { this.far = this.a.createBiquadFilter(); this.far.type = 'lowpass'; this.far.frequency.value = 18000; this.far.connect(this.out); }
+      if (this.id === id && M && this.buf[BANK[id][0]]) this.ready = true;
+    } catch (e) { console.warn('sons', e); }
+  }
+  loop(k, v, rate = 1, ext = false) { // volume et vitesse voulus ; la boucle ne tourne que si on l'entend
+    const b = this.buf[k], t = this.a.currentTime; let l = this.loops[k]; if (!b) return; if (!l) { if (v < .004) return; const m = this.meta[k], s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = b; s.loop = true; s.loopStart = m[0]; s.loopEnd = m[0] + m[1]; g.gain.value = 0; s.connect(g); g.connect(ext ? this.far : this.out); s.start(0, m[0] + Math.random() * m[1]); l = this.loops[k] = { s, g, t }; }
+    if (v >= .004) l.t = t; else if (t - l.t > 1.2) return this.stop(k); l.seen = this.n; l.g.gain.setTargetAtTime(v, t, .09); l.s.playbackRate.setTargetAtTime(clamp(rate, .2, 3), t, .06);
+  }
+  stop(k) { const l = this.loops[k]; if (!l) return; try { l.s.stop(); l.g.disconnect(); } catch (e) { } delete this.loops[k]; }
+  play(k, v = 1, rate = 1) { const b = this.buf[k]; if (!b || !this.a || !this.on || this.mute) return false; const s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(this.out); s.start(); return true; }
+
   say(t, lang = 'en-US', rate = 1.15) { if (!this.on || !this.voice || !('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.rate = rate; u.volume = .9; speechSynthesis.speak(u); }
-  thud(v) { if (!this.a) return; const a = this.a, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(95, a.currentTime); o.frequency.exponentialRampToValueAtTime(32, a.currentTime + .25); g.gain.setValueAtTime(clamp(v, .1, .9), a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .35); o.connect(g); g.connect(this.out); o.start(); o.stop(a.currentTime + .4); }
-  update(f, view, paused) {
+  thud(v) { if (!this.a) return; if (this.ready) { this.play('toucher', clamp(v * 1.1, .15, 1), .9 + Math.random() * .15); if ((this.gs || 0) > 15) this.play('pneu', clamp(this.gs / 90, .1, .6), .8 + Math.random() * .3); if (v < 1) return; } const a = this.a, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(95, a.currentTime); o.frequency.exponentialRampToValueAtTime(32, a.currentTime + .25); g.gain.setValueAtTime(clamp(v, .1, .9), a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .35); o.connect(g); g.connect(this.out); o.start(); o.stop(a.currentTime + .4); }
+  synth(f, view, paused) {
     if (!this.a) return; const t = this.a.currentTime, S = (p, v, k = .08) => p.setTargetAtTime(v, t, k), d = f.d, s = f.s, inn = view === 'cockpit', e = f.eng.reduce((m, x) => m + (x.on && f.fuel > 0 ? x.n + .12 : 0), 0) / f.eng.length, ty = s.engines[0].type, k = inn ? .45 : 1; S(this.out.gain, this.on && !paused && !f.crashed ? .5 : 0, .15);
     S(this.wind.g.gain, clamp((d.cas / 320) ** 2 * (inn ? 1 : .6), 0, .9)); S(this.wind.F.frequency, 300 + d.cas * 4); S(this.roll.g.gain, f.onGround ? clamp(d.gs / 60, 0, .9) : 0);
     if (ty === 'jet') { const q = s.id === 'rafale' ? 1.6 : 1; S(this.jet.g.gain, e * .55 * k * q); S(this.jet.F.frequency, 250 + e * (inn ? 900 : 2600)); S(this.roar.g.gain, (e ** 2 * .7 + f.ab * 1.3) * (inn ? .6 : 1)); const N = s.id === 'a350' ? .7 : 1; S(this.w1.o.frequency, (300 + e * 2100) * N); S(this.w1.g.gain, e > .05 ? .018 * k * (1.2 - e * .5) : 0); S(this.w2.o.frequency, (120 + e * 480) * N); S(this.w2.g.gain, e * .03 * k); S(this.p1.g.gain, 0); S(this.p2.g.gain, 0); }
     else { const pi = ty === 'piston', rpm = pi ? 700 + e * 2000 : 1600 + Math.min(1, e * 5) * 400, bf = pi ? rpm / 60 * 2 : rpm / 60 * 5; const on = e > .01; S(this.p1.o.frequency, on ? bf : 20); S(this.p2.o.frequency, on ? bf / 2 : 20); S(this.p1.F.frequency, inn ? 260 + e * 320 : 500 + e * 1200); S(this.p1.g.gain, on ? (.10 + e * .22) : 0); S(this.p2.g.gain, on ? (pi ? .08 + e * .12 : .04) : 0); S(this.jet.g.gain, pi ? .02 : e * .16); S(this.jet.F.frequency, 900); S(this.w1.o.frequency, pi ? 60 : 1500 + e * 900); S(this.w1.g.gain, pi ? 0 : .012); S(this.w2.g.gain, 0); S(this.roar.g.gain, e * .25); }
     S(this.horn.g.gain, f.stall > .35 && !s.fbw && !f.onGround ? .09 : 0, .02); const mv = Math.abs(f.flap - f.flapPos) > .02 || f.gearPos > .01 && f.gearPos < .99; S(this.motor.g.gain, mv ? (inn ? .035 : .01) : 0);
   }
+  update(f, view, paused, app) {
+    if (!this.a) return; const id = f.s.id; if (this.id !== id) this.load(id); this.mute = paused; this.gs = f.d.gs; if (!this.ready) return this.synth(f, view, paused);
+    const S = this, t = this.a.currentTime, d = f.d, s = f.s, inn = !!INSIDE[view], jet = !!TONE[id], P = this.prev; this.n = (this.n || 0) + 1;
+    if (!this.quiet) { this.quiet = true; for (const n of [this.wind, this.jet, this.roar, this.roll, this.w1, this.w2, this.p1, this.p2, this.horn, this.motor]) n.g.gain.setTargetAtTime(0, t, .2); }
+    this.out.gain.setTargetAtTime(this.on && !paused && !f.crashed ? .55 : 0, t, .12);
+    const roll = f.onGround ? clamp(d.gs / 45, 0, 1) : 0, moving = v => v > .01 && v < .99, flaps = Math.abs(f.flap - f.flapPos) > .02, gear = !s.fixedGear && moving(f.gearPos);
+    // caméra : distance, effet Doppler, avant ou arrière de l'avion
+    let k = 1, dop = 1, back = .5; if (!inn && app) { const c = this.cv = this.cv || new THREE.Vector3(); c.copy(app.cam.position); c.y -= f.pos.y; const D = Math.max(1, c.length()), ref = 18 + s.b * .9; k = ref / Math.max(ref, D); if (view === 'tour' || view === 'passage' || app.cams.tower) dop = clamp(343 / (343 - f.vel.dot(c) / D), .55, 2.2); back = clamp(.5 - c.applyQuaternion(this.qi = (this.qi || new THREE.Quaternion()).copy(f.q).invert()).z / D * -.5, 0, 1); this.far.frequency.setTargetAtTime(clamp(19000 * Math.exp(-D / 1100), 350, 19000), t, .1); }
+
+    // moteurs
+    if (jet) {
+      const live = f.eng.filter(e => e.on && f.fuel > 0), part = live.length / f.eng.length, n = live.reduce((a, e) => a + e.n, 0) / Math.max(1, live.length), n1 = live.length ? 19.5 + n ** .8 * 79 : 0, n2 = n1 < 20.1 ? n1 * 3.49 : 70.2 + (n1 - 20.1) * .368, w = TONE[id], g = part * (inn ? .8 : k), r = f.reverse && f.onGround ? T(n2, 30, 0, 70, .8, 100, 1) : 0;
+      const I = inn ? g : 0, X = inn ? 0 : g; // courbes d'origine du modèle A320 (volume et hauteur selon N1 et N2)
+      S.loop('c-idle', I * T(n1, 15, 0, 19, .9, 41.7, .67, 55, .3, 57.2, .04, 70, 0), w * T(n1, 19, 1.1, 42.5, 1.65)); S.loop('c-idle2', I * T(n2, 19, 0, 41.7, .62, 57.2, 1, 83, .18), w * T(n2, 58, 1, 82.5, 1.5)); S.loop('c-spool', I * T(n1, 31, 0, 50, .5, 69, 1.1, 76.4, 1, 88, .2), w * T(n1, 31, .63, 95, 2)); S.loop('c-hum', I * T(n2, 41.7, 0, 57.2, .09, 65, .8, 75, 0), w * T(n2, 58, 1, 82, 1.5));
+      S.loop('c-comb', I * T(n2, 59, 0, 62, .4, 74, .13, 78, .056, 94.4, .04), w * T(n2, 60, 1, 100, 2)); S.loop('c-comb2', I * (T(n2, 62, 0, 74, .013, 78, .4, 84, .98, 94.4, 1) + f.ab * .6), w * T(n2, 60, .5, 100, 1)); S.loop('c-rev', I * r * .7, .3 + r * .7);
+      const nose = 1.25 - back, tail = .45 + back, p = w * dop;
+      S.loop('x-idle', X * nose * T(n2, 14, 0, 19, 1, 41.7, .6, 72, .5, 82, .22, 99.8, 0), p * T(n2, 19, 1, 42.5, 1.3, 82, 1.7), true); S.loop('x-idler', X * tail * T(n2, 14, 0, 19, .9, 57, .4, 74, .3, 84, 0), p * T(n2, 19, 1, 42.5, 1.3, 82, 1.7), true); S.loop('x-spool', X * nose * T(n1, 31, 0, 60, .6, 76, .63, 91, .55, 99, .3), p * T(n1, 31, .63, 95, 2), true); S.loop('x-low', X * nose * T(n1, 31, 0, 60, .4, 76, .4, 95, .2), p * T(n1, 31, .63, 95, 2), true);
+      S.loop('x-rumble', X * tail * (T(n2, 70, 0, 84, .22, 99, .85) + f.ab * .9), dop * T(n2, 60, .5, 100, 1) * (id === 'rafale' ? .85 : 1), true); S.loop('x-dist', (inn ? 0 : part * Math.sqrt(k)) * tail * (T(n1, 40, .05, 62, .15, 88, .55, 99, .85) + f.ab), dop * T(n2, 60, .6, 100, 1), true); S.loop('x-rev', X * r * .8, .3 + r * .7, true);
+      S.loop('air', inn ? .07 : 0); S.loop('vent', inn ? clamp((d.cas / 330) ** 1.6, 0, 1.1) * (id === 'rafale' ? .6 : .42) : 0, clamp(.75 + d.cas / 900, .7, 1.4)); S.loop('train', gear ? (inn ? .5 : .25 * k) : 0); S.loop('volets', flaps ? (inn ? .16 : .12 * k) : 0);
+    } else if (id === 'dr400') {
+      const e = f.eng[0], on = e.on && f.fuel > 0, rpm = on ? 700 + Math.min(2000, e.n ** .6 * 1780 + d.tas * 3.4 * (.35 + e.n * .65)) : d.tas > 28 ? d.tas * 12 : 0, a = on ? .45 + e.n * .55 : rpm > 100 ? .12 : 0; if (P.on && !on) S.play('dr-arret', .8); P.on = on;
+      S.loop('dr-int', inn ? a : 0, rpm / 1828); S.loop('dr-ext', inn ? 0 : a * k * 1.1, rpm / 2097 * dop, true); S.loop('dr-helice', inn ? a * e.n * .14 : a * k * e.n * .8, rpm / 2400 * dop, true); S.loop('dr-vent', clamp((d.cas / 120) ** 2 * (inn ? .45 : .15), 0, .9), .6 + d.cas * .004); S.loop('dr-decro', f.stall > .35 && !f.onGround && inn ? .5 : 0); S.loop('dr-volets', flaps && inn ? .5 : 0);
+    } else {
+      const e = f.eng[0], on = e.on && f.fuel > 0, a = on ? .5 + e.n * .5 : 0, r = on ? T(e.n, 0, .62, .2, 1, 1, 1.06) : .3; S.loop('pt6', a * (inn ? 1.1 : k * 1.3), r * dop * 1.1, true); S.loop('vent', inn ? clamp((d.cas / 270) ** 1.7, 0, 1) * .4 : 0, .9 + d.cas / 1200); S.loop('pt6-train', gear ? (inn ? .5 : .3 * k) : 0); S.loop('pt6-volets', flaps ? (inn ? .25 : .1 * k) : 0); if (inn) this.far.frequency.setTargetAtTime(3800, t, .1);
+      this.horn.g.gain.setTargetAtTime(f.stall > .35 && !f.onGround ? .09 : 0, t, .02);
+    }
+    if (id === 'dr400' && inn) this.far.frequency.setTargetAtTime(2500, t, .1);
+
+    // cellule, roues, pluie, commandes
+    S.loop('roule', inn ? roll ** 1.3 * (jet ? .5 : .32) : 0, .55 + d.gs / 95); S.loop('roulex', inn ? 0 : roll ** 1.4 * .35 * k, .6 + d.gs / 110, true); S.loop('pluie', inn && f.world.wet && app && d.alt < app.wx.base ? .1 + Math.min(.35, d.gs / 250) : 0);
+    if (P.id === id) { if (P.flap !== f.flap) S.play(jet ? 'levier' : 'clic', .6); if (P.park !== f.park) S.play('tirette', .7); if (P.gear !== f.gear) S.play(jet ? 'levier' : 'clic', .6); if (P.gm && !gear) S.play('verrou', .5); if (P.spoil !== f.spoil && jet) S.play('levier', .4); if (P.ap && app && !app.ap.on && BANK[id].includes('ap-off')) S.play('ap-off', .5); }
+    P.id = id; P.flap = f.flap; P.park = f.park; P.gear = f.gear; P.gm = gear; P.spoil = f.spoil; P.ap = app && app.ap.on;
+    if (BANK[id].includes('crc')) S.loop('crc', f.overspeed ? .5 : 0);
+    for (const q in this.loops) if (this.loops[q].seen !== this.n) this.loop(q, 0);
+  }
+  warn(k, text) { if (!this.voice) return; if (!this.ready || !this.play(k, .9)) this.say(text); }
   calls(f, ap) { // annonces radio-altimètre et alarmes
-    const d = f.d, ra = d.ra / .3048, s = f.s, q = this.said, desc = d.vs < -.5 && !f.onGround; if (f.onGround || ra > 2600) { q.last = 9999; q.min = 0; } const once = (k, t, dt = 4) => { const n = performance.now(); if (n - (q[k] || 0) > dt * 1000) { q[k] = n; this.say(t); return true; } };
-    if (s.callouts && desc) for (const h of [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5]) if (ra <= h && (q.last ?? 9999) > h && ra > h * .8 - 2) { q.last = h; this.say({ 2500: 'twenty five hundred', 1000: 'one thousand', 500: 'five hundred', 400: 'four hundred', 300: 'three hundred', 200: 'two hundred', 100: 'one hundred', 50: 'fifty', 40: 'forty', 30: 'thirty', 20: f.in.thr > .05 && !ap.athr ? 'twenty. retard' : 'twenty', 10: 'ten', 5: 'five' }[h], 'en-GB', 1.35); if (h === 20 && f.in.thr > .05) this.say('retard', 'en-GB', 1.3); break; }
-    if (s.id === 'dr400' || f.onGround) return; const fpm = -d.vs / .3048 * 60; if (ra < 2450 && ra > 30) { if (fpm > 1700 + ra * 1.6 && s.id !== 'rafale') once('pull', 'whoop whoop, pull up', 2.6); else if (fpm > 1000 + ra * 1.25 && s.id !== 'rafale') once('sink', 'sink rate', 3); else if (ra < 500 && ra > 60 && desc && f.gearPos < .5 && d.cas < 190) once('gear', 'too low, gear', 4); else if (ra < 800 && Math.abs(d.bank) > 45 && s.id !== 'rafale') once('bank', 'bank angle, bank angle', 4); } if (s.fbw && f.stalled) once('st', 'stall, stall', 1.6); if (f.overspeed) once('os', 'overspeed', 3);
+    const d = f.d, ra = d.ra / .3048, s = f.s, q = this.said, desc = d.vs < -.5 && !f.onGround; if (f.onGround || ra > 2600) { q.last = 9999; q.min = 0; } const once = (k, t, dt, w) => { const n = performance.now(); if (n - (q[k] || 0) > dt * 1000) { q[k] = n; this.warn(w, t); return true; } };
+    if (s.callouts && desc) for (const h of [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5]) if (ra <= h && (q.last ?? 9999) > h && ra > h * .8 - 2) { q.last = h; this.warn('v-' + h, { 2500: 'twenty five hundred', 1000: 'one thousand', 500: 'five hundred', 400: 'four hundred', 300: 'three hundred', 200: 'two hundred', 100: 'one hundred', 50: 'fifty', 40: 'forty', 30: 'thirty', 20: 'twenty', 10: 'ten', 5: 'five' }[h]); if (h === 20 && f.in.thr > .05 && !ap.athr) setTimeout(() => this.warn('v-retard', 'retard'), 450); break; }
+    if (s.id === 'dr400' || f.onGround) return; const fpm = -d.vs / .3048 * 60; if (ra < 2450 && ra > 30) { if (fpm > 1700 + ra * 1.6 && s.id !== 'rafale') once('pull', 'whoop whoop, pull up', 2.6, 'v-pull'); else if (fpm > 1000 + ra * 1.25 && s.id !== 'rafale') once('sink', 'sink rate', 3, 'v-sink'); else if (ra < 500 && ra > 60 && desc && f.gearPos < .5 && d.cas < 190) once('gear', 'too low, gear', 4, 'v-gear'); else if (ra < 245 && ra > 40 && desc && s.fbw && f.flap < 2 && s.id !== 'rafale') once('flaps', 'too low, flaps', 4, 'v-flaps'); else if (ra < 800 && Math.abs(d.bank) > 45 && s.id !== 'rafale') once('bank', 'bank angle, bank angle', 4, 'v-bank'); } if (s.fbw && f.stalled) { if (once('st', 'stall, stall', 1.9, 'stall')) this.play('criquet', .6); }; if (f.overspeed) { if (!this.buf.crc) once('os', 'overspeed', 3, ''); };
   }
 }
