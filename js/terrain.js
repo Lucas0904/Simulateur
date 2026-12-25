@@ -1,5 +1,6 @@
 // Terrain réel en continu : quadtree Web Mercator, relief Terrarium, orthophotos IGN.
 import * as THREE from '../vendor/three.module.min.js';
+import './grade.js';
 import { WORLD, clamp, smooth, scaleAt } from './geo.js';
 
 const HMAX = 13, HMIN = 6, N = 32;
@@ -65,7 +66,7 @@ void main(){
   float near = 1. - smoothstep(60., 420., d);
   if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
-    float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, c * vec3(.96, 1.05, .84), green * near * .5);
+    float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, mix(vec3(dot(c, vec3(.3,.6,.1))), c, .8) * vec3(1.05, 1.0, .86), green * near * .6);
   }
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
   c = mix(c, vec3(.92,.94,.98), snowl * .92);
@@ -94,6 +95,7 @@ void main(){
   float f = 1. - exp(-d * uFog); float s = pow(max(dot(V, uSun), 0.), 8.);
   col = mix(col, mix(uFogC, uFogS, s), f);
   gl_FragColor = vec4(col, 1.);
+  #include <photo>
   #include <colorspace_fragment>
 }`;
 

@@ -1,5 +1,6 @@
 // Ciel, soleil, étoiles, nuages et couleurs de lumière selon l'heure.
 import * as THREE from '../vendor/three.module.min.js';
+import './grade.js';
 import { RAD, DEG, clamp, lerp, smooth } from './geo.js';
 
 // Position du soleil : jour de l'année, heure UTC, latitude, longitude.
@@ -22,6 +23,7 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d
    vec3 m = normalize(vec3(-.4, .62, -.5)); float md = dot(d, m); c += uNight * vec3(.9,.92,1.) * (smoothstep(.99994, .99996, md) + pow(max(md, 0.), 700.) * .12) * (1. - uOver); }
  if (d.y < 0.) c = uFogC;
  gl_FragColor = vec4(c, 1.);
+ #include <photo>
  #include <colorspace_fragment>
 }`;
 const K = [ // hauteur du soleil (°), zénith, horizon, soleil, ambiance, brume
@@ -37,14 +39,28 @@ export function palette(el) {
   const t = clamp((el - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), m = k => K[i][k].map((v, n) => lerp(v, K[i + 1][k][n], t));
   return { zen: m(1), hor: m(2), sun: m(3), amb: m(4), fog: m(5) };
 }
-const CV = `attribute vec4 inst; attribute vec4 info; uniform float uCurve, uFog; uniform vec3 uSun; varying vec2 vU; varying vec4 vI; varying float vF; varying float vS; varying vec3 vP;
-void main(){ vec4 c = modelMatrix * vec4(inst.xyz, 1.); vec2 q = c.xz - cameraPosition.xz; float d2 = dot(q,q); c.y -= d2 * uCurve; vec4 v = viewMatrix * c; float a = info.x; vec2 p = position.xy; p = vec2(p.x*cos(a)-p.y*sin(a), p.x*sin(a)+p.y*cos(a));
- v.xy += p * inst.w * vec2(1., .72); vU = uv; vI = info; float d = length(v.xyz); vF = d; vS = p.y * .5 + .5; vP = normalize(c.xyz - cameraPosition); gl_Position = projectionMatrix * v; }`;
-const CF = `uniform sampler2D map; uniform vec3 uSunC, uAmb, uFogC, uSun; uniform float uFog, uDark; varying vec2 vU; varying vec4 vI; varying float vF; varying float vS; varying vec3 vP;
-void main(){ float a = texture2D(map, vU).a; a *= vI.y * smoothstep(60., 700., vF) * (1. - smoothstep(38000., 52000., vF)); if (a < .012) discard; float hh = clamp(vI.z * .75 + vS * .4, 0., 1.);
- float fw = pow(max(dot(vP, uSun), 0.), 6.); vec3 c = mix(uAmb * .95 * uDark, uAmb * 1.15 + uSunC * .62, hh) + uSunC * fw * .35 * (1. - a); float f = 1. - exp(-vF * uFog * .8); c = mix(c, uFogC, f); gl_FragColor = vec4(c, a);
+const CV = `attribute vec4 inst; attribute vec4 info; uniform float uCurve, uFog; uniform vec3 uSun; varying vec2 vU, vQ; varying vec4 vI; varying float vF, vS; varying vec3 vP, vSn;
+void main(){ vec4 c = modelMatrix * vec4(inst.xyz, 1.); vec2 q = c.xz - cameraPosition.xz; float d2 = dot(q,q); c.y -= d2 * uCurve; vec4 v = viewMatrix * c; float fx = info.x > 8. ? -1. : 1., k = mod(info.x, 8.); vec2 p = position.xy;
+ v.xy += p * inst.w * vec2(1., .8); vQ = vec2(p.x * fx, p.y); vU = vec2((mod(k, 4.) + uv.x) * .25, (floor(k / 4.) + uv.y) * .5); if (fx < 0.) vU.x = (mod(k, 4.) + 1. - uv.x) * .25; vI = info; float d = length(v.xyz); vF = d; vS = p.y * .5 + .5; vP = normalize(c.xyz - cameraPosition); vec3 s = mat3(viewMatrix) * uSun; vSn = vec3(s.x * fx, s.yz); gl_Position = projectionMatrix * v; }`;
+const CF = `uniform sampler2D map; uniform vec3 uSunC, uAmb, uFogC, uSun; uniform float uFog, uDark; varying vec2 vU, vQ; varying vec4 vI; varying float vF, vS; varying vec3 vP, vSn;
+void main(){ vec4 t = texture2D(map, vU); float a = t.a * vI.y * smoothstep(60., 700., vF) * (1. - smoothstep(38000., 52000., vF)); if (a < .012) discard;
+ vec3 n = normalize(vec3(t.rg * 2. - 1. + vQ * .35, .75)); float l = clamp(dot(n, vSn) * .55 + .45, 0., 1.), hh = clamp(vI.z * .8 + vS * .45, 0., 1.), cav = t.b; // relief, hauteur dans le nuage, creux
+ vec3 sh = uAmb * mix(.78, 1.35, hh) * uDark * mix(.8, 1.1, cav); vec3 c = sh + uSunC * (.12 + .88 * l) * mix(.30, .95, hh) * mix(.62, 1.08, cav); float fw = pow(max(dot(vP, uSun), 0.), 8.); c += uSunC * fw * .55 * (1. - t.a) ;
+ float f = 1. - exp(-vF * uFog * .8); c = mix(c, uFogC, f); gl_FragColor = vec4(c, a);
+ #include <photo>
  #include <colorspace_fragment>
 }`;
+// Atlas de 8 bouffées : relief de nuage bourgeonnant (rg : pente, b : creux, a : densité).
+function puffs() {
+  const S = 256, W = S * 4, H = S * 2, D = new Uint8Array(W * H * 4); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 8; k++) {
+    const B = Array.from({ length: 46 }, (_, i) => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (i < 12 ? .34 : .62), r = i < 12 ? .26 + rnd() * .14 : .09 + rnd() * .13; return [Math.cos(a) * d, Math.sin(a) * d * .82, r]; }), F = Array.from({ length: 110 }, () => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * .82; return [Math.cos(a) * d, Math.sin(a) * d * .85, .035 + rnd() * .05]; }), h = new Float32Array(S * S);
+    for (const [L, w] of [[B, 1], [F, .55]]) for (const [bx, by, r] of L) { const x0 = Math.max(0, (bx - r + 1) * S / 2 | 0), x1 = Math.min(S - 1, (bx + r + 1) * S / 2 | 0), y0 = Math.max(0, (by - r + 1) * S / 2 | 0), y1 = Math.min(S - 1, (by + r + 1) * S / 2 | 0); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const u = x * 2 / S - 1 - bx, v = y * 2 / S - 1 - by, q = r * r - u * u - v * v; if (q > 0) { const z = Math.sqrt(q) * (w === 1 ? 1 : 1.1), i = y * S + x; if (w === 1) h[i] = Math.max(h[i], z + (1 - Math.hypot(bx, by)) * .16) + z * .10; else if (h[i] > .02) h[i] += z * .55; else h[i] = z * .4; } } }
+    const bl = (src, n) => { let a = src, b = new Float32Array(S * S); for (let p = 0; p < 2; p++) { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let t = 0, c = 0; for (let i = -n; i <= n; i++) { const q = p ? y + i : x + i; if (q < 0 || q >= S) continue; t += a[p ? q * S + x : y * S + q]; c++; } b[y * S + x] = t / c; } a = b; b = new Float32Array(S * S); } return a; }, h1 = bl(h, 2), h2 = bl(h, 11);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, X = Math.min(S - 1, x + 1), Y = Math.min(S - 1, y + 1), gx = (h1[y * S + Math.max(0, x - 1)] - h1[y * S + X]) * S * .22, gy = (h1[Math.max(0, y - 1) * S + x] - h1[Y * S + x]) * S * .22, l = Math.hypot(gx, gy, 1), u = x * 2 / S - 1, v = y * 2 / S - 1, e = 1 - smooth(.72, .98, Math.hypot(u, v * 1.04)), o = ((Math.floor(k / 4) * S + y) * W + (k % 4) * S + x) * 4; D[o] = 128 + gx / l * 127; D[o + 1] = 128 + gy / l * 127; D[o + 2] = clamp(.62 + (h1[i] - h2[i]) * 5.5, 0, 1) * 255; D[o + 3] = clamp(smooth(.03, .30, h1[i]) * e, 0, 1) * 255; }
+  }
+  const t = new THREE.DataTexture(D, W, H); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 
 export class Sky {
   constructor(scene, terrain) {
@@ -53,10 +69,7 @@ export class Sky {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ vertexShader: SV, fragmentShader: SF, uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthTest: false })); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
     this.light = new THREE.DirectionalLight(0xffffff, 1); this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f70, 1); scene.add(this.light, this.light.target, this.hemi);
     // nuages
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
-    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 90; i++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * 36, r = 10 + rnd() * 18, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.13)'); g.addColorStop(.5, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
-    const tex = new THREE.CanvasTexture(cv); this.max = 1500;
+    const tex = puffs(); this.max = 2600;
     const g = new THREE.InstancedBufferGeometry(); const b = new THREE.PlaneGeometry(2, 2); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('uv', b.attributes.uv);
     this.inst = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.info = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); g.setAttribute('inst', this.inst); g.setAttribute('info', this.info);
     this.cu = { map: { value: tex }, uSunC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uFogC: this.u.uFogC, uSun: this.u.uSun, uFog: { value: 1e-5 }, uCurve: terrain.uni.uCurve, uDark: { value: 1 } };
@@ -84,8 +97,9 @@ export class Sky {
       this.cell = id; this.list = []; const R = 8;
       if (wx.cover > .02) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
         const a = ci + i, b = cj + j; let s = Math.abs((a * 73856093) ^ (b * 19349663)) % 2147483646 + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; r(); r();
-        if (r() > wx.cover * 1.15) continue; const cx = (a + r()) * C, cz = (b + r()) * C, big = .6 + r() * 1.1, n = Math.round(lerp(5, 9, r()) * (wx.cover > .8 ? .8 : 1)), th = (wx.top - wx.base) * (.5 + r() * .5);
-        const far = Math.hypot(i, j) > 5; for (let k = 0; k < (far ? Math.ceil(n / 2) : n) && this.list.length < this.max; k++) { const h = r(), w = (1 - h * .7) * 1300 * big * (wx.cover > .8 ? 1.8 : 1), z = (420 + r() * 520) * big * (1 - h * .35) * (wx.cover > .8 ? 1.7 : 1) * (far ? 1.35 : 1); this.list.push([cx + (r() - .5) * 2 * w, wx.base + z * .45 + h * th, cz + (r() - .5) * 2 * w, z, r() * 6.28, .8 + r() * .2, h]); }
+        if (r() > wx.cover * 1.15) continue; const cx = (a + r()) * C, cz = (b + r()) * C, big = .6 + r() * 1.1, dk = wx.cover > .8, th = (wx.top - wx.base) * (.45 + r() * .5) * Math.min(1, big), n = dk ? Math.round(lerp(4, 7, r())) : Math.round(lerp(16, 30, r()) * big), dist = Math.hypot(i, j), keep = dk ? 1 : dist > 5 ? .22 : dist > 2.6 ? .45 : 1;
+        for (let k = 0; k < Math.ceil(n * keep) && this.list.length < this.max; k++) { // base plate, sommet en dôme
+          const h = dk ? r() : r() ** 1.5, a2 = r() * 6.283, rr = Math.sqrt(r()) * (1 - h * .72) * (dk ? 2300 : 980) * big, z = (dk ? 900 + r() * 700 : (250 + r() * 260) * (1 - h * .3)) * big / Math.sqrt(keep); this.list.push([cx + Math.cos(a2) * rr * 1.25, wx.base + z * .5 + h * th, cz + Math.sin(a2) * rr, z, Math.floor(r() * 8) + (r() > .5 ? 8.01 : .01), .86 + r() * .14, h]); }
       }
     }
     const L = this.list, cx = cam.x, cy = cam.y, cz = cam.z; for (const c of L) { const X = c[0] - ex, Z = c[2] - ez; c[7] = (X - cx) ** 2 + (c[1] - cy) ** 2 + (Z - cz) ** 2; }

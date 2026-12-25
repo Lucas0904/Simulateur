@@ -5,7 +5,7 @@ Usage : fgmodel.py <dossier Aircraft contenant l'avion> <model.xml relatif> <sor
 Sortie : <sortie>/model.json, model.bin et les textures en WebP.
 config : {"alias": {"Aircraft/X": "chemin"}, "const": {prop: valeur}, "maxtex": 2048, "tex": {nom: taille}, "skip": [motifs]}
 """
-import json, math, os, re, sys, xml.etree.ElementTree as ET
+import gzip, json, math, os, re, sys, xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 
@@ -82,8 +82,10 @@ def one(x):
     if not m: return None
     v = [['p', (c.text or '').strip().lstrip('/')] if c.tag == 'property' else ['v', (c.text or '').strip()] for c in x if c.tag in ('property', 'value')]
     return [m] + v if len(v) == 2 else None
+live = [re.compile(x) for x in cfg['live']] if 'live' in cfg else None # propriétés suivies en vol ; les autres sont figées à leur valeur par défaut
+def fixed(p): return const.get(p, 0) if p in const or live is not None and not any(x.search(p) for x in live) else None
 def fold(c):
-    if c[0] == 'p': return const[c[1]] if c[1] in const else c
+    if c[0] == 'p': v = fixed(c[1]); return c if v is None else v
     if c[0] == 'v':
         try: return float(c[1])
         except ValueError: return c[1]
@@ -131,7 +133,7 @@ def load_ac(path):
                     if fl & 15 == 0 and r > 2: o['f'].append((mt, fl, [(int(a[0]), float(a[1]), float(a[2])) for a in f]))
             elif k == 'kids':
                 n = int(t[1]); i += 1; M = np.eye(4); M[:3, :3] = R; M[:3, 3] = loc; W = T @ M
-                if o['v'] and o['f']:
+                if len(o['v']):
                     v = np.c_[np.array(o['v']), np.ones(len(o['v']))] @ W.T; o['v'] = np.c_[v[:, 0], -v[:, 2], v[:, 1]]; objs.append(o)
                 for _ in range(n):
                     while i < len(L) and not L[i].startswith('OBJECT'): i += 1
@@ -141,7 +143,7 @@ def load_ac(path):
                         for s in sub: s.setdefault('groups', []).append(o['name'])
                     objs_sub = sub
                     o.setdefault('all', []).extend(sub)
-                return i, ([o] if len(o['v']) and o['f'] else []) + o.get('all', [])
+                return i, ([o] if len(o['v']) else []) + o.get('all', [])
             else: i += 1
         return i, []
     while i < len(L):
@@ -176,8 +178,12 @@ def tris(o):
     return res
 
 # --- animations
-def axis(n):
+def axis(n, V={}):
     a, c = n.find('axis'), n.find('center')
+    on = (a.findtext('object-name') or '').strip() if a is not None else ''
+    if on:
+        if on not in V or len(V[on]) < 2: return np.zeros(3), np.zeros(3)
+        p, q = V[on][0], V[on][1]; d = q - p; return d / (np.linalg.norm(d) or 1), (p + q) / 2
     if a is not None and a.find('x1-m') is not None:
         p = np.array([num(a, k + '1-m') for k in 'xyz']); q = np.array([num(a, k + '2-m') for k in 'xyz']); d = q - p; ctr = (p + q) / 2
     else: d = np.array([num(a, k) for k in 'xyz']); ctr = np.zeros(3)
@@ -186,13 +192,13 @@ def axis(n):
 def interp(n):
     t = n.find('interpolation'); return sorted([[num(e, 'ind'), num(e, 'dep')] for e in t.findall('entry')]) if t is not None else None
 R6 = lambda a: [round(float(x), 6) for x in a]
-def anims(e):
+def anims(e, V={}):
     r = []
     for a in e.findall('animation'):
         ty = (a.findtext('type') or 'none').strip(); names = [x.text.strip() for x in a.findall('object-name') if x.text]; prop = (a.findtext('property') or '').strip().lstrip('/')
-        c = a.find('condition'); cd = fold(cond(c)) if c is not None else True; o = None
+        ty = {'knob': 'rotate', 'slider': 'translate'}.get(ty, ty) if cfg.get('knob') else ty; c = a.find('condition'); cd = fold(cond(c)) if c is not None else True; o = None
         if ty in ('rotate', 'spin', 'translate'):
-            d, ctr = axis(a); o = dict(t=ty, p=prop, a=R6(d), f=num(a, 'factor', 1), o=num(a, 'offset-deg', 0) if ty != 'translate' else num(a, 'offset-m', 0) * num(a, 'factor', 1))
+            d, ctr = axis(a, V); o = dict(t=ty, p=prop, a=R6(d), f=num(a, 'factor', 1), o=num(a, 'offset-deg', 0) if ty != 'translate' else num(a, 'offset-m', 0) * num(a, 'factor', 1))
             if ty != 'translate': o['c'] = R6(ctr)
             it = interp(a)
             if it: o['i'] = it
@@ -213,6 +219,15 @@ def anims(e):
             if em is not None: o['e'] = [num(em, k, 0) for k in ('red', 'green', 'blue')]; o['p'] = (em.findtext('factor-prop') or prop or '').strip().lstrip('/')
             if not a.findtext('texture') and em is None: o = None
         if o is None or cd is False and ty != 'select': continue
+        if ty in ('rotate', 'spin', 'translate') and (not np.any(o['a']) or prop and fixed(prop) is not None): # position figée
+            v = float(fixed(prop) or 0) if prop and ty != 'spin' else 0; x = o.get('i'); v = (np.interp(v, [p[0] for p in x], [p[1] for p in x]) if x else v * o['f'] + o['o']) if ty != 'spin' else 0; v = min(max(v, o.get('lo', v)), o.get('hi', v))
+            if abs(v) < 1e-9 or not np.any(o['a']): continue
+            M = np.eye(4)
+            if ty == 'translate': M[:3, 3] = np.array(o['a']) * v
+            else: M = rot(o['a'], v); M[:3, 3] = np.array(o['c']) - M[:3, :3] @ np.array(o['c'])
+            r.append((names, {'t': 'fix', 'M': M})); continue
+        if ty in ('textranslate', 'texrotate', 'scale') and fixed(prop) is not None and not isinstance(cd, list): continue
+        if ty == 'material' and 'e' in o and live is not None and fixed(o['p']) == 0 and 'tex' not in o: continue
         if ty == 'select': o['q'] = cd
         elif cd is not True: o['q'] = cd
         r.append((names, o))
@@ -228,10 +243,11 @@ def model(path, chain, over={}):
         e = load_xml(path); params(e, over); p = e.findtext('path'); ac = locate(p, here) if p else None
         if p and not ac: miss.add(p)
         chain = chain + [offsets(e.find('offsets'))]
-    A = anims(e); every = [o for n, o in A if not n and o['t'] != 'mat']
+    mats, objs = load_ac(ac) if ac and ac.endswith('.ac') else ([], [])
+    A = anims(e, {ob['name']: ob['v'] for ob in objs}); every = [o for n, o in A if not n and o['t'] != 'mat']
     own = lambda name, groups=(): [o for n, o in A if name in n or any(g in n for g in groups)] 
     if ac and ac.endswith('.ac'):
-        mats, objs = load_ac(ac); seen = set()
+        seen = set()
         for ob in objs:
             if id(ob) in seen: continue
             seen.add(id(ob)); ch = chain + every + own(ob['name'], ob.get('groups', ()))
@@ -246,6 +262,13 @@ def model(path, chain, over={}):
                 tp = locate(tex, os.path.dirname(ac)) or locate(tex, here) or locate(os.path.basename(tex), os.path.dirname(ac))
                 if not tp: miss.add(tex)
             for (mt, two), (P, N, U) in tris(ob).items(): parts.append(dict(name=ob['name'], src=os.path.relpath(ac, root), tex=tp, mat=mats[mt] if mt < len(mats) else [1]*3+[0]*3+[0]*3+[0, 0], two=two, ch=ch, P=np.array(P), N=np.array(N), U=np.array(U)))
+    for n in e.findall('text'): # afficheurs à segments : position, sens de lecture, vertical, taille, alignement
+        nm = (n.findtext('name') or '').strip()
+        if nm in cfg.get('texts', []):
+            M = Q.copy()
+            for x in chain + every + [offsets(n.find('offsets'))]:
+                if isinstance(x, np.ndarray): M = M @ x
+            texts.append(dict(name=nm, o=R6(M[:3, 3]), u=R6(M[:3, 0]), v=R6(M[:3, 1]), s=num(n, 'character-size', .008), al=(n.findtext('alignment') or 'center').split('-')[0]))
     for m in e.findall('model'):
         p = m.findtext('path'); c = m.find('condition')
         if c is not None and fold(cond(c)) is False: continue
@@ -255,14 +278,15 @@ def model(path, chain, over={}):
         if any(isinstance(x, dict) and x['t'] == 'select' and x['q'] is False for x in ch): continue
         model(q, ch + [offsets(m.find('offsets'))], {c.tag: (c.text or '') for c in (m.findall('overlay/params/*'))})
 
-model(locate(main, root), [])
 # repère du simulateur : droite, haut, arrière
-Q = np.eye(4); Q[:3, :3] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]
-groups = {}
+Q = np.eye(4); Q[:3, :3] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]; texts = []
+model(locate(main, root), [])
+groups = {}; inside = re.compile(cfg['inside']) if 'inside' in cfg else None
 for p in parts:
     ops, M = [], Q.copy(); emis = None
     for x in p['ch']:
         if isinstance(x, np.ndarray): M = M @ x
+        elif x['t'] == 'fix': M = M @ x['M']
         elif x['t'] == 'mat':
             if 'e' in x: emis = {'e': x['e'], 'p': x['p'], **({'q': x['q']} if 'q' in x else {})}
         elif x['t'] == 'select' and x['q'] is True: pass
@@ -280,8 +304,8 @@ for p in parts:
         if p['tex'] not in texs:
             b = re.sub(r'\W+', '-', os.path.splitext(os.path.relpath(p['tex'], os.path.join(root, os.path.dirname(main))))[0]).strip('-').lower(); texs[p['tex']] = b
         tn = texs[p['tex']]
-    key = json.dumps([tn, [round(v, 3) for v in p['mat']] , p['two'], ops, emis, p['name'] if cfg.get('names') or p['name'] in cfg.get('keep', []) else ''], sort_keys=True)
-    g = groups.setdefault(key, dict(tex=tn, mat=p['mat'], two=p['two'], ops=ops, em=emis, names=[], P=[], N=[], U=[])); g['P'].append(P); g['N'].append(N); g['U'].append(p['U'])
+    key = json.dumps([tn, [round(v, 3) for v in p['mat']] , p['two'], ops, emis, bool(inside and inside.search(p['src'])), p['name'] if cfg.get('names') or p['name'] in cfg.get('keep', []) else ''], sort_keys=True)
+    g = groups.setdefault(key, dict(tex=tn, mat=p['mat'], two=p['two'], ops=ops, em=emis, inn=bool(inside and inside.search(p['src'])), names=[], P=[], N=[], U=[])); g['P'].append(P); g['N'].append(N); g['U'].append(p['U'])
     if p['name'] not in g['names']: g['names'].append(p['name'])
 SC = []
 for name, ch, v in screens: # écran : coin bas gauche, vecteurs largeur et hauteur
@@ -301,18 +325,19 @@ for g in groups.values():
     d = dict(n=len(uq), i=len(I), w=int(I.itemsize), op=put(np.c_[pos, np.zeros(len(pos), np.uint16)]), on=put(np.c_[nn, np.zeros(len(nn), np.int8)]), ou=put(uv), oi=put(I), lo=R6(lo), sz=R6(sz), m=[round(v, 3) for v in g['mat']], name=g['names'][:4])
     if g['tex']: d['tex'] = g['tex']
     if g['two']: d['two'] = 1
+    if g['inn']: d['in'] = 1
     if g['ops']: d['ops'] = g['ops']
     if g['em']: d['em'] = g['em']
     J.append(d)
 T = {}
 for p, n in texs.items():
-    im = Image.open(p); im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
+    im = Image.open(cfg.get('replace', {}).get(n, p)); im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
     a = 0
     if im.mode == 'RGBA':
         h = np.array(im)[..., 3]; a = 0 if h.min() > 250 else 1 if ((h > 12) & (h < 243)).mean() < .04 else 2
         if not a: im = im.convert('RGB')
     if k < 1: im = im.resize(size, Image.LANCZOS)
     im.save(f'{out}/{n}.webp', quality=cfg.get('q', 86), method=6); T[n] = dict(a=a, s=size)
-open(f'{out}/model.bin', 'wb').write(bin_); json.dump(dict(parts=J, tex=T, screens=SC), open(f'{out}/model.json', 'w'), separators=(',', ':'))
+open(f'{out}/model.bin', 'wb').write(bin_) if not cfg.get('gz') else open(f'{out}/model.bin.gz', 'wb').write(gzip.compress(bytes(bin_), 9, mtime=0)); json.dump(dict(parts=J, tex=T, screens=SC, **({'texts': texts} if texts else {}), **({'gz': 1} if cfg.get('gz') else {})), open(f'{out}/model.json', 'w'), separators=(',', ':'))
 print(len(parts), 'objets ->', len(J), 'pièces ;', sum(g['i'] for g in J) // 3, 'triangles ;', len(bin_) // 1024, 'Ko ;', len(T), 'textures', sum(os.path.getsize(f'{out}/{n}.webp') for n in T) // 1024, 'Ko')
 print('manquants :', sorted(x for x in miss if x)); print('propriétés :'); [print('  ', p) for p in sorted(props)]

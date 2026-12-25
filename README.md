@@ -21,6 +21,7 @@ Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 
 ## Modèles 3D et licences
 - `assets/dr400/` : DR400 Dauphin de FlightGear, sous licence GPL-2.0 (texte dans `assets/dr400/COPYING`). Auteurs : Bertrand Augras (3D), Clément de l'Hamaide (3D, systèmes), Christian Thiriot (textures), Daniel Dubreuil, Julio Santa Cruz et la PAF team. Source : https://github.com/bartacruz/dr400-dauphin. Converti sans autre retouche par `tools/fgmodel.py` avec `tools/avions/dr400.json`.
+- `assets/a320/` : A320-family de FlightGear, sous licence GPL-2.0 (texte dans `assets/a320/COPYING`). Auteurs : Josh Davidson, Jonathan Redpath, merspieler, Matthew Maring, Thorsten Herrmann, Semir Gebran et contributeurs. Source : https://github.com/legoboyvdlp/A320-family. Modifié en décembre 2026 : converti par `tools/fgmodel.py` avec `tools/avions/a320.json`, commandes non simulées figées, fuselage repeint par `tools/avions/a320_peinture.py` dans une livrée inventée.
 - `assets/sol/` : textures d'arbres et d'herbe tirées de FlightGear (fgdata), GPL-2.0.
 
 ## Données

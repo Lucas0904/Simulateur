@@ -38,3 +38,4 @@ select option{color:#111}input[type=range]{padding:0;accent-color:var(--ac);min-
 @media(max-height:620px){#right{gap:4px;width:104px}#right button{min-height:38px;font-size:13px}#stick{width:146px;height:146px}#trim{bottom:170px}#mini{width:240px;height:192px}#home h1{font-size:23px}#top button{padding:0 9px;font-size:13px;min-height:38px}}
 @media(max-width:900px){#top button{padding:0 9px;font-size:13px}#card{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#fly:has(#brev:not([hidden])) #trim{bottom:calc(228px + var(--b))}

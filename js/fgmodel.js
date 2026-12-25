@@ -5,25 +5,33 @@ import * as I from './instruments.js';
 
 // Calage de chaque modèle dans le repère du simulateur et place du pilote.
 export const FG = {
-  dr400: { url: 'assets/dr400/', off: [0, .075, 1.3], eye: [-.27, .665, .02], pitch: -11, fov: 62, gloss: /^(fuselage|wings)$/, props: dr400Props, prop: ['propeller', 'cone-propeller', 'propeller-running'] },
+  dr400: { url: 'assets/dr400/', off: [0, .075, 1.3], eye: [-.27, .665, .02], pitch: -11, fov: 62, gloss: /^(fuselage|wings)$/, props: dr400Props, prop: ['propeller', 'cone-propeller', 'propeller-running'], hemi: 3.2,
+    lights: { nav: [[-4.38, .15, .1, 'r'], [4.38, .15, .1, 'g']], land: [[-2.28, -.23, -.36], [2.28, -.23, -.36]], k: 1 } },
+  a320: { url: 'assets/a320/', off: [0, .12, 2.57], eye: [-.47, 1.523, -13.64], pitch: -13, fov: 58, gloss: /fuse-main|engine/, props: a320Props, prop: [], hemi: 6.5, noOut: true,
+    lights: { nav: [[-17.75, 1.2, 3.7, 'r'], [17.75, 1.2, 3.7, 'g'], [0, 1.6, 21.2, 'w']], strobe: [[-17.75, 1.2, 3.9, 'w'], [17.75, 1.2, 3.9, 'w']], beacon: [[0, 2.35, -1, 'r'], [0, -2.05, -1, 'r']], land: [[-3.2, -1.2, -4.6], [3.2, -1.2, -4.6], [0, -2.2, -11.3]], k: 2.4 },
+    screens: { 'pfd1.screen': I.airbusPFD, 'pfd2.screen': I.airbusPFD, 'ND.screen': (c, w, h, S) => I.nd(c, w, h, S), 'ND_R.screen': (c, w, h, S) => I.nd(c, w, h, S, { rose: 1 }), 'uecam.screen': I.airbusEWD, 'lecam.screen': I.airbusSD, 'mcdu1.screen': I.mcdu, 'mcdu2.screen': I.mcdu, 'iesi.screen': (c, w, h, S) => I.widePFD(c, w, h, S, 'sfd') },
+    texts: S => { const a = S.ap, u = S.utc || 0, z = (v, n) => String(Math.floor(v)).padStart(n, '0'), q = String(Math.round(S.qnh || 1013)), vs = a.ver === 'VS', et = S.f.time / 60; return { 'atc-code': '7000', 'clock_hh': z(u, 2), 'clock_mm': z(u % 1 * 60, 2), 'clock_sec': z(u * 60 % 1 * 60, 2), 'ET_clock_hh': z(et / 60, 2) + ':' + z(et % 60, 2), 'spd-text': z(Math.round(a.spd), 3), 'hdg-text': z(Math.round(a.hdg), 3), 'alt-text': z(Math.round(a.alt), 5), 'vs-text': vs ? (a.vs < 0 ? '-' : '+') + z(Math.abs(a.vs) / 100, 2) : '--', 'vs-text-last-2-digits': vs ? 'oo' : '--', 'qnh-hpa-left': S.std ? 'Std' : q, 'qnh-hpa-right': S.std ? 'Std' : q, 'rmp-active.cpt': '118.700', 'rmp-standby.cpt': '121.500', 'rmp-active.fo': '121.500', 'rmp-standby.fo': '126.500' }; }, font: 'assets/a320/seg.ttf' },
 };
 const cache = {};
 export const loadFG = (id, tick) => cache[id] || (cache[id] = new Promise(async (ok, ko) => {
   try {
     const d = FG[id], j = await (await fetch(d.url + 'model.json')).json(), names = Object.keys(j.tex); let n = 0; const step = () => tick && tick(++n / (names.length + 1));
-    const bin = fetch(d.url + 'model.bin').then(r => { if (!r.ok) throw new Error('modèle absent'); return r.arrayBuffer(); }).then(b => (step(), b));
+    const bin = fetch(d.url + (j.gz ? 'model.bin.gz' : 'model.bin')).then(r => { if (!r.ok) throw new Error('modèle absent'); return j.gz ? unzip(r) : r.arrayBuffer(); }).then(b => (step(), b));
     const tex = {}; await Promise.all(names.map(k => new Promise(r => { const i = new Image(); i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; tex[k] = t; step(); r(); }; i.onerror = () => r(); i.src = d.url + k + '.webp'; })));
+    if (d.font) try { const f = new FontFace('Segments', `url(${d.font})`); document.fonts.add(await f.load()); } catch (e) { }
     ok({ j, bin: await bin, tex });
   } catch (e) { delete cache[id]; ko(e); }
 }));
 
+// Certains serveurs décompressent déjà le fichier : on regarde les deux premiers octets.
+const unzip = async r => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
 const interp = (t, v) => { if (v <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (v <= t[i][0]) { const a = t[i - 1], b = t[i]; return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); } return t[t.length - 1][1]; };
 const test = (q, P) => { switch (q[0]) { case 'p': return P[q[1]] ?? 0; case 'v': return q[1]; case 'and': return q.slice(1).every(x => test(x, P)); case 'or': return q.slice(1).some(x => test(x, P)); case 'not': return !test(q[1], P); } const a = test(q[1], P), b = test(q[2], P); return q[0] === '<' ? a < b : q[0] === '>' ? a > b : q[0] === '=' ? a == b : q[0] === '!=' ? a != b : q[0] === '<=' ? a <= b : a >= b; };
 
 export class FGAircraft {
   constructor(spec, D) {
     this.s = spec; this.d = FG[spec.id]; this.fg = true; this.root = new THREE.Group(); this.body = new THREE.Group(); this.body.position.set(...this.d.off); this.root.add(this.body); this.dyn = new Map(); this.P = {}; this.acc = {}; this.em = []; this.size = Math.max(spec.b, spec.L) * 1.15;
-    this.eye = new THREE.Vector3(...this.d.eye); this.pitch0 = this.d.pitch * RAD; this.fov = this.d.fov; this.glass = []; this.night = 0;
+    this.eye = new THREE.Vector3(...this.d.eye); this.pitch0 = this.d.pitch * RAD; this.fov = this.d.fov; this.glass = []; this.night = 0; this.scr = []; this.inn = []; this.out = [];
     for (const p of D.j.parts) {
       const g = new THREE.BufferGeometry(), at = (T, o, n, s, norm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(D.bin, o, n * s), s), s === 4 ? 3 : 2, 0, norm);
       g.setAttribute('position', at(Uint16Array, p.op, p.n, 4, true)); g.setAttribute('normal', at(Int8Array, p.on, p.n, 4, true)); g.setAttribute('uv', at(Float32Array, p.ou, p.n, 2, false)); g.setIndex(new THREE.BufferAttribute(new (p.w === 4 ? Uint32Array : Uint16Array)(D.bin, p.oi, p.i), 1));
@@ -35,17 +43,22 @@ export class FGAircraft {
       // positions quantifiées : échelle et décalage dans la matrice
       o.matrixAutoUpdate = false; const base = new THREE.Matrix4().makeScale(...p.sz).setPosition(...p.lo); o.userData = { base, map }; o.matrix.copy(base); fixNormals(m, p.sz);
       const ops = (p.ops || []).filter(o => o.t !== 'mat'); if (ops.length) { const k = JSON.stringify(ops); if (!this.dyn.has(k)) this.dyn.set(k, { ops, list: [] }); this.dyn.get(k).list.push(o); }
+      const draw = this.d.screens && this.d.screens[p.name[0]]; if (draw) this.screen(o, draw); (p.in ? this.inn : this.out).push(o);
       if (p.em) this.em.push({ m, e: p.em }); if (this.d.prop.includes(p.name[0])) (this.props = this.props || []).push(o); this.body.add(o);
     }
     for (const s of D.j.screens || []) { // écran du GPS
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 416; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const g = new THREE.BufferGeometry(), [o, w, h] = [s.o, s.w, s.h], pt = (a, b) => [0, 1, 2].map(i => o[i] + w[i] * a + h[i] * b + (i === 2 ? .0006 : 0)); g.setAttribute('position', new THREE.Float32BufferAttribute([...pt(0, 0), ...pt(1, 0), ...pt(1, 1), ...pt(0, 1)], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); this.body.add(m); this.scr = { cv, c: cv.getContext('2d'), t, k: 0 };
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 416; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const g = new THREE.BufferGeometry(), [o, w, h] = [s.o, s.w, s.h], pt = (a, b) => [0, 1, 2].map(i => o[i] + w[i] * a + h[i] * b + (i === 2 ? .0006 : 0)); g.setAttribute('position', new THREE.Float32BufferAttribute([...pt(0, 0), ...pt(1, 0), ...pt(1, 1), ...pt(0, 1)], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); this.body.add(m); this.scr.push({ cv, c: cv.getContext('2d'), t, draw: I.gpsMap, m });
     }
-    const T = glow(); this.L = {}; const add = (n, p, c, s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(...p); m.scale.setScalar(s); this.root.add(m); (this.L[n] = this.L[n] || []).push(m); };
-    add('nav', [-4.38, .15, .1], 0xff2a1a, .35); add('nav', [4.38, .15, .1], 0x1cff5a, .35); add('land', [-2.28, -.23, -.36], 0xfff4dc, .7); add('land', [2.28, -.23, -.36], 0xfff4dc, .7);
+    this.txt = (D.j.texts || []).map(x => { // afficheurs à segments
+      const cv = document.createElement('canvas'); cv.width = 192; cv.height = 40; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const h = x.s * 1.45, w = h * 4.8, V = a => new THREE.Vector3(...a), u = V(x.u), v = V(x.v), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })), n = u.clone().cross(v); m.matrixAutoUpdate = false; m.matrix.makeBasis(u, v, n).setPosition(V(x.o).addScaledVector(n, .0012).addScaledVector(u, x.al === 'right' ? -w / 2 : x.al === 'left' ? w / 2 : 0)); this.body.add(m); this.inn.push(m); return { n: x.name, al: x.al, c: cv.getContext('2d'), t, m, v: null }; });
+    const T = glow(), Q = this.d.lights; this.L = {}; const C = { r: 0xff2a1a, g: 0x1cff5a, w: 0xffffff }; for (const n in Q) if (n !== 'k') this.L[n] = Q[n].map(p => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, color: C[p[3]] || 0xfff4dc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p[0], p[1], p[2]); m.scale.setScalar((n === 'land' ? .7 : n === 'strobe' ? .9 : .35) * Q.k); this.root.add(m); return m; });
+  }
+  screen(o, draw) { // écran de bord : l'image d'origine laisse la place à un dessin vivant
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; o.material = new THREE.MeshBasicMaterial({ map: t, toneMapped: false }); o.castShadow = o.receiveShadow = false; this.scr.push({ cv, c: cv.getContext('2d'), t, draw, m: o });
   }
   update(f, S, dt, t, night) {
     this.d.props(this.P, f, S, dt, this); const P = this.P, A = this.A || (this.A = new THREE.Matrix4()), M = this.M || (this.M = new THREE.Matrix4()), ax = this.ax || (this.ax = new THREE.Vector3()), T = this.T || (this.T = new THREE.Matrix4());
-    for (const [k, g] of this.dyn) {
+    for (const [k, g] of this.dyn) { if (this.d.noOut && (this.isIn ? this.inn : this.out).indexOf(g.list[0]) < 0) continue;
       M.identity(); let vis = true, tm = null;
       for (const o of g.ops) {
         if (o.t === 'select') { if (!test(o.q === 1 || o.q === 0 ? ['v', o.q] : o.q, P)) { vis = false; break; } continue; }
@@ -58,10 +71,14 @@ export class FGAircraft {
     }
     for (const { m, e } of this.em) { const k = e.q && !test(e.q, P) ? 0 : +(P[e.p] ?? 0); m.emissive.setRGB(...e.e).multiplyScalar(Math.min(1.2, k)); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } }
     if (this.props) { const r = P['engines/engine[0]/rpm'] || 0; for (const m of this.props) if (/running/.test(m.name)) { m.material.opacity = this.isIn ? .13 : .42; m.material.depthWrite = false; } else m.visible = r < 500; }
-    for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = lerp(0, 1, night);
-    if (this.scr && this.isIn && this.scr.k++ % 12 === 0) { const s = this.scr, c = s.c; c.save(); I.gpsMap(c, 512, 416, S); c.restore(); s.t.needsUpdate = true; }
+    for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 ? 1 : 0;
+    if (this.isIn && this.d.texts) this.texts(S);
+    if (this.isIn && this.scr.length) for (let n = this.scr.length > 4 ? 2 : (this.sk = (this.sk || 0) + 1) % 10 ? 0 : 1; n--;) { this.k = ((this.k || 0) + 1) % this.scr.length; const s = this.scr[this.k]; s.c.save(); s.draw(s.c, s.cv.width, s.cv.height, S); s.c.restore(); s.m.material.color.setScalar(lerp(1, .72, night)); s.t.needsUpdate = true; }
   }
-  inside(v) { this.isIn = v; for (const l of Object.values(this.L)) for (const m of l) m.visible = !v; }
+  texts(S) {
+    const V = this.d.texts(S); for (const x of this.txt) { const v = V[x.n]; if (v === undefined || v === x.v) continue; x.v = v; const c = x.c; c.clearRect(0, 0, 192, 40); c.font = '30px Segments, monospace'; c.textBaseline = 'middle'; c.textAlign = x.al; c.fillStyle = '#ffb347'; c.fillText(v, x.al === 'right' ? 190 : x.al === 'left' ? 2 : 96, 21); x.t.needsUpdate = true; }
+  }
+  inside(v) { if (this.isIn === v) return; this.isIn = v; if (this.d.noOut) { for (const o of this.inn) o.visible = v; for (const o of this.out) o.visible = !v; } for (const l of Object.values(this.L)) for (const m of l) m.visible = !v; }
 }
 // Les positions quantifiées imposent une échelle non uniforme : les normales, déjà bonnes, ne doivent pas la subir.
 function fixNormals(m, sz) { const s = new THREE.Vector3(...sz); m.onBeforeCompile = q => { q.uniforms.uSz = { value: s }; q.vertexShader = 'uniform vec3 uSz;\n' + q.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal * uSz;'); }; m.customProgramCacheKey = () => 'fg'; }
@@ -80,4 +97,11 @@ function dr400Props(P, f, S, dt, A) {
   const a = i + 'annunciators/'; P[a + 'oil-pressure-low'] = on ? 0 : 1; P[a + 'battery-charge'] = on ? 0 : 1; P[a + 'fuel-pressure-low'] = on ? 0 : 1; P[a + 'fuel-low'] = q < .1 ? 1 : 0; P[a + 'flaps'] = f.flap > 0 ? 1 : 0; P[a + 'starter'] = 0; P['controls/lighting/warning-mode'] = 1;
   for (const k of ['adf', 'nav', 'comm[0]', 'pitot']) P['systems/electrical/outputs/' + k] = 13; P[i + 'comm[0]/frequencies/selected-mhz'] = 119.7; P[i + 'comm[0]/frequencies/standby-mhz'] = 121.5; P[i + 'nav[0]/frequencies/selected-mhz'] = 109.3; P[i + 'nav[0]/frequencies/standby-mhz'] = 115.7; P[i + 'adf[0]/frequencies/selected-khz'] = 328; P[i + 'adf[0]/right-display'] = 356; P[i + 'transponder/inputs/knob-mode'] = 5; P[i + 'transponder/inputs/digit[3]'] = 7; for (const k of [0, 1, 2]) P[i + `transponder/inputs/digit[${k}]`] = 0; const wp = S.ap.plan[S.ap.wp]; P[i + 'adf[0]/indicated-bearing-deg'] = wp ? (Math.atan2(wp.x - f.x, wp.y - f.y) * DEG - d.hdg + 720) % 360 : 90;
   for (const k of ['', '[0]', '[1]', '[2]']) P['systems/electrical/outputs/instrument-lights' + k] = A.night; P['sim/model/material/instruments/factor'] = .9; P['sim/time/utc/day-seconds'] = (S.utc || 0) * 3600;
+}
+function a320Props(P, f, S, dt) {
+  const d = f.d, G = 'sim/multiplay/generic/float', gp = f.gearPos, mv = gp > .01 && gp < .99 ? 1 : 0; f.eng.forEach((e, i) => { const on = e.on && f.fuel > 0; P[`engines/engine[${i + 3}]/n1`] = on ? 19.5 + e.n ** .8 * 79 : Math.min(12, d.tas * .08); slew(P, `engines/engine[${i}]/reverser-pos-norm`, f.reverse ? 1 : 0, dt); P[`controls/cockpit/throttle-lever[${i}]`] = f.reverse ? 0 : f.in.thr; });
+  for (const i of [0, 1, 2]) { P[`gear/gear[${i}]/position-norm`] = gp; slew(P, `gear/gear[${i}]/compression-norm`, f.onGround ? .3 : 0, dt * 6); P[`gear/gear[${i}]/rollspeed-ms`] = f.onGround ? d.gs : 0; } for (const k of ['left', 'right']) slew(P, 'systems/hydraulic/gear/door-' + k, mv, dt * 1.4); slew(P, 'systems/hydraulic/gear/door-nose', gp > .05 ? 1 : 0, dt * 1.4);
+  const sp = f.spoilPos, a = f.sf.a, ro = f.onGround ? 0 : 5 * Math.min(1, f.flapPos); P[G + '[1]'] = f.onGround ? clamp(f.in.yaw || 0, -1, 1) * clamp(1 - d.gs / 40, .06, 1) : 0; P[G + '[4]'] = P[G + '[5]'] = -f.sf.e * 22; P[G + '[6]'] = clamp(a * 22 + ro, -25, 25); P[G + '[7]'] = clamp(-a * 22 + ro, -25, 25); P[G + '[8]'] = f.sf.r * 22; P[G + '[9]'] = -(f.trim || 0) * 5; slew(P, G + '[11]', [0, .667, .815, .815, 1][f.flap] ?? 1, dt * .5); const n = f.flapPos, i = Math.min(3, Math.floor(n)), F = [0, .25, .375, .5, 1]; P[G + '[12]'] = lerp(F[i], F[i + 1], n - i);
+  for (const k of [1, 2, 3, 4, 5]) for (const q of ['l', 'r']) { const rl = k > 1 ? Math.max(0, (q === 'l' ? -a : a) - .15) * 25 : 0; P[`systems/fcs/spoiler-${q}${k}/final-deg`] = Math.min(50, sp * (f.onGround ? 50 : k === 1 || k === 5 ? 0 : 30) + rl); }
+  const c = 'controls/cockpit/'; P[c + 'elevator-sidestick-capt'] = -clamp(f.in.pitch || 0, -1, 1); P[c + 'aileron-sidestick-capt'] = -clamp(f.in.roll || 0, -1, 1); P[c + 'elevator-sidestick-fo'] = P[c + 'aileron-sidestick-fo'] = 0; P[c + 'rudder-pedal'] = clamp(f.sf.r, -1, 1); slew(P, c + 'flaps-lever-rotate', f.flap, dt * 5); slew(P, c + 'spoilers-lever-rotate', f.spoil, dt * 5); slew(P, c + 'gear-lever', f.gear ? 2 : 1, dt * 5); P[c + 'park-brk-translate-pos'] = 0; P['instrumentation/ddrmi/heading'] = d.hdg;
 }

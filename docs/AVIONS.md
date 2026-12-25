@@ -17,6 +17,7 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Estimé** : décrochages, distances et taux de montée (tableaux non trouvés).
 
 ## Airbus A320neo
+- **Modèle 3D** : A320-family de FlightGear (moteurs LEAP-1A), extérieur et cabine complète. Les écrans, les afficheurs du FCU, l'horloge, les manettes, les minimanches, les volets, les becs, les spoilers et le train suivent la simulation. Les boutons du plafonnier et les fréquences radio sont décoratifs. Livrée « France Sim » et immatriculation F-WSIM inventées.
 - **Sources** : VMO 350 kt et MMO 0,82 (document de limitations) ; moteur LEAP-1A26 (certificat EASA A.064) ; procédures d'une documentation pilote.
 - **À confirmer** : vitesses maximales des volets, poussée de 120,6 kN et dimensions, écrites de mémoire.
 - **Estimé** : V1, VR et VREF, calculées pour la masse simulée.

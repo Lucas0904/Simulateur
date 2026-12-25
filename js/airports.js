@@ -1,5 +1,6 @@
 // Aérodromes : aplanissement du relief sous les pistes, revêtement, marquages, balisage, PAPI.
 import * as THREE from '../vendor/three.module.min.js';
+import './grade.js';
 import { RAD, FT, NM, clamp, lerp, smooth, scaleAt, lonToX, latToY, between, offset } from './geo.js';
 
 export function parseAirports(rows) {
@@ -99,7 +100,7 @@ export class AirportView {
   constructor(scene, aps, terrain, flat) {
     this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.uni = { uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog };
     const near = m => { m.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
-        s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);'); }; return m; };
+        s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);').replace('#include <colorspace_fragment>', '#include <photo>\n#include <colorspace_fragment>'); }; return m; };
     this.mat = near(Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { userData: { pull: '.9965' } }));
   }
   update(mx, my, view) {

@@ -1,0 +1,90 @@
+{
+"skip": [
+"Effects/",
+"Services/",
+"Lights/",
+"groundservices",
+"Autopush",
+"marker",
+"[Pp]ushback",
+"Airport/",
+"QRH"
+],
+"skipobj": [
+"^ULD",
+"^Rat",
+"Headset",
+"^uecam.screen2$",
+"^iesi_screen$",
+"^hud",
+"^fcu_labels_hud",
+"^fcu_hud",
+"^EFB",
+"glare\\.(cpt|fo|ovh)$",
+"^(clock|ovh_acp)_glare",
+"_iae\\."
+],
+"keep": [
+"pfd1.screen",
+"pfd2.screen",
+"ND.screen",
+"ND_R.screen",
+"mcdu1.screen",
+"mcdu2.screen",
+"uecam.screen",
+"lecam.screen",
+"iesi.screen",
+"atc_screen",
+"clock_display",
+"ddrmi_dme1_screen",
+"ddrmi_dme2_screen",
+"dcduScreenL",
+"dcduScreenR",
+"batt_voltage.canvas.L",
+"batt_voltage.canvas.R"
+],
+"inside": "FlightDeck|Instruments",
+"maxtex": 2048,
+"knob": 1,
+"gz": 1,
+"tex": {},
+"live": [
+"^gear/",
+"^sim/multiplay/generic/float\\[(1|4|5|6|7|8|9|11|12)\\]",
+"^engines/",
+"reverser",
+"spoiler-[lr]\\d",
+"hydraulic/gear/door",
+"controls/cockpit/(throttle|flaps|spoilers)-lever-rotate",
+"throttle-lever",
+"controls/cockpit/gear-lever$",
+"park-brk-translate-pos",
+"sidestick-(capt|fo)$",
+"rudder-pedal$",
+"ddrmi/heading"
+],
+"const": {
+"controls/cockpit/engine-cutoff-rotate[0]": 1
+},
+"texts": [
+"atc-code",
+"clock_hh",
+"clock_mm",
+"clock_sec",
+"ET_clock_hh",
+"spd-text",
+"hdg-text",
+"alt-text",
+"vs-text",
+"vs-text-last-2-digits",
+"qnh-hpa-left",
+"qnh-hpa-right",
+"rmp-active.cpt",
+"rmp-standby.cpt",
+"rmp-active.fo",
+"rmp-standby.fo"
+],
+"replace": {
+"fuselage-res-fuse-main": "tools/avions/a320-peinture.png"
+}
+}

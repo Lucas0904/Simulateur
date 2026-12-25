@@ -1,8 +1,9 @@
 // Bâtiments 3D réels : tuiles vectorielles BD TOPO de l'IGN (hauteurs relevées), décodées ici sans dépendance.
 import * as THREE from '../vendor/three.module.min.js';
+import './grade.js';
 import { WORLD, scaleAt, yToLat } from './geo.js';
 import { PHOTO } from './terrain.js';
-import { Trees } from './scenery.js';
+import { Trees, SHADE, SHADEF } from './scenery.js';
 const URL_ = (z, x, y) => `https://data.geopf.fr/tms/1.0.0/BDTOPO/${z}/${x}/${y}.pbf`, Z = 15;
 
 class PB { constructor(b) { this.b = b; this.p = 0; this.e = b.length; }
@@ -23,6 +24,8 @@ const area = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j
 export class Buildings {
   constructor(scene, terrain, quality) {
     this.t = terrain; this.g = new THREE.Group(); scene.add(this.g); this.tiles = new Map(); this.busy = 0; this.fail = 0; this.R = quality > .8 ? 3 : 2; this.trees = new Trees(scene, terrain, quality);
+    // ombres au sol : chaque sommet est rabattu le long du soleil ; le stencil évite de compter deux fois les recouvrements
+    this.shade = new THREE.ShaderMaterial({ uniforms: terrain.uni, side: THREE.DoubleSide, ...SHADE, vertexShader: `attribute vec2 gh; uniform float uCurve; uniform vec3 uSun; varying float vD; void main(){ vec4 w = modelMatrix * vec4(position.x, gh.x + .12, position.z, 1.); w.xz -= uSun.xz / max(uSun.y, .16) * gh.y; vec2 d = w.xz - cameraPosition.xz; vD = length(d); w.y -= dot(d,d) * uCurve; vec4 v = viewMatrix * w; v.xyz *= .994; gl_Position = vD > 3200. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; }`, fragmentShader: SHADEF });
     this.mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...terrain.uni, ph: { value: null }, uPh: { value: 0 } }, vertexShader: `attribute vec3 col; attribute vec4 wall; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec4 vQ; uniform float uCurve; void main(){ vec4 w = modelMatrix * vec4(position,1.); vec2 d = w.xz - cameraPosition.xz; w.y -= dot(d,d)*uCurve; vW = w.xyz; vC = col; vN = normal; vQ = wall; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `precision highp float; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec4 vQ; uniform sampler2D ph; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform float uFog, uNight, uPh; float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -39,6 +42,7 @@ export class Buildings {
         else { // bureaux, immeubles : bandeaux vitrés
           float sp = 1.5 + id * .6; vec2 q = vec2(fract(p.x / sp) * sp, fract(p.y / 3.1) * 3.1); float g = bx(q, vec4(.08, .95, sp - .08, 2.45), e); vec3 gc = mix(vec3(.03,.045,.06), uFogC * .6, .3 + .3 * h(floor(p / vec2(sp, 3.1)))); c = mix(mix(c, gc, .35), mix(c, gc, g), far); lit = g * step(.6, h(floor(p / vec2(sp * 2., 3.1)) + id * 17.)); } }
       float dl = max(dot(N, uSun), 0.); vec3 col = c * (uAmb * (.85 + .15 * abs(N.y)) + uSunC * dl * .9); col += uNight * lit * vec3(1.,.72,.38) * .9; float s = pow(max(dot(V,uSun),0.), 8.); col = mix(col, mix(uFogC,uFogS,s), 1. - exp(-d * uFog)); gl_FragColor = vec4(col,1.);
+      #include <photo>
       #include <colorspace_fragment>
       }` });
   }
@@ -53,25 +57,25 @@ export class Buildings {
     fetch(URL_(Z, x, y)).then(r => r.ok ? r.arrayBuffer() : r.status === 404 ? new ArrayBuffer(0) : Promise.reject(r.status)).then(b => { this.fail = 0; const P = decode(b, /^(batiment|zone_de_vegetation)$/); this.build(t, P.filter(p => p.L === 'batiment')); if (this.tiles.has(x + '/' + y)) this.trees.build(t, P.filter(p => p.L !== 'batiment'), this.flat); }).catch(e => { this.fail++; }).finally(() => { t.st = 2; this.busy--; });
   }
   build(t, polys) {
-    const S = WORLD / 2 ** Z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S, sc = t.sc = scaleAt(y0 - S / 2), P = [], N = [], C = [], W = [], L = S * sc, uvw = p => [p[0] / L, 1 - p[2] / L, -1, 0], lim = this.R > 2 ? 2600 : 1400;
+    const S = WORLD / 2 ** Z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S, sc = t.sc = scaleAt(y0 - S / 2), P = [], N = [], C = [], W = [], G2 = [], L = S * sc, uvw = p => [p[0] / L, 1 - p[2] / L, -1, 0], lim = this.R > 2 ? 2600 : 1400;
     if (polys.length > lim) { polys.forEach(p => p.a = Math.abs(area(p.G[0] || []))); polys.sort((a, b) => b.a - a.a); polys.length = lim; }
     const lo = (x0 + S / 2) / WORLD * 360, la = yToLat(y0 - S / 2); this.zinc = Math.hypot((lo - 2.342) * .66, la - 48.859) < .055; // toits en zinc de Paris
     for (const { P: pr, G } of polys) { const o = G[0]; if (!o || o.length < 6) continue; let h = +pr.hauteur || 0; if (!h) h = pr.nombre_d_etages ? pr.nombre_d_etages * 3 : 5; if (h > 330) continue; const ccw = area(o) > 0, n = o.length / 2, cx = o[0], cy = o[1]; if (cx < 0 || cx >= 1 || cy < 0 || cy >= 1) continue;
       let base = 1e9; for (let i = 0; i < n; i += Math.max(1, n >> 2)) base = Math.min(base, this.t.height(x0 + o[i * 2] * S, y0 - o[i * 2 + 1] * S)); const r = Math.abs(Math.sin(cx * 991.7 + cy * 577.3) * 43758.5) % 1, big = Math.abs(area(o)) * L * L > 1500, wc = big ? [.72 + r * .1, .73 + r * .1, .74 + r * .1] : [.80 + r * .12, .75 + r * .12, .66 + r * .13], rc = big ? [.55 + r * .15, .56 + r * .15, .57 + r * .15] : r < (this.zinc ? .12 : .7) ? [.60 + r * .1, .33 + r * .1, .23 + r * .06] : [.33, .35, .39];
       const ind = /Industriel|agricole|Serre|Silo/i.test((pr.nature || '') + (pr.usage_1 || '')), ty = ind ? 1 : h > 9 && Math.abs(area(o)) * L * L > 350 ? 2 : 0; if (ind) for (let i = 0; i < 3; i++) wc[i] = [.70, .72, .73][i] - r * .22 + (r > .7 ? [-.12, -.04, .04][i] : 0);
-      const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(o[i * 2] * L, o[i * 2 + 1] * L)); let run = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz); if (l < .05) continue; const nx = (ccw ? dz : -dz) / l, nz = (ccw ? -dx : dx) / l; for (const [q, y, u, v] of [[a, base - 2, run, 0], [b, base - 2, run + l, 0], [b, base + h, run + l, h], [a, base - 2, run, 0], [b, base + h, run + l, h], [a, base + h, run, h]]) { P.push(q.x, y, q.y); N.push(nx, 0, nz); C.push(...wc); W.push(u, v, ty, r); } run += l; }
-      if (this.gable(pts, h, base, r, ty, wc, rc, P, N, C, W, uvw)) continue;
-      let tri; try { tri = THREE.ShapeUtils.triangulateShape(pts, []); } catch (e) { continue; } for (const f of tri) for (const i of f) { P.push(pts[i].x, base + h, pts[i].y); N.push(0, 1, 0); C.push(...rc); W.push(...uvw([pts[i].x, 0, pts[i].y])); } }
-    if (!P.length || !this.tiles.has(t.x + '/' + t.y)) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('wall', new THREE.Float32BufferAttribute(W, 4)); const m = this.mat.clone(); m.uniforms = { ...this.t.uni, ph: { value: null }, uPh: { value: 0 } }; t.m = new THREE.Mesh(g, m); this.roofs(t); t.m.frustumCulled = false; this.g.add(t.m);
+      const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(o[i * 2] * L, o[i * 2 + 1] * L)); let run = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz); if (l < .05) continue; const nx = (ccw ? dz : -dz) / l, nz = (ccw ? -dx : dx) / l; for (const [q, y, u, v] of [[a, base - 2, run, 0], [b, base - 2, run + l, 0], [b, base + h, run + l, h], [a, base - 2, run, 0], [b, base + h, run + l, h], [a, base + h, run, h]]) { P.push(q.x, y, q.y); G2.push(base, Math.max(0, y - base)); N.push(nx, 0, nz); C.push(...wc); W.push(u, v, ty, r); } run += l; }
+      if (this.gable(pts, h, base, r, ty, wc, rc, P, N, C, W, uvw, G2)) continue;
+      let tri; try { tri = THREE.ShapeUtils.triangulateShape(pts, []); } catch (e) { continue; } for (const f of tri) for (const i of f) { P.push(pts[i].x, base + h, pts[i].y); G2.push(base, h); N.push(0, 1, 0); C.push(...rc); W.push(...uvw([pts[i].x, 0, pts[i].y])); } }
+    if (!P.length || !this.tiles.has(t.x + '/' + t.y)) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('gh', new THREE.Float32BufferAttribute(G2, 2)); g.setAttribute('wall', new THREE.Float32BufferAttribute(W, 4)); const m = this.mat.clone(); m.uniforms = { ...this.t.uni, ph: { value: null }, uPh: { value: 0 } }; t.m = new THREE.Mesh(g, m); this.roofs(t); const w = new THREE.Mesh(g, this.shade); w.renderOrder = 3; w.frustumCulled = false; t.m.add(w); t.m.frustumCulled = false; this.g.add(t.m);
   }
   roofs(t) { // photo aérienne de la tuile, posée sur les toits
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; const c = cv.getContext('2d'); let n = 4; for (let k = 0; k < 4; k++) { const i = k & 1, j = k >> 1; fetch(PHOTO(16, t.x * 2 + i, t.y * 2 + j)).then(r => r.ok ? r.blob() : Promise.reject(0)).then(b => createImageBitmap(b)).then(b => { c.drawImage(b, i * 256, j * 256); b.close(); if (--n || !t.m) return; const x = t.tx = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; t.m.material.uniforms.ph.value = x; t.m.material.uniforms.uPh.value = 1; }).catch(() => { }); }
   }
-  gable(pts, h, base, r, ty, wc, rc, P, N, C, W, uvw) { // toit à deux pans pour les plans presque rectangulaires
+  gable(pts, h, base, r, ty, wc, rc, P, N, C, W, uvw, G2) { // toit à deux pans pour les plans presque rectangulaires
     if (ty === 2 || pts.length > 9) return false; let bl = 0, ux = 1, uz = 0, a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], l = p.distanceTo(q); a += p.x * q.y - q.x * p.y; if (l > bl) { bl = l; ux = (q.x - p.x) / l; uz = (q.y - p.y) / l; } }
     let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const p of pts) { const u = p.x * ux + p.y * uz, v = -p.x * uz + p.y * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } if (v1 - v0 > u1 - u0) { [ux, uz] = [-uz, ux]; [u0, u1, v0, v1] = [v0, v1, -u1, -u0]; }
     const lu = u1 - u0, lv = v1 - v0; if (lu < 3 || lv < 3 || Math.abs(a / 2) < lu * lv * .86 || lv > 42) return false; const rise = ty === 1 ? lv * .09 : Math.min(4.5, lv * .5 * (.55 + r * .35)), y0 = base + h, o = ty === 1 ? .2 : .4, vm = (v0 + v1) / 2, X = (u, v, y) => [u * ux - v * uz, y, u * uz + v * ux];
-    const tri = (A, B, D, n, wall) => { for (const p of [A, B, D]) { P.push(...p); N.push(...n); C.push(...(wall ? wc : rc)); W.push(...(wall ? [(p[0] * uz - p[2] * ux) + 200, p[1] - base, ty, r] : uvw(p))); } };
+    const tri = (A, B, D, n, wall) => { for (const p of [A, B, D]) { P.push(...p); G2.push(base, Math.max(0, p[1] - base)); N.push(...n); C.push(...(wall ? wc : rc)); W.push(...(wall ? [(p[0] * uz - p[2] * ux) + 200, p[1] - base, ty, r] : uvw(p))); } };
     for (const s of [-1, 1]) { const ve = s < 0 ? v0 - o : v1 + o, drop = rise * o / (lv / 2), l = Math.hypot(rise, lv / 2), ny = lv / 2 / l, nv = s * rise / l, n = [-nv * uz, ny, nv * ux], A = X(u0 - o, ve, y0 - drop), B = X(u1 + o, ve, y0 - drop), D = X(u1 + o, vm, y0 + rise), E = X(u0 - o, vm, y0 + rise); tri(A, B, D, n); tri(A, D, E, n); const ue = s < 0 ? u0 : u1; tri(X(ue, v0, y0), X(ue, v1, y0), X(ue, vm, y0 + rise), [s * ux, 0, s * uz], 1); }
     return true;
   }
