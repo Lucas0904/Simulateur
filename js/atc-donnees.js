@@ -44,7 +44,7 @@ export const atisDe = (A, en) => { const T = TERRAINS[A.id], q = FQ[A.id]; retur
 export const service = A => organe(A, 'tour') ? 'tour' : organe(A, 'afis') ? 'afis' : 'auto';
 // Centres en route : limites très simplifiées. Fréquences indicatives.
 const ACC = { paris: S('acc', 132100, 'Paris Contrôle', 'Paris Control'), reims: S('acc', 134405, 'Reims Contrôle', 'Reims Control'), brest: S('acc', 129505, 'Brest Contrôle', 'Brest Control'), bordeaux: S('acc', 125105, 'Bordeaux Contrôle', 'Bordeaux Control'), marseille: S('acc', 126155, 'Marseille Contrôle', 'Marseille Control') };
-export const centre = (la, lo) => ACC[lo > 3.7 && la > 46.8 ? 'reims' : la < 46.7 ? (lo > 2.3 ? 'marseille' : 'bordeaux') : lo < .1 ? 'brest' : 'paris'];
+export const centre = (la, lo) => ACC[lo > 4.2 && la > 47.3 ? 'reims' : la < (lo > 2.3 ? 47.3 : 46.7) ? (lo > 2.3 ? 'marseille' : 'bordeaux') : lo < .1 ? 'brest' : 'paris'];
 // Point de la liste le mieux placé pour aller vers une destination, ou en venir.
 export const meilleur = (A, ids, x, y) => { let b = null, s = 1e9; for (const id of ids) { const p = PT[id], q = between(A.x, A.y, p.x, p.y), r = between(p.x, p.y, x, y), v = (q.d + r.d) / NM; if (v < s) { s = v; b = p; } } return b; };
 export const ecartCap = (a, b) => Math.abs(wrap180(a - b));
