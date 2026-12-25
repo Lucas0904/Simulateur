@@ -52,3 +52,6 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 ## Vols de ligne (`js/ligne.js`)
 
 Programme, numéros de vol, horaires et passagers : inventés, sur des liaisons plausibles. Consommation : mesurée dans le simulateur pour chaque avion (kg par mille en croisière), puis 2 % de plus. Réserve finale de 30 minutes et marge de 5 % : usage courant ; dégagement compté à 80 NM. Masses par passager et par bagage, durées d'embarquement (raccourcies) et barème du confort : estimés.
+
+## Carrière
+`js/carriere.js`, onglet « Carrière ». Les licences (`LIC`) se passent dans l'ordre : DR400, TBM 930, Falcon 8X, A320, A350. Chaque examen est une mission en vol, avec atterrissage à la main et une note minimale. Les contrats viennent du programme des vols de ligne, dans la ville où se trouve le pilote ; la prime dépend de la distance, de l'avion, de la météo, de la réputation et de la note du vol. Les prix, primes et seuils sont inventés pour le jeu. Le Rafale n'a pas de carrière. Tout est gardé sur l'appareil, sous la clé `carriere`. Le vol libre et les missions ne sont pas limités.
