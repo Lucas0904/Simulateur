@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './geo.js';
 const N = 3000, STEP = .1, A = new THREE.Quaternion(), B = new THREE.Quaternion();
-const KEEP = ['flapPos', 'gearPos', 'spoilPos', 'stall', 'fuel', 'ab', 'time', 'g'], HOLD = ['flap', 'gear', 'spoil', 'park', 'reverse', 'armed', 'onGround', 'stalled', 'overspeed', 'crashed'];
+const KEEP = ['flapPos', 'flapF', 'gearPos', 'spoilPos', 'stall', 'fuel', 'ab', 'time', 'g'], HOLD = ['flap', 'lastFlap', 'slats', 'gear', 'spoil', 'park', 'reverse', 'armed', 'onGround', 'stalled', 'overspeed', 'crashed'];
 
 const AP = ['athr', 'latOn', 'altOn', 'vsOn', 'hdg', 'alt', 'vs', 'spd', 'lat', 'ver', 'app', 'gsCap', 'land', 'wp']; // état du pilote automatique
 

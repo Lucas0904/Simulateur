@@ -16,7 +16,7 @@ export class Flight {
     this.pos = V();                   // seul .y (altitude) sert ; x et z restent nuls
     this.vel = V(); this.q = new Quaternion(); this.om = V();
     this.in = { pitch: 0, roll: 0, yaw: 0, thr: 0, brake: 0, tiller: 0 };
-    this.flap = 0; this.flapPos = 0;
+    this.flap = 0; this.flapPos = 0; this.flapF = 1; this.lastFlap = 0; this.slats = false; // flapF : volets du cran 1 (0 = becs seuls, 1 = 1+F)
     this.gear = 1; this.gearPos = 1;
     this.spoil = 0; this.spoilPos = 0; this.armed = false;
     this.park = true; this.trim = 0; this.reverse = 0; this.ab = 0;
@@ -45,7 +45,7 @@ export class Flight {
 
   placeOnGround(mx, my, hdg) {
     this.x = mx; this.y = my; this.vel.set(0, 0, 0); this.om.set(0, 0, 0);
-    this.gear = this.gearPos = 1; this.flap = this.flapPos = this.s.toFlap || 0;
+    this.gear = this.gearPos = 1; this.flap = this.flapPos = this.lastFlap = this.s.toFlap || 0; this.flapF = 1; this.slats = false;
     this.spoil = this.spoilPos = 0; this.park = true; this.in.thr = 0; this.trim = this.s.toTrim || 0;
     this.eng.forEach(e => e.n = 0);
     // appui à l'équilibre : hauteur telle que chaque roue porte sa part du poids
@@ -60,7 +60,8 @@ export class Flight {
 
   placeInAir(mx, my, alt, hdg, casKt, gamma = 0, flap = 0, gear = 0) {
     this.x = mx; this.y = my; this.pos.y = alt; this.om.set(0, 0, 0);
-    this.flap = this.flapPos = flap; this.gear = this.gearPos = gear; this.spoil = this.spoilPos = 0;
+    this.flap = this.flapPos = this.lastFlap = flap; this.gear = this.gearPos = gear; this.spoil = this.spoilPos = 0;
+    this.slats = !!this.s.slat1 && flap === 1 && casKt > this.s.slat1.ret; this.flapF = this.slats ? 0 : 1;
     this.park = false; this.iq = this.ip = 0;
     const atm = atmosphere(alt, this.world.dT, this.world.qnh), tas = tasFromCas(casKt * KT, atm);
     const Q = 0.5 * atm.rho * tas * tas, M = tas / atm.a, s = this.s;
@@ -88,7 +89,23 @@ export class Flight {
 
   flapVal(key) {
     const f = this.s.flaps, i = Math.min(f.length - 1, Math.floor(this.flapPos)), j = Math.min(f.length - 1, i + 1);
-    return lerp(f[i][key], f[j][key], this.flapPos - i);
+    const at = n => n === 1 && this.s.slat1 ? lerp(this.s.slat1[key], f[1][key], this.flapF) : f[n][key];
+    return lerp(at(i), at(j), this.flapPos - i);
+  }
+  // Airbus : le cran 1 donne les becs seuls (CONF 1) ou becs et volets (CONF 1+F)
+  get flapName() { return this.flap === 1 && this.s.slat1 && this.flapF < 0.5 ? '1' : this.s.flaps[this.flap].n; }
+  // vitesse maximale d'un cran s'il était choisi maintenant
+  vfe(n) { return n === 1 && this.s.slat1 && !this.onGround && (this.slats || this.flap === 0) ? this.s.slat1.v : this.s.flaps[n].v; }
+  // vitesse maximale dans la configuration réelle : volets encore sortis et train
+  get vmaxConf() {
+    const s = this.s, n = Math.max(this.flap, Math.ceil(this.flapPos - 0.1)); let v = s.vmo;
+    if (n) v = Math.min(v, n === 1 && s.slat1 && this.flapF < 0.1 ? s.slat1.v : s.flaps[n].v);
+    return !s.fixedGear && this.gearPos > 0.05 ? Math.min(v, s.vle) : v;
+  }
+  // traînée du train pendant la manœuvre : les jambes se déploient, trappes ouvertes en plus (+14 %, mesuré sur A320 par le DLR)
+  gearDrag() {
+    const g = this.gearPos; if (this.s.fixedGear) return this.s.gearCD;
+    return this.s.gearCD * (smooth(0.1, 0.95, g) + 0.14 * clamp(Math.min(g, 1 - g) * 10, 0, 1));
   }
 
   coefs(al, M, hAgl) {
@@ -105,7 +122,7 @@ export class Flight {
     // effet de sol : traînée induite réduite près du sol
     const hb = Math.max(0.05, hAgl / s.b), ge = hAgl < s.b && hAgl > 0 ? (16 * hb) ** 2 / (1 + (16 * hb) ** 2) : 1;
     const wave = M < s.Mcr ? 0 : s.supersonic ? s.wave * smooth(s.Mcr, 1.1, M) * (M > 1.1 ? Math.pow(1.1 / M, 0.6) : 1) : 14 * (M - s.Mcr) ** 2 + 60 * (M - s.Mcr) ** 3;
-    const CD = s.CD0 * (1 + 0.9 * (this.ice || 0)) + s.k * CL * CL * lerp(0.35, 1, ge) + this.flapVal('CD') + s.gearCD * this.gearPos + s.spoilCD * this.spoilPos + wave + sg * 1.6 * sa * sa;
+    const gCD = this.gearDrag(), CD = s.CD0 * (1 + 0.9 * (this.ice || 0)) + s.k * CL * CL * lerp(0.35, 1, ge) + this.flapVal('CD') + gCD + s.spoilCD * this.spoilPos + wave + sg * 1.6 * sa * sa;
     return { CL, CD, sg, dCm: this.flapVal('Cm') + 0.04 * this.spoilPos, as, CLa };
   }
 
@@ -170,8 +187,21 @@ export class Flight {
     d.wind = _w.length();
 
     // --- systèmes lents
+    const cl0 = this.flapVal('CL'), cm0 = this.flapVal('Cm');
+    if (s.slat1) {
+      if (this.flap !== this.lastFlap) { if (this.flap === 1) this.slats = !this.onGround && d.cas > 100 && (this.lastFlap === 0 || d.cas > s.slat1.ret); this.lastFlap = this.flap; }
+      if (this.flap === 1 && !this.slats && d.cas > s.slat1.ret) this.slats = true;              // rentrée automatique des volets
+      if (this.flap === 1 && this.slats && s.slat1.ext && d.cas < s.slat1.ext) this.slats = false; // A350 : sortie automatique
+      this.flapF += clamp((this.flap === 1 && this.slats ? 0 : 1) - this.flapF, -dt / s.flapT, dt / s.flapT);
+    }
     this.flapPos += clamp(this.flap - this.flapPos, -dt / s.flapT, dt / s.flapT);
-    if (!s.fixedGear) this.gearPos += clamp(this.gear - this.gearPos, -dt / 8, dt / 8);
+    if (!s.fixedGear) this.gearPos += clamp(this.gear - this.gearPos, -dt / s.gearT[1], dt / s.gearT[0]);
+    // Aide au pilotage (avions sans commandes électriques) : quand les volets bougent, l'assiette tenue suit la portance
+    // gagnée ou perdue et le compensateur accompagne, comme un pilote qui garde sa trajectoire.
+    if (this.assist && !s.fbw && !(this.law && this.law.q !== undefined) && !this.onGround) {
+      const da = -(this.flapVal('CL') - cl0) / s.CLa;
+      if (da) { if (this.hold !== null) this.hold += da * DEG; this.trim = clamp(this.trim - (s.Cma * da + this.flapVal('Cm') - cm0) / s.Cmde, -0.8, 0.8); }
+    }
     if (this.armed && this.wheels > 1 && this.in.thr < 0.12) this.spoil = 1;
     this.spoilPos += clamp(this.spoil - this.spoilPos, -dt / 1.2, dt / 0.8);
     const c = this.coefs(al, M, agl);
@@ -346,7 +376,7 @@ export class Flight {
     _q.set(om.x, om.y, om.z, 0).premultiply(this.q);
     this.q.x += 0.5 * _q.x * dt; this.q.y += 0.5 * _q.y * dt; this.q.z += 0.5 * _q.z * dt; this.q.w += 0.5 * _q.w * dt;
     this.q.normalize();
-    this.overspeed = d.cas > s.vmo + 4 || (s.mmo && M > s.mmo + 0.01);
+    this.overspeed = d.cas > this.vmaxConf + 4 || (s.mmo && M > s.mmo + 0.01);
     if (d.cas > s.vmo * 1.22) this.crash('Rupture en vol : vitesse excessive (' + Math.round(d.cas) + ' kt)');
     if (Math.abs(this.g) > s.gBreak) this.crash('Rupture en vol : facteur de charge de ' + this.g.toFixed(1) + ' g');
     // attitude à jour pour les lois de commande

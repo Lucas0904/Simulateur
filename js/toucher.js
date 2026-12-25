@@ -8,7 +8,7 @@ const NOM = { spd: 'Vitesse', hdg: 'Cap', alt: 'Altitude', vs: 'Vitesse vertical
 // Commandes : n (nom), tap, pas (réglage par crans), px (pixels par cran), glisse (réglage continu), v (valeur affichée).
 const CMD = {
   train: a => ({ n: 'Train', tap: () => a.act.gear(), pas: d => { if ((d < 0) !== !!a.f.gear) a.act.gear(); }, px: 26, v: () => a.f.gear ? 'sorti' : 'rentré' }),
-  volets: a => ({ n: 'Volets', tap: () => { const f = a.f; f.flap < f.s.flaps.length - 1 ? a.act.flapd() : f.flap = 0; }, pas: d => d < 0 ? a.act.flapd() : a.act.flapu(), px: 30, v: () => a.f.s.flaps[a.f.flap].n }),
+  volets: a => ({ n: 'Volets', tap: () => { const f = a.f; f.flap < f.s.flaps.length - 1 ? a.act.flapd() : f.flap = 0; }, pas: d => d < 0 ? a.act.flapd() : a.act.flapu(), px: 30, v: () => a.f.flapName }),
   aerof: a => ({ n: 'Aérofreins', tap: () => a.act.spoil(), v: () => a.f.armed ? 'armés' : a.f.spoil > .9 ? 'sortis' : a.f.spoil > 0 ? 'moitié' : 'rentrés' }),
   inv: a => ({ n: 'Inverseurs', tap: () => a.act.rev(), v: () => a.f.reverse ? 'ouverts' : 'fermés' }),
   parc: a => ({ n: 'Frein de parc', tap: () => a.act.park(), v: () => a.f.park ? 'serré' : 'desserré' }),

@@ -20,7 +20,7 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 ## Airbus A320neo
 - **Modèle 3D** : A320-family de FlightGear (moteurs LEAP-1A), extérieur et cabine complète. Les écrans, les afficheurs du FCU, l'horloge, les manettes, les minimanches, les volets, les becs, les spoilers et le train suivent la simulation. Les boutons du plafonnier et les fréquences radio sont décoratifs. Livrée « France Sim » et immatriculation F-WSIM inventées.
 - **Sources** : VMO 350 kt et MMO 0,82 (document de limitations) ; moteur LEAP-1A26 (certificat EASA A.064) ; procédures d'une documentation pilote.
-- **À confirmer** : vitesses maximales des volets, poussée de 120,6 kN et dimensions, écrites de mémoire.
+- **À confirmer** : poussée de 120,6 kN et dimensions, écrites de mémoire.
 - **Estimé** : V1, VR et VREF, calculées pour la masse simulée.
 
 ## Airbus A350-900
@@ -42,6 +42,17 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Modèle 3D extérieur** : Rafale B de FlightGear transformé en monoplace.
 - **Cabine** (`js/cabine-rafale.js`, `js/ecrans-rafale.js`) : liste et rôle des écrans et des commandes d'après la [documentation AzurPoly](https://docs.azurpoly.com/rafale/general-description/) et l'[essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article) (tête haute de 30 × 20°, siège incliné de près de 30°, train limité à 230 kt). Tête haute dessinée d'après la [symbologie française enseignée à l'ISAE](https://www.fun-mooc.fr/c4x/isaesupaero/25001S02/asset/SymbologieTeteHaute.pdf) : maquette, vecteur vitesse, chevrons de pente totale, crochets d'incidence. Cotes, place exacte des panneaux, libellés et pages des écrans : reconstitués. Vus de la cabine, le nez, la perche, les canards et la voilure sont ceux du modèle extérieur ; l'image des rétroviseurs est peinte.
 - Pas d'armement ni de radar de combat.
+
+## Train et volets
+Contrôle : `node tests/volets.mjs`.
+- **A320neo, mesuré sur l'avion réel** : traînée du train 0,030 (étude du DLR de 2025 sur 804 sorties de train), trappes +14 % pendant la manœuvre, environ 16 s pour sortir. Limites : sortie 250 kt, rentrée 220 kt, train sorti 280 kt ; CONF 1 230 kt, 1+F 215, 2 200, 3 185, FULL 177.
+- **CONF 1 et 1+F (Airbus)** : en vol, le cran 1 pris depuis 0 ne sort que les becs. Les volets du cran 1 rentrent seuls à 210 kt. Sur A350, ils sortent seuls sous 203 kt environ (rapport du BEA sur le F-HTYO).
+- **Décélération (note Airbus)** : en palier, 10 à 15 kt par NM avec volets d'approche, 20 à 30 avec train et volets d'atterrissage ; sur un plan de 3°, 10 à 20 kt par NM avec train et volets, presque rien en lisse. Le simulateur donne 19 à 23 kt par NM en palier avec les volets d'approche et environ 40 en FULL avec train, au-dessus de cette plage ; sur 3°, 14 à 22 pour l'A320 et 9 à 18 pour l'A350.
+- **Assiette en finale** : A320 FULL environ 3 à 4°, CONF 3 environ 5° (valeurs de pilotes, non officielles) ; A350 2 à 3° (rapport de l'AAIB sur un A350-1000).
+- **TBM 930** : train 178 kt en sortie, 150 kt en rentrée (AOPA) ; couple d'environ 22 % sur le plan de 3° à 85 kt, retrouvé par le modèle à peu près.
+- **Falcon 8X** : limites de train du Falcon 7X, 200 kt en manœuvre et 245 kt sorti.
+- **Estimé** : traînée du train des autres avions, durées de manœuvre hors sortie du train de l'A320, limites de train du Rafale, limite de manœuvre du train de l'A350 (seule la limite train sorti, 250 kt, a été trouvée), traînée de chaque cran, couple à piquer du train et des volets.
+- **Aide au pilotage (DR400 et TBM)** : quand les volets bougent, l'assiette tenue change avec la portance, comme avec un pilote qui garde sa trajectoire. Aide coupée, l'avion monte à la sortie des volets et il faut pousser puis régler le compensateur.
 
 ## Terrain et navigation
 - Pistes : positions, longueurs et altitudes d'OurAirports. Taxiways et bâtiments d'aérogare ne sont pas modélisés à part (ils apparaissent sur la photo aérienne et dans les bâtiments de l'IGN).

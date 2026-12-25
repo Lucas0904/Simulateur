@@ -229,7 +229,7 @@ export class Atc {
     if (j === 'inter') but = Math.max(g.h, T ? 0 : this.mva(f.x, f.y, 4));
     if (but < c.alt - 900 || but > c.alt + 900 && alt < mv - 300 || j !== 'arriere' && but < c.alt) if (this.t - (c.ta || -99) > 25 || o.hdg !== undefined) o.alt = but;
     const vit = j === 'arriere' || f.d.cas > V[0] + 15 || R.a > D + 9 ? V[0] : V[1]; if (alt < 10500 && this.dist() < 28 && (c.spd || 999) > vit && f.d.cas > vit - 5) o.spd = vit;
-    if (j === 'inter' && alt < g.h + 1800 && R.a > (alt - elev) / 330 - 1) { o.app = 1; if (jet) o.spd = V[2]; if (o.hdg === undefined && neuf) o.hdg = des; const n = this.devant(t, R); if (n) o.spd = V[2]; }
+    if (j === 'inter' && alt < g.h + 1800 && R.a > (Math.min(alt, g.h) - elev) / 330 - 1 + Math.max(0, alt - g.h) / 200) { o.app = 1; if (jet) o.spd = V[2]; if (o.hdg === undefined && neuf) o.hdg = des; const n = this.devant(t, R); if (n) o.spd = V[2]; }
     if (Object.keys(o).length) this.ordre(o);
   }
   devant(t, R) { const L = this.finale(this.B, this.rwA, 'moi').filter(q => q.a < R.a); const p = L[L.length - 1]; return p && R.a - p.a < espace(p.v.type, this.a.f.s.id) + 1 ? p : null; }
