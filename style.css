@@ -68,3 +68,8 @@ html:not(.tel) #fly:has(#brev:not([hidden])) #trim{bottom:calc(228px + var(--b))
 .tel #fly #bami{left:calc(var(--sl) + 71px);top:calc(86px + var(--T));width:115px;min-height:42px;font-size:14px}.tel #home nav button{font-size:13px}
 /* Bandeau uni sous l'heure et la batterie : iOS 26 floute le haut des applis installées tant qu'aucun élément fixe, opaque et large ne touche ce bord */
 #bord{display:none;position:fixed;top:0;left:0;right:0;height:max(12px,var(--G,0px));z-index:2147483647;pointer-events:none;background-color:#0c1a26;border-radius:0 0 1px 1px}.app #bord{display:block}.app.nob #bord{-webkit-background-clip:text;background-clip:text}
+
+/* contenu jusqu'en bas de l'écran quand iPadOS annonce une page trop courte */
+html.gap,html.gap body{overflow:visible}
+#maj{position:fixed;z-index:60;right:calc(16px + env(safe-area-inset-right,0px));top:calc(10px + var(--T));background:var(--ac);border-color:var(--ac);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+#vmaj{text-decoration:underline;cursor:pointer;padding:6px 0}

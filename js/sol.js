@@ -6,7 +6,7 @@ import { WORLD, scaleAt } from './geo.js';
 const LARG = { 'Type autoroutier': 14, 'Route à 2 chaussées': 8, 'Bretelle': 5.5, 'Rond-point': 8, 'Route à 1 chaussée': 5.5 };
 export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|surface_hydrographique|equipement_de_transport)$/;
 export const dedans = (r, x, y) => { let k = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
-const taxi = f => f.L === 'piste_d_aerodrome' && /dur/i.test(f.P.nature || '') && f.P.fonction === 'Aire de circulation';
+const taxi = f => f.L === 'piste_d_aerodrome' && /dur/i.test(f.P.nature || '');
 
 export class Sol {
   constructor(terrain) { this.t = terrain; terrain.sol = this; this.map = new Map(); this.max = 1024; }

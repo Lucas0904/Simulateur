@@ -14,7 +14,7 @@ import { Grass } from './scenery.js';
 import { Buildings } from './buildings.js';
 import { airbusPFD, widePFD } from './instruments.js';
 import { Sound } from './sound.js';
-import { VERSION } from './version.js';
+import { Maj } from './maj.js';
 import { Cameras } from './cameras.js';
 import { Replay } from './replay.js';
 import { Controls } from './controls.js';
@@ -49,19 +49,16 @@ class App {
     const L = store.get('last', {}); this.plan = Object.assign({ plane: 'a320', from: 'LFPG', rw: null, to: 'LFMN', start: 'rwy', wx: 'beau', hour: 11, day: Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5) }, L); if (this.plan.to !== this.plan.from) this.plan.to = null; if (!PLANES[this.plan.plane] || !this.byId.has(this.plan.from)) Object.assign(this.plan, { plane: 'a320', from: 'LFPG' });
     this.preview(); this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); this.ui.home(); await this.wait(9000); $('load').classList.add('off');
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.resize(); this.newer(); } }); this.newer();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.resize(); }); this.maj = new Maj(this);
   }
   prog(t, p) { $('loadT').textContent = t; $('loadB').style.width = p + '%'; }
-  async newer() { // une version plus récente est en ligne : on recharge, sauf pendant un vol
-    if (location.protocol !== 'https:' || this.phase === 'fly' || this.online.on) return; try { const v = (await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json()).v; if (v && v !== VERSION && sessionStorage.getItem('maj') !== v && this.phase !== 'fly') { sessionStorage.setItem('maj', v); location.reload(); } } catch (e) { }
-  }
   resize() {
     // Appli installée sur iPad : la page commence sous la barre d'état, mais sa hauteur annoncée s'arrête d'autant trop tôt,
     // et la marge de sécurité du haut peut valoir zéro. On mesure donc l'écart avec la hauteur réelle de l'écran.
     const R = document.documentElement.style, pr = this.probe || (this.probe = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top,0px)' })));
     const env = parseFloat(getComputedStyle(pr).paddingTop) || 0, w = innerWidth, ih = innerHeight, app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, sh = w > ih ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height), d = sh - ih, gap = app && d >= 14 && d <= 64 ? d : 0, bar = Math.max(env, gap);
     document.documentElement.classList.toggle('tel', this.tel = Math.min(w, ih) < 500); if (h0(w, ih) && this.phase === 'fly' && !this.paused && !this.over && this.ui) this.ui.pause();
-    const h = ih + gap; R.setProperty('--H', h + 'px'); R.setProperty('--B', gap + 'px'); const ios = navigator.standalone === true, G = Math.max(bar, ios && !this.tel ? 32 : 0), C = document.documentElement.classList; C.toggle('nob', !G); R.setProperty('--G', G + 'px');
+    const h = ih + gap; R.setProperty('--H', h + 'px'); R.setProperty('--B', gap + 'px'); const ios = navigator.standalone === true, G = Math.max(bar, ios && !this.tel ? 32 : 0), C = document.documentElement.classList; C.toggle('nob', !G); C.toggle('gap', !!gap); R.setProperty('--G', G + 'px');
     // iOS 26 floute le haut des applis installées, sauf si un bandeau uni (#bord) touche ce bord : le menu se place juste dessous
     const auto = this.tel ? bar : G; R.setProperty('--T', (this.set.top === 'aucune' ? 0 : auto + (this.set.top === 'bas' ? 26 : 0)) + 'px');
     this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); for (const c of [this.cam, this.cam2]) { c.aspect = w / h; c.updateProjectionMatrix(); }
@@ -79,7 +76,7 @@ class App {
     try { const D = await loadFG(id, k => this.prog("Chargement de l'avion…", 20 + k * 50)); if (this.models[id] && this.models[id].fg) return; this.models[id] = new FGAircraft(PLANES[id], D); if (this.f && this.f.s.id === id) { const m = this.model; this.model = null; if (id === 'rafale') this.basic = m; this.holder.remove(m.root, this.cock.g); this.cock = null; this.setPlane(id); } } catch (e) { console.warn('Modèle 3D indisponible', e); }
   }
   applyWx(p) { const w = this.wx = { ...(typeof p.wxd === 'object' && p.wxd ? p.wxd : WX[p.wx] || WX.beau) }; if (p.wind) w.w = p.wind; Object.assign(this.env, { turb: w.turb, dT: w.dT, qnh: w.qnh, wet: !!w.rain }); this.hour = p.hour ?? 11; this.day = p.day ?? 170; const a = (w.w[0] + 200) * RAD; w.wind = [Math.sin(a) * w.w[1] * .7, -Math.cos(a) * w.w[1] * .7]; w.b0 = w.base; w.t0 = w.top; }
-  preview() { this.phase = 'home'; this.orb = { a: 2.45, e: .13 }; this.place({ ...this.plan, start: 'rwy' }); }
+  preview() { this.phase = 'home'; if (this.maj) this.maj.check(true); this.orb = { a: 2.45, e: .13 }; this.place({ ...this.plan, start: 'rwy' }); }
   place(p) {
     this.applyWx(p); this.setPlane(p.plane); const s = PLANES[p.plane], f = this.f = new Flight(s, this.env), ap = this.ap = new Autopilot(f); f.assist = this.set.assist; f.eng.forEach(e => e.on = true); this.S.gMax = 1; this.S.std = false; this.arr = null; this.pending = null; this.ab = 0; this.result = null; this.over = false; this.failAt = p.failRandom ? 60 + Math.random() * 400 : null; this.path = [];
     const A = this.byId.get(p.start === 'rwy' ? p.from : p.start === 'air' ? p.at || p.from : p.to || p.from) || this.aps[0], q = this.bestEnd(A, p.start === 'rwy' ? p.rw : p.rwTo); this.cur = { A, q }; let x, y;
