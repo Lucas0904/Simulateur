@@ -1,0 +1,165 @@
+// Aérodromes : aplanissement du relief sous les pistes, revêtement, marquages, balisage, PAPI.
+import * as THREE from '../vendor/three.module.min.js';
+import { RAD, FT, NM, clamp, lerp, smooth, scaleAt, lonToX, latToY, between, offset } from './geo.js';
+
+export function parseAirports(rows) {
+  return rows.map(r => {
+    const a = { id: r[0], iata: r[1], name: r[2], city: r[3], size: r[4], lat: r[5], lon: r[6], elev: r[7], x: lonToX(r[6]), y: latToY(r[5]), rw: [] };
+    for (const w of r[8]) {
+      const x0 = lonToX(w[3]), y0 = latToY(w[2]), x1 = lonToX(w[5]), y1 = latToY(w[4]), b = between(x0, y0, x1, y1);
+      const rw = { ap: a, le: w[0], he: w[1], x0, y0, x1, y1, len: b.d, hdg: b.brg, w: w[6], surf: w[7], lit: w[8], e0: w[9] ?? a.elev, e1: w[10] ?? a.elev, d0: w[11], d1: w[12], approx: w[13], ok: false };
+      a.rw.push(rw);
+    }
+    a.len = Math.max(...a.rw.map(r => r.len));
+    return a;
+  });
+}
+// Extrémité d'atterrissage : seuil décalé compris. end 0 = premier QFU, 1 = opposé.
+export function threshold(rw, end) {
+  const hdg = end ? (rw.hdg + 180) % 360 : rw.hdg, dis = end ? rw.d1 : rw.d0, X = end ? rw.x1 : rw.x0, Y = end ? rw.y1 : rw.y0;
+  const [x, y] = offset(X, Y, hdg, dis), t = dis / rw.len, a = end ? rw.e1 : rw.e0, b = end ? rw.e0 : rw.e1;
+  return { x, y, hdg, elev: lerp(a, b, t), len: rw.len - dis, name: end ? rw.he : rw.le, rw, end, sx: X, sy: Y, selev: a };
+}
+
+// Raccorde le relief au profil des pistes.
+export class Flattener {
+  constructor(aps, terrain) {
+    this.t = terrain; this.grid = new Map(); this.C = 8000;
+    for (const a of aps) for (const r of a.rw) {
+      const s = scaleAt(r.y0), m = 450 / s; r.bx = [Math.min(r.x0, r.x1) - m, Math.min(r.y0, r.y1) - m, Math.max(r.x0, r.x1) + m, Math.max(r.y0, r.y1) + m];
+      r.dx = r.x1 - r.x0; r.dy = r.y1 - r.y0; r.L2 = r.dx * r.dx + r.dy * r.dy; r.s = s;
+      for (let i = Math.floor(r.bx[0] / this.C); i <= Math.floor(r.bx[2] / this.C); i++) for (let j = Math.floor(r.bx[1] / this.C); j <= Math.floor(r.bx[3] / this.C); j++) { const k = i * 100003 + j; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(r); }
+    }
+    this.empty = [];
+  }
+  cell(x, y) { return this.grid.get(Math.floor(x / this.C) * 100003 + Math.floor(y / this.C)) || this.empty; }
+  near(x0, y0, x1, y1) {
+    const out = new Set(), n = (x1 - x0) / this.C; if (n > 6) return this.empty;
+    for (let i = Math.floor(x0 / this.C); i <= Math.floor(x1 / this.C); i++) for (let j = Math.floor(y0 / this.C); j <= Math.floor(y1 / this.C); j++) for (const r of this.grid.get(i * 100003 + j) || this.empty) if (r.ok && r.bx[0] < x1 && r.bx[2] > x0 && r.bx[1] < y1 && r.bx[3] > y0) out.add(r);
+    return [...out];
+  }
+  // Cale les altitudes de piste sur le relief quand la base est absente ou incohérente.
+  resolve(t) {
+    if (t.z < 12) return;
+    const S = 2 * Math.PI * 6378137 / 2 ** t.z, x0 = t.x * S - Math.PI * 6378137, y1 = Math.PI * 6378137 - t.y * S;
+    const seen = new Set();
+    for (let i = Math.floor(x0 / this.C); i <= Math.floor((x0 + S) / this.C); i++) for (let j = Math.floor((y1 - S) / this.C); j <= Math.floor(y1 / this.C); j++) for (const r of this.grid.get(i * 100003 + j) || this.empty) {
+      if (r.ok || seen.has(r)) continue; seen.add(r);
+      const h0 = this.t.best(t.z, r.x0, r.y0, true), h1 = this.t.best(t.z, r.x1, r.y1, true);
+      if (!h0 || !h1 || h0.z < 12 || h1.z < 12) continue;
+      const a = this.t.sample(h0, r.x0, r.y0), b = this.t.sample(h1, r.x1, r.y1), bad = v => Math.abs(v) > 18;
+      if (r.approx || bad(a - r.e0) || bad(b - r.e1)) { r.e0 = Math.max(0, a); r.e1 = Math.max(0, b); const g = (r.e1 - r.e0) / r.len, mx = r.len < 700 && r.ap.elev > 900 ? .19 : .02; if (Math.abs(g) > mx) { const m = (r.e0 + r.e1) / 2, k = Math.sign(g) * mx * r.len / 2; r.e0 = m - k; r.e1 = m + k; } }
+      r.ok = true; this.changed = r;
+      for (const n of this.t.nodes.values()) if (n.mesh && n.z > 9) { const X = n.x * n.S - Math.PI * 6378137, Y = Math.PI * 6378137 - n.y * n.S; if (r.bx[0] < X + n.S && r.bx[2] > X && r.bx[1] < Y && r.bx[3] > Y - n.S) n.dirty = true; }
+    }
+  }
+  apply(x, y, h, list) {
+    list = list || this.cell(x, y); let ws = 0, hs = 0, wm = 0;
+    for (const r of list) {
+      if (!r.ok || x < r.bx[0] || x > r.bx[2] || y < r.bx[1] || y > r.bx[3]) continue;
+      const t = ((x - r.x0) * r.dx + (y - r.y0) * r.dy) / r.L2, c = clamp(t, 0, 1), d = Math.hypot(x - r.x0 - c * r.dx, y - r.y0 - c * r.dy) * r.s;
+      const w = 1 - smooth(r.w / 2 + 45, r.w / 2 + (r.ap.elev > 900 && r.len < 700 ? 130 : 330), d); if (w <= 0) continue;
+      const k = w * w * w * w; ws += k; hs += k * lerp(r.e0, r.e1, clamp(t, -60 / r.len, 1 + 60 / r.len)); wm = Math.max(wm, w);
+    }
+    return ws ? lerp(h, hs / ws, wm) : h;
+  }
+  onRunway(x, y) {
+    for (const r of this.cell(x, y)) { const t = ((x - r.x0) * r.dx + (y - r.y0) * r.dy) / r.L2; if (t < -.02 || t > 1.02) continue; const d = Math.abs((x - r.x0) * r.dy - (y - r.y0) * r.dx) / Math.sqrt(r.L2) * r.s; if (d < r.w / 2 + 4) return { r, t, d }; }
+    return null;
+  }
+}
+
+const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111', L: '100100100100111', R: '110101110101101', C: '111100100100111' };
+
+const LV = `attribute vec4 col; attribute vec3 dir; attribute float size; uniform float uPx, uLight, uCurve, uFog; varying vec4 vC;
+void main(){ vec4 w = modelMatrix * vec4(position,1.); vec3 to = cameraPosition - w.xyz; float d = length(to); vec2 q = w.xz - cameraPosition.xz; w.y -= dot(q,q)*uCurve;
+ float a = dir.z < .5 ? 1. : smoothstep(0., .15, dot(normalize(to.xz), dir.xy)); float day = step(1.5, dir.z);
+ vec4 v = viewMatrix * w; v.xyz *= .985; gl_Position = projectionMatrix * v;
+ float s = size * uPx / max(d, 1.); gl_PointSize = clamp(s, 2.2, 26.); vC = vec4(col.rgb, a * max(uLight, day) * clamp(s * 1.4 + .35, 0., 1.) * exp(-d * uFog * .55)); }`;
+const LF = `varying vec4 vC; void main(){ float r = length(gl_PointCoord - .5) * 2.; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)); if (g * vC.a < .01) discard; gl_FragColor = vec4(mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7), g * vC.a); }`;
+
+export class AirportView {
+  constructor(scene, aps, terrain, flat) {
+    this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.uni = { uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog };
+    const near = m => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;'); }; return m; };
+    this.mat = near(Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { userData: { pull: '.9965' } }));
+  }
+  update(mx, my, view) {
+    const sc = scaleAt(my), R = 45000;
+    if (!this.near || !this.lx || Math.hypot(mx - this.lx, my - this.ly) > 2500 || this.flat.changed) {
+      this.lx = mx; this.ly = my; this.near = this.aps.filter(a => Math.hypot(a.x - mx, a.y - my) * sc < R);
+      if (this.flat.changed) { const v = this.live.get(this.flat.changed.ap); if (v) this.drop(this.flat.changed.ap, v); this.flat.changed = null; }
+      for (const [a, v] of this.live) if (!this.near.includes(a)) this.drop(a, v);
+    }
+    let made = 0;
+    for (const a of this.near) {
+      let v = this.live.get(a);
+      if (!v) { if (made || !a.rw.some(r => r.ok)) { if (!a.rw.some(r => r.ok)) for (const r of a.rw) { this.t.need(12, Math.floor((r.x0 / 40075016.686 + .5) * 4096), Math.floor((.5 - r.y0 / 40075016.686) * 4096)); this.t.need(12, Math.floor((r.x1 / 40075016.686 + .5) * 4096), Math.floor((.5 - r.y1 / 40075016.686) * 4096)); } continue; } v = this.make(a); made++; }
+      const k = sc / v.s; v.g.position.set((a.x - mx) * sc, 0, -(a.y - my) * sc); v.g.scale.set(k, 1, k); this.papi(v, view);
+    }
+  }
+  drop(a, v) { this.g.remove(v.g); v.g.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material && o.material !== this.mat) o.material.dispose(); }); this.live.delete(a); }
+
+  make(a) {
+    const s = scaleAt(a.y), g = new THREE.Group(), P = [], C = [], I = [], lp = [], lc = [], ld = [], ls = [], papis = [];
+    const pt = (r, u, w) => { // u : le long de la piste (m) ; w : à droite (m)
+      const X = r.x0 + (r.dx * u / r.len) + r.dy / r.len * w, Y = r.y0 + (r.dy * u / r.len) - r.dx / r.len * w;
+      return [(X - a.x) * s, this.flat.apply(X, Y, this.t.rawHeight(X, Y, 12)), -(Y - a.y) * s];
+    };
+    const quad = (r, u0, u1, w0, w1, c, al = 1, nu = 0) => { // subdivisé dans la longueur pour suivre le sol
+      nu = nu || Math.max(1, Math.ceil(Math.abs(u1 - u0) / 60)); const nw = Math.abs(w1 - w0) > 12 ? 4 : 1, b = P.length / 3;
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = b + i * (nw + 1) + j; I.push(k, k + 1, k + nw + 1, k + 1, k + nw + 2, k + nw + 1); }
+    };
+    const light = (r, u, w, h, c, dir, size) => { const p = pt(r, u, w); lp.push(p[0], p[1] + h, p[2]); lc.push(...c, 1); if (dir === 0) ld.push(0, 0, 0); else { const q = (r.hdg + (dir > 0 ? 180 : 0)) * RAD; ld.push(Math.sin(q), -Math.cos(q), 1); } ls.push(size); return lp.length / 3 - 1; };
+    const W = [.86, .86, .83], wh = [1, .95, .82], rd = [1, .12, .08], gr = [.2, 1, .45], am = [1, .7, .2];
+    for (const r of a.rw) {
+      if (!r.ok) continue; const L = r.len, h = r.w / 2, hard = r.surf === 'H';
+      if (hard) {
+        const con = L > 2400 ? .33 : .27; quad(r, 0, L, -h, h, (i, j) => { const e = Math.abs(j - 2) / 2, v = con - (1 - e) * .05 + ((i * 7919 + j * 31) % 13) / 13 * .018; return [v, v, v * 1.02]; });
+        const big = L > 1100, mk = .85;
+        for (let u = big ? 120 : 60; u < L - (big ? 120 : 60); u += 50) quad(r, u, u + 30, -.45, .45, W, mk, 1);
+        if (L > 1300) { quad(r, 0, L, -h + .6, -h + 1.5, W, mk); quad(r, 0, L, h - 1.5, h - .6, W, mk); }
+        for (const e of [0, 1]) {
+          const q = (u, w) => e ? [L - u, -w] : [u, w], D = e ? r.d1 : r.d0, Q = (u0, u1, w0, w1, c, al) => { const A = q(u0, w0), B = q(u1, w1); quad(r, Math.min(A[0], B[0]), Math.max(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[1], B[1]), c, al, 1); };
+          if (D > 30) { Q(D - 2, D, -h, h, W, mk); for (let u = 20; u < D - 30; u += 60) Q(u, u + 25, -.5, .5, W, mk); }
+          const ns = clamp(Math.round(r.w / 7.5), 2, 8); if (big) for (let i = 0; i < ns; i++) for (const sg of [-1, 1]) { const w = (1.5 + i * (h - 3) / ns); Q(D + 6, D + 36, sg * w, sg * (w + (h - 3) / ns * .55), W, mk); }
+          const nm = e ? r.he : r.le, m = /^(\d+)([LRC]?)/.exec(nm); if (m) { // numéro de piste, lu depuis l'approche
+            const draw = (str, u, H) => { const cw = H / 9, tw = str.length * 4 * cw - cw; [...str].forEach((ch, n) => { const f = FONT[ch]; for (let k = 0; k < 15; k++) if (f[k] === '1') { const cx = -tw / 2 + n * 4 * cw + (k % 3) * cw, cy = u + H - (Math.floor(k / 3) + 1) * H / 5; Q(cy, cy + H / 5 + .02, cx, cx + cw + .02, W, mk); } }); };
+            const H = big ? 12 : 7, u0 = D + (big ? 46 : 8); if (m[2]) { draw(m[2], u0, H); draw(m[1].padStart(2, '0'), u0 + H + 5, H); } else draw(m[1].padStart(2, '0'), u0, H);
+          }
+          if (L > 1500) { for (const sg of [-1, 1]) { Q(D + (L > 2300 ? 400 : 300), D + (L > 2300 ? 450 : 340), sg * 6, sg * (6 + (r.w > 40 ? 9 : 6)), W, mk); if (L > 2000) for (const [u, n] of [[150, 3], [600, 2], [750, 2], [900, 1]]) if (u !== 150 || true) for (let k = 0; k < n; k++) Q(D + u, D + u + 22, sg * (7 + k * 3), sg * (8.8 + k * 3), W, mk); }
+            for (let u = D + 60; u < D + 900; u += 60) Q(u, u + 60, -h * .45, h * .45, [.09, .09, .1], .16); }
+        }
+      } else {
+        const c0 = r.surf === 'S' ? [.85, .88, .92] : r.surf === 'T' ? [.5, .44, .34] : [.33, .43, .2];
+        quad(r, 0, L, -h, h, (i, j) => { const v = 1 + ((i * 7919 + j * 131) % 17) / 17 * .1; return c0.map(x => x * v); }, .5);
+        for (let u = 0; u <= L; u += Math.max(50, L / 14)) for (const sg of [-1, 1]) quad(r, Math.max(0, u - 3), Math.min(L, u + 3), sg * h - .6, sg * h + .6, W, 1, 1);
+        for (const e of [0, 1]) quad(r, e ? L - 1.2 : 0, e ? L : 1.2, -h, h, W, .9, 1);
+      }
+      if (r.lit) {
+        for (let u = 0; u <= L; u += 60) for (const sg of [-1, 1]) light(r, u, sg * (h + 1.5), .4, L - u < 600 || u < 600 ? (u > L / 2 ? am : wh) : wh, 0, 1.1);
+        for (let w = -h; w <= h; w += r.w / 12) { light(r, r.d0, w, .3, gr, 1, 1.4); light(r, L - r.d1, w, .3, gr, -1, 1.4); light(r, L + 1, w, .3, rd, 1, 1.4); light(r, -1, w, .3, rd, -1, 1.4); }
+        if (L > 1700) for (let u = 15; u < L; u += 30) { light(r, u, 0, .1, L - u < 300 ? rd : L - u < 900 && (u / 30 | 0) % 2 ? rd : wh, 1, .7); light(r, u, 0, .1, u < 300 ? rd : u < 900 && (u / 30 | 0) % 2 ? rd : wh, -1, .7); }
+        if (L > 1700) for (const e of [1, -1]) for (let k = 1; k <= (L > 2300 ? 28 : 14); k++) { const u = e > 0 ? r.d0 - k * 30 : L - r.d1 + k * 30; if (e > 0 ? u > 0 : u < L) continue; for (const w of k === 10 ? [-15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15] : [-1.6, 0, 1.6]) light(r, u, w, 1, wh, e, 1.8); if (L > 2300 && k < 10) for (const w of [-9, 9]) light(r, u, w, 1, rd, e, 1.5); }
+      }
+      if (hard && L > 900) for (const e of [0, 1]) { const D = e ? r.d1 : r.d0, u = D + (L > 1700 ? 330 : 220), ix = []; for (let k = 0; k < 4; k++) { const w = -(h + 14 + (3 - k) * 9); const n = light(r, e ? L - u : u, e ? -w : w, .8, wh, e ? -1 : 1, 3.2); ld[n * 3 + 2] = 2; ix.push(n); } const p = pt(r, e ? L - u : u, 0); papis.push({ ix, p, last: -1 }); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+    const m = new THREE.Mesh(geo, this.mat); m.renderOrder = 2; m.frustumCulled = false; g.add(m);
+    const v = { g, s, papis };
+    if (lp.length) {
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('col', new THREE.Float32BufferAttribute(lc, 4)); lg.setAttribute('dir', new THREE.Float32BufferAttribute(ld, 3)); lg.setAttribute('size', new THREE.Float32BufferAttribute(ls, 1));
+      const l = new THREE.Points(lg, new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: this.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); l.renderOrder = 6; l.frustumCulled = false; g.add(l); v.col = lg.attributes.col;
+    }
+    this.g.add(g); this.live.set(a, v); return v;
+  }
+  papi(v, cam) {
+    for (const p of v.papis) {
+      const d = Math.hypot(cam.x - v.g.position.x - p.p[0], cam.z - v.g.position.z - p.p[2]); if (d > 15000) continue;
+      const an = Math.atan2(cam.y - p.p[1], d) / RAD, st = [2.5, 2.83, 3.17, 3.5].reduce((n, x) => n + (an > x ? 1 : 0), 0);
+      if (st === p.last) continue; p.last = st; // blancs du côté extérieur
+      p.ix.forEach((i, k) => { const white = k < st; v.col.setXYZW(i, 1, white ? 1 : .08, white ? .95 : .05, 1); }); v.col.needsUpdate = true;
+    }
+  }
+}

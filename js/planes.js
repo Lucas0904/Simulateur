@@ -1,0 +1,54 @@
+// Fiches des avions : masse, géométrie, aérodynamique, moteurs, vitesses.
+// Unités SI, sauf vitesses en nœuds. Positions : [droite, haut, arrière] depuis le centre de gravité.
+const inertia = (m, b, L, rx = 0.25, ry = 0.38, rz = 0.39) => [m * (b * rx / 2) ** 2, m * (L * ry / 2) ** 2, m * ((b + L) / 2 * rz / 2) ** 2];
+const base = { cgY: 0, stallK: 45, servo: 4, wingDrop: 0.035, torque: 0, pfactor: 0, groundPitch: 0, spoilCD: 0, flapT: 2.5, gBreak: 6.5, maxSink: 5 };
+const light = { CLde: 0.25, Cma: -0.95, Cmq: -14, Cmde: 0.5, CYb: -0.4, CYdr: 0.12, Clb: -0.075, Clp: -0.48, Clr: 0.22, Clda: 0.075, Cldr: 0.004, Cnb: 0.075, Cnr: -0.12, Cnda: 0.012, Cndr: 0.045, Cnp: -0.04 };
+const liner = { CLde: 0.2, Cma: -1.15, Cmq: -24, Cmde: 0.62, CYb: -0.75, CYdr: 0.16, Clb: -0.13, Clp: -0.45, Clr: 0.2, Clda: 0.055, Cldr: 0.008, Cnb: 0.13, Cnr: -0.22, Cnda: 0.006, Cndr: 0.07, Cnp: -0.03 };
+const gearSet = (nx, ny, nz, mx, my, mz, k, c, steer) => {
+  const t = mz - nz, n = mz / t, m = -nz / t; // répartition statique du poids
+  return [{ p: [0, ny, nz], k: k * n, c: c * n, steer }, { p: [-mx, my, mz], k: k * m / 2, c: c * m / 2, brake: 1 }, { p: [mx, my, mz], k: k * m / 2, c: c * m / 2, brake: 1 }];
+};
+
+export const PLANES = {
+  dr400: {
+    ...base, ...light, id: 'dr400', name: 'Robin DR400/180', short: 'DR400', cat: 'Aviation légère', from: 'Avion école et voyage, bois et toile, construit à Dijon.',
+    empty: 610, payload: 230, fuel: 137, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
+    S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.026, k: 0.066, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: 'Déc', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: 'Att', CL: 0.6, CLm: 0.52, CD: 0.05, Cm: -0.05, v: 92 }],
+    engines: [{ type: 'piston', P: 134e3, Ts: 2350, eta: 0.785, rpm: 2700, sfc: 0.000078, windmill: 0.05, drag: 0.05, p: [0, 0, -1.9] }], torque: 0.35, pfactor: 0.4,
+    gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
+    hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.3], [0, 0.95, 0]],
+    vr: 54, v2: 70, vref: 65, vy: 84, cruise: 135, vmo: 166, vs0: 51, vs1: 57, ceil: 14700, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
+  },
+  tbm930: {
+    ...base, ...light, id: 'tbm930', name: 'Daher TBM 930', short: 'TBM 930', cat: 'Turbopropulseur', from: "Monoturbine d'affaires très rapide, construit à Tarbes.",
+    empty: 2100, payload: 350, fuel: 890, Imass: 2900, I: inertia(2900, 12.83, 10.74, 0.25, 0.38, 0.4),
+    S: 18, b: 12.83, c: 1.51, L: 10.74, CL0: 0.3, CLa: 5.1, CLmax: 1.55, CD0: 0.0215, k: 0.046, Cm0: 0.05, Mcr: 0.56, gearCD: 0.022,
+    flaps: [{ n: 'UP', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 266 }, { n: 'T/O', CL: 0.3, CLm: 0.3, CD: 0.015, Cm: -0.03, v: 178 }, { n: 'LDG', CL: 0.8, CLm: 0.95, CD: 0.06, Cm: -0.07, v: 122 }],
+    engines: [{ type: 'turboprop', P: 634e3, Ts: 13500, eta: 0.84, flat: 2.15, rpm: 2000, sfc: 0.000088, windmill: 0.6, drag: 0.3, p: [0, 0, -3.6] }], torque: 0.25, pfactor: 0.3,
+    Cma: -1.05, Cmq: -18, gear: gearSet(0, -1.45, -2.4, 1.95, -1.45, 0.5, 8, 6, 25), maxSink: 4.5, gBreak: 6,
+    hull: [[-6.3, 0.35, 0.3, 'w'], [6.3, 0.35, 0.3, 'w'], [0, -0.1, 6, 't'], [0, -0.75, -2.5], [0, 1.2, 0]],
+    vr: 85, v2: 110, vref: 85, vy: 124, cruise: 230, vmo: 266, vs0: 65, vs1: 81, ceil: 31000, toFlap: 1, toTrim: 0.05, cruiseAlt: 24000, glass: 'g3000', autobrake: false,
+  },
+  a320: {
+    ...base, ...liner, id: 'a320', name: 'Airbus A320neo', short: 'A320neo', cat: 'Avion de ligne', from: 'Biréacteur moyen-courrier assemblé à Toulouse. Commandes de vol électriques.',
+    empty: 44300, payload: 14500, fuel: 18600, Imass: 66000, I: inertia(66000, 35.8, 37.57),
+    S: 124, b: 35.8, c: 4.19, L: 37.57, CL0: 0.24, CLa: 5.3, CLmax: 1.45, CD0: 0.0195, k: 0.041, Cm0: 0.05, Mcr: 0.765, gearCD: 0.017, spoilCD: 0.05, flapT: 5, servo: 2.6,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 350 }, { n: '1+F', CL: 0.22, CLm: 0.65, CD: 0.012, Cm: -0.03, v: 215 }, { n: '2', CL: 0.4, CLm: 0.95, CD: 0.024, Cm: -0.05, v: 200 }, { n: '3', CL: 0.58, CLm: 1.12, CD: 0.036, Cm: -0.07, v: 185 }, { n: 'FULL', CL: 0.8, CLm: 1.3, CD: 0.062, Cm: -0.09, v: 177 }],
+    engines: [-5.75, 5.75].map(x => ({ type: 'jet', T: 120600, idle: 0.045, lapse: 0.82, kM: 0.74, kM2: 0.36, sfc: 0.0139, drag: 0.35, p: [x, -1.6, -3.2] })), cgY: -0.4,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 15, pMax: 15, bankMax: 67 }, gear: gearSet(0, -3.35, -11.2, 3.79, -3.35, 1.44, 5.5, 4.5, 70), maxSink: 4.3, gBreak: 4.5,
+    hull: [[-17.6, 1.1, 4, 'w'], [17.6, 1.1, 4, 'w'], [0, -0.6, 14.5, 't'], [0, -1.9, -12], [-5.75, -2.75, -3, 'w'], [5.75, -2.75, -3, 'w'], [0, -2, 2]],
+    vr: 138, v2: 143, vref: 136, vy: 250, cruise: 290, mCruise: 0.78, vmo: 350, mmo: 0.82, vs0: 108, vs1: 160, ceil: 39800, toFlap: 1, cruiseAlt: 34000, glass: 'airbus', ils: true, autoland: true, autobrake: true, callouts: true,
+  },
+  rafale: {
+    ...base, ...light, id: 'rafale', name: 'Dassault Rafale C', short: 'Rafale', cat: 'Avion de chasse', from: 'Chasseur biréacteur delta-canard, assemblé à Mérignac. Postcombustion et vol supersonique.',
+    empty: 10000, payload: 600, fuel: 4700, Imass: 13500, I: inertia(13500, 10.9, 15.27, 0.22, 0.38, 0.4),
+    S: 45.7, b: 10.9, c: 5.3, L: 15.27, CL0: 0.03, CLa: 3.0, CLmax: 1.5, CD0: 0.0185, k: 0.155, Cm0: 0.0, Mcr: 0.9, supersonic: true, wave: 0.037, gearCD: 0.02, spoilCD: 0.06, flapT: 1.5, servo: 6, stallK: 25, wingDrop: 0.01,
+    Cma: -0.12, Cmq: -2.4, Cmde: 0.24, CLde: 0.1, Clp: -0.28, Clda: 0.05, Cnb: 0.13, Cnr: -0.25, Clb: -0.09,
+    flaps: [{ n: 'AUTO', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 750 }, { n: 'APP', CL: 0.12, CLm: 0.1, CD: 0.02, Cm: 0, v: 250 }],
+    engines: [-0.6, 0.6].map(x => ({ type: 'jet', T: 50000, ab: 25000, idle: 0.05, lapse: 0.72, kM: 0.15, kM2: 0.3, sfc: 0.022, sfcAb: 0.09, drag: 0.1, p: [x, 0, 6.5] })),
+    fbw: { gMax: 9, gMin: -3, aMax: 29, pMax: 240, bankMax: 180 }, gear: gearSet(0, -1.75, -4.6, 1.35, -1.75, 0.95, 7, 6, 45), maxSink: 6.5, gBreak: 13,
+    hull: [[-5.3, 0, 3.4, 'w'], [5.3, 0, 3.4, 'w'], [0, -0.7, 7, 't'], [0, -0.7, -6], [0, 1.6, -1]],
+    vr: 125, v2: 150, vref: 128, vy: 350, cruise: 420, mCruise: 0.9, vmo: 750, mmo: 1.8, vs0: 100, vs1: 110, ceil: 50000, toFlap: 0, cruiseAlt: 25000, glass: 'fighter', ils: true, autobrake: false,
+  },
+};

@@ -1,0 +1,98 @@
+// Pilote automatique : cap, navigation, altitude, vitesse verticale, automanette, approche ILS et atterrissage auto.
+import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleAt } from './geo.js';
+
+export class Autopilot {
+  constructor(f) {
+    this.f = f; this.on = false; this.athr = false;
+    this.hdg = 0; this.alt = 5000; this.vs = 0; this.spd = f.s.vy;
+    this.lat = 'HDG'; this.ver = 'ALT'; this.app = false; this.gsCap = false; this.land = null;
+    this.plan = []; this.wp = 0; this.ils = null; this.log = [];
+  }
+  engage() {
+    const d = this.f.d;
+    if (d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft';
+    this.on = true; this.hdg = Math.round(d.hdg); this.ver = 'VS'; this.vs = Math.round(d.vs / FT * 60 / 100) * 100;
+    if (this.lat !== 'NAV' || !this.plan.length) this.lat = 'HDG';
+    this.gsCap = false; this.land = null;
+    return null;
+  }
+  off() { this.on = false; this.f.law = null; this.land = null; this.gsCap = false; this.app = false; }
+
+  // écarts ILS : { loc (degrés), gs (degrés), dist (m) }
+  dev(r = this.ils) {
+    if (!r) return null;
+    const f = this.f, sc = scaleAt(r.y), dx = (f.x - r.x) * sc, dy = (f.y - r.y) * sc;
+    const s = Math.sin(r.hdg * RAD), c = Math.cos(r.hdg * RAD);
+    const along = -(dx * s + dy * c), xt = dx * c - dy * s;     // distance avant le seuil, écart à droite de l'axe
+    const h = f.pos.y + Math.min(...f.s.gear.map(g => g.p[1])) - r.elev;
+    return { along, xt, loc: Math.atan2(xt, along + r.len + 300) * DEG, gs: Math.atan2(h, Math.max(1, along + 300)) * DEG - 3, h, slope: (along + 300) * Math.tan(3 * RAD) };
+  }
+
+  update(dt) {
+    const f = this.f, d = f.d, s = f.s, dv = this.dev();
+    // --- automanette
+    if (this.athr && !f.crashed) {
+      const flare = this.land === 'FLARE' || this.land === 'ROLL';
+      if (flare) f.in.thr = Math.max(0, f.in.thr - dt * 0.25);
+      else {
+        let tgt = this.spd; const mk = s.mmo ? d.cas * (s.mmo - 0.02) / Math.max(0.1, d.mach) : 1e9;
+        tgt = Math.min(tgt, mk, s.vmo - 5);
+        const err = (tgt - d.cas) * KT, want = clamp(err * 0.12, -0.9, 1.4);
+        const rate = s.fbw && !s.supersonic ? 0.11 : 0.16;
+        f.in.thr = clamp(f.in.thr + clamp((want - (d.dV || 0)) * 0.09, -rate, rate) * dt, 0, 1);
+      }
+    }
+    if (!this.on) { f.law = null; return; }
+    const V = Math.max(30, d.tas), gv = G / V;
+    // --- latéral
+    let bankC = 0, rud, trkT = null;
+    if (this.app && this.lat !== 'LOC' && dv && dv.along > 0 && dv.along < 40000 && Math.abs(dv.loc) < 2.2 && Math.abs(wrap180(d.trk - this.ils.hdg)) < 100) this.lat = 'LOC';
+    if (this.lat === 'LOC' && dv) {
+      trkT = this.ils.hdg - clamp(dv.xt / Math.max(250, V * 9) * DEG, -35, 35);
+    } else if (this.lat === 'NAV' && this.plan.length) {
+      let w = this.plan[this.wp], b = between(f.x, f.y, w.x, w.y);
+      if (b.d < Math.max(700, d.gs * 14) && this.wp < this.plan.length - 1) { this.wp++; w = this.plan[this.wp]; b = between(f.x, f.y, w.x, w.y); }
+      trkT = b.brg; this.toGo = b.d;
+    }
+    if (trkT !== null) bankC = clamp(wrap180(trkT - d.trk) * 1.3, -25, 25);
+    else bankC = clamp(wrap180(this.hdg - d.hdg) * 1.2, -25, 25);
+    if (d.cas < s.vs1 * 1.15) bankC = clamp(bankC, -15, 15);
+    // --- vertical
+    let vsC;
+    if (this.app && !this.gsCap && this.lat === 'LOC' && dv && Math.abs(dv.gs) < 0.12) { this.gsCap = true; }
+    if (this.gsCap && dv) {
+      vsC = -d.gs * Math.tan(3 * RAD) + clamp((dv.slope - dv.h) * 0.12, -4, 4);
+      if (s.autoland) {
+        const fl = clamp(-d.vs * 4.6, 9, 20);
+        if (!this.land && d.ra < fl) this.land = 'FLARE';
+      } else if (d.ra < 55) { this.off(); this.msg = 'Pilote auto coupé : à toi pour l’atterrissage'; return; }
+    } else if (this.ver === 'ALT') {
+      const e = this.alt * FT - d.alt, lim = Math.max(300, Math.abs(this.vs || 1500)) * FT / 60;
+      vsC = clamp(e * 0.11, -lim, lim);
+    } else {
+      vsC = this.vs * FT / 60;
+      const e = this.alt * FT - d.alt;
+      if (Math.sign(e) === Math.sign(vsC) && Math.abs(e) < Math.abs(vsC) * 9) { this.ver = 'ALT'; }
+    }
+    if (this.land === 'FLARE') {
+      vsC = -Math.max(0.7, d.ra * 0.17); bankC = clamp(bankC, -5, 5);
+      rud = clamp(wrap180(this.ils.hdg - d.hdg) * 0.05, -0.5, 0.5);
+      if (f.wheels > 1) { this.land = 'ROLL'; }
+    }
+    if (this.land === 'ROLL') {
+      f.in.thr = 0; const trk = this.ils.hdg - clamp(dv.xt * 0.5, -8, 8);
+      const y = clamp(wrap180(trk - d.hdg) * 0.09, -1, 1);
+      f.in.yaw = y; f.law = { q: d.pitch > 1 ? -0.035 : -0.01, p: clamp(-d.bank * 0.5, -4, 4) * RAD, rud: y, ground: true };
+      if (d.gs < 12) { this.off(); f.in.yaw = 0; this.msg = 'Atterrissage automatique terminé'; }
+      return;
+    }
+    // protection de basse vitesse
+    if (d.cas < s.vs0 * 1.12 && !this.land) vsC = Math.min(vsC, -1);
+    const gC = Math.asin(clamp(vsC / V, -0.35, 0.35)), g = Math.asin(clamp(d.vs / V, -1, 1));
+    const cp = Math.cos(d.bank * RAD), lim = (this.land ? 0.4 : s.fbw ? 0.25 : 0.3) * gv;
+    const qT = gv * Math.sin(d.bank * RAD) ** 2 / Math.max(0.5, cp);
+    const q = clamp((gC - g) * (this.land ? 1.5 : 0.75), -lim, lim) + qT;
+    const p = clamp((bankC - d.bank) * 0.7, -6, 6) * RAD;
+    f.law = { q, p, ground: false }; if (rud !== undefined) f.law.rud = rud;
+  }
+}

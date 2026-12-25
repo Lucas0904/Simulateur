@@ -1,0 +1,350 @@
+// Modèle de vol à 6 degrés de liberté.
+// Repère monde : x est, y haut, z sud. Repère avion : x droite, y haut, z arrière.
+import { Quaternion, Vector3 } from '../vendor/three.module.min.js';
+import { RAD, DEG, KT, FT, G, clamp, lerp, smooth, scaleAt, atmosphere, casFrom, tasFromCas, wrap360 } from './geo.js';
+
+const V = () => new Vector3();
+const _air = V(), _f = V(), _m = V(), _p = V(), _v = V(), _n = V(), _w = V(), _t = V(), _fw = V(), _sd = V();
+const _q = new Quaternion(), _qi = new Quaternion();
+const DT = 1 / 200;
+
+export class Flight {
+  constructor(spec, world) {
+    this.s = spec;
+    this.world = world;               // { height(mx,my), normal(mx,my,out), wind, turb, dT, qnh, wet }
+    this.x = 0; this.y = 0;           // Mercator
+    this.pos = V();                   // seul .y (altitude) sert ; x et z restent nuls
+    this.vel = V(); this.q = new Quaternion(); this.om = V();
+    this.in = { pitch: 0, roll: 0, yaw: 0, thr: 0, brake: 0, tiller: 0 };
+    this.flap = 0; this.flapPos = 0;
+    this.gear = 1; this.gearPos = 1;
+    this.spoil = 0; this.spoilPos = 0; this.armed = false;
+    this.park = true; this.trim = 0; this.reverse = 0; this.ab = 0;
+    this.eng = spec.engines.map(() => ({ n: 0.0, on: true, T: 0, fail: false }));
+    this.fuel = spec.fuel * 0.5;
+    this.sf = { e: 0, a: 0, r: 0 };   // gouvernes réelles (-1..1)
+    this.iq = 0; this.ip = 0;
+    this.law = null;                  // consignes { q, p } du pilote auto
+    this.assist = true; this.hold = null; this.bankHold = null; this.gamHold = null;
+    this.crashed = null; this.onGround = false; this.wheels = 0; this.acc = 0;
+    this.gust = V(); this.gustW = V(); this.touch = null; this.g = 1; this.time = 0;
+    this.comp = spec.gear.map(() => 0);
+    this.stall = 0; this.overspeed = false; this.freeze = false;
+    this.derive();
+  }
+  get mass() { return this.s.empty + this.s.payload + this.fuel; }
+  get lat() { return (2 * Math.atan(Math.exp(this.y / 6378137)) - Math.PI / 2) * DEG; }
+  get lon() { return this.x / 6378137 * DEG; }
+
+  setAttitude(hdg, pitch, bank) {
+    const e = new Quaternion();
+    this.q.setFromAxisAngle(_t.set(0, 1, 0), -hdg * RAD);
+    this.q.multiply(e.setFromAxisAngle(_t.set(1, 0, 0), pitch * RAD));
+    this.q.multiply(e.setFromAxisAngle(_t.set(0, 0, 1), -bank * RAD));
+  }
+
+  placeOnGround(mx, my, hdg) {
+    this.x = mx; this.y = my; this.vel.set(0, 0, 0); this.om.set(0, 0, 0);
+    this.gear = this.gearPos = 1; this.flap = this.flapPos = this.s.toFlap || 0;
+    this.spoil = this.spoilPos = 0; this.park = true; this.in.thr = 0; this.trim = this.s.toTrim || 0;
+    this.eng.forEach(e => e.n = 0);
+    // appui à l'équilibre : hauteur telle que chaque roue porte sa part du poids
+    const main = Math.min(...this.s.gear.map(g => g.p[1]));
+    const n = this.world.normal(mx, my, _n).clone();
+    const fwd = [Math.sin(hdg * RAD), -Math.cos(hdg * RAD)];
+    const slope = -(n.x * fwd[0] + n.z * fwd[1]) / n.y;
+    this.setAttitude(hdg, Math.atan(slope) * DEG + (this.s.groundPitch || 0), 0);
+    this.pos.y = this.world.height(mx, my) - main - 0.06;
+    this.settle = 1.5; this.derive();
+  }
+
+  placeInAir(mx, my, alt, hdg, casKt, gamma = 0, flap = 0, gear = 0) {
+    this.x = mx; this.y = my; this.pos.y = alt; this.om.set(0, 0, 0);
+    this.flap = this.flapPos = flap; this.gear = this.gearPos = gear; this.spoil = this.spoilPos = 0;
+    this.park = false; this.iq = this.ip = 0;
+    const atm = atmosphere(alt, this.world.dT, this.world.qnh), tas = tasFromCas(casKt * KT, atm);
+    const Q = 0.5 * atm.rho * tas * tas, M = tas / atm.a, s = this.s;
+    let lo = -0.1, hi = 0.45;
+    for (let i = 0; i < 40; i++) {
+      const a = (lo + hi) / 2, c = this.coefs(a, M, 0);
+      (c.CL * Q * s.S < this.mass * G * Math.cos(gamma * RAD)) ? lo = a : hi = a;
+    }
+    const a = (lo + hi) / 2, c = this.coefs(a, M, 0);
+    this.trim = clamp(-(s.Cm0 + s.Cma * a + c.dCm) / s.Cmde, -1, 1);
+    if (s.fbw) { this.iq = this.trim; this.trim = 0; }
+    const need = c.CD * Q * s.S + this.mass * G * Math.sin(gamma * RAD);
+    lo = 0; hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const t = (lo + hi) / 2;
+      this.eng.reduce((T, e, k) => T + this.thrust(k, t, tas, M, atm), 0) < need ? lo = t : hi = t;
+    }
+    this.in.thr = (lo + hi) / 2; this.eng.forEach(e => e.n = this.in.thr);
+    this.setAttitude(hdg, a * DEG + gamma, 0);
+    this.world.windAt(alt, _w);
+    this.vel.set(Math.sin(hdg * RAD) * tas * Math.cos(gamma * RAD), tas * Math.sin(gamma * RAD), -Math.cos(hdg * RAD) * tas * Math.cos(gamma * RAD)).add(_w);
+    this.settle = 0; this.hold = null; this.gamHold = null; this.bankHold = null; this.derive();
+    Object.assign(this.d, { tas, cas: casKt, mach: M, alpha: a * DEG, atm, dV: 0 });
+  }
+
+  flapVal(key) {
+    const f = this.s.flaps, i = Math.min(f.length - 1, Math.floor(this.flapPos)), j = Math.min(f.length - 1, i + 1);
+    return lerp(f[i][key], f[j][key], this.flapPos - i);
+  }
+
+  coefs(al, M, hAgl) {
+    const s = this.s, b = 1 / Math.sqrt(Math.max(0.28, Math.abs(1 - Math.min(M, 0.85) ** 2)));
+    const CLa = s.CLa * (M < 0.85 ? b : b * lerp(1, 0.62, smooth(0.95, 1.6, M)));
+    const CL0 = s.CL0 + this.flapVal('CL'), CLm = (s.CLmax + this.flapVal('CLm')) * (1 - 0.35 * smooth(0.45, 0.95, M));
+    const as = (CLm - CL0) / CLa + 0.02, an = -(0.75 * s.CLmax + CL0) / CLa;
+    const k1 = 1 / (1 + Math.exp(-(al - as - 0.06) * s.stallK)), k2 = 1 / (1 + Math.exp((al - an) * s.stallK));
+    const sg = clamp(k1 + k2, 0, 1), sa = Math.sin(al), ca = Math.cos(al);
+    let lin = CL0 + CLa * al;
+    if (al > as - 0.05) lin = Math.min(lin, CLm + 0.02);
+    const spLoss = 1 - 0.55 * this.spoilPos;
+    const CL = (lin * (1 - sg) + 2 * sa * ca * Math.abs(sa) * 1.1 * sg) * spLoss;
+    // effet de sol : traînée induite réduite près du sol
+    const hb = Math.max(0.05, hAgl / s.b), ge = hAgl < s.b && hAgl > 0 ? (16 * hb) ** 2 / (1 + (16 * hb) ** 2) : 1;
+    const wave = M < s.Mcr ? 0 : s.supersonic ? s.wave * smooth(s.Mcr, 1.1, M) * (M > 1.1 ? Math.pow(1.1 / M, 0.6) : 1) : 14 * (M - s.Mcr) ** 2 + 60 * (M - s.Mcr) ** 3;
+    const CD = s.CD0 + s.k * CL * CL * lerp(0.35, 1, ge) + this.flapVal('CD') + s.gearCD * this.gearPos + s.spoilCD * this.spoilPos + wave + sg * 1.6 * sa * sa;
+    return { CL, CD, sg, dCm: this.flapVal('Cm') + 0.04 * this.spoilPos, as, CLa };
+  }
+
+  // Poussée (N) du moteur k, commande n (0..1), vitesse vraie, Mach, atmosphère.
+  thrust(k, n, tas, M, atm) {
+    const e = this.s.engines[k], sig = atm.rho / 1.225;
+    if (e.type === 'piston' || e.type === 'turboprop') {
+      const lapse = e.type === 'piston' ? Math.max(0, sig - (1 - sig) / 7.55) : Math.min(1, sig * e.flat);
+      const P = e.P * lapse * (0.03 + 0.97 * n), Ts = e.Ts * Math.pow(Math.max(0, P / e.P), 0.75) * Math.pow(sig, 0.3);
+      const v0 = e.eta * P / Math.max(1, Ts), v = Math.max(0, tas);
+      const drag = e.windmill * 0.5 * atm.rho * v * v * (1 - n) ** 3;
+      return e.eta * P / Math.cbrt(v ** 3 + v0 ** 3 + 1) * (1 - 0.5 * smooth(0.55, 0.8, M)) - drag;
+    }
+    const lapse = Math.pow(sig, e.lapse) * (1 - e.kM * M + e.kM2 * M * M);
+    return e.T * lapse * (e.idle + (1 - e.idle) * Math.pow(n, 1.35)) * (1 - 0.35 * Math.min(1, M) * (n < 0.05 ? 1 : 0)) + (e.ab || 0) * this.ab * Math.pow(sig, 0.75) * (1 + 0.45 * M);
+  }
+
+  derive() {
+    const d = this.d || (this.d = { tas: 0, cas: 0, mach: 0, alpha: 0, beta: 0, dV: 0, wind: 0, as: 15 });
+    _fw.set(0, 0, -1).applyQuaternion(this.q);
+    _sd.set(1, 0, 0).applyQuaternion(this.q);
+    const up = _t.set(0, 1, 0).applyQuaternion(this.q);
+    d.pitch = Math.asin(clamp(_fw.y, -1, 1)) * DEG;
+    d.hdg = wrap360(Math.atan2(_fw.x, -_fw.z) * DEG);
+    d.bank = Math.atan2(-_sd.y, up.y) * DEG;
+    d.gs = Math.hypot(this.vel.x, this.vel.z);
+    d.trk = d.gs > 1 ? wrap360(Math.atan2(this.vel.x, -this.vel.z) * DEG) : d.hdg;
+    d.vs = this.vel.y;
+    d.alt = this.pos.y;
+    d.gnd = this.world.height(this.x, this.y);
+    d.agl = d.alt - d.gnd;
+    d.ra = d.agl + Math.min(...this.s.gear.map(g => g.p[1])); // hauteur des roues
+    return d;
+  }
+
+  step(dt) {
+    if (this.crashed || this.freeze) return;
+    this.acc = Math.min(this.acc + dt, 0.12);
+    while (this.acc >= DT) { this.acc -= DT; this.sub(DT); if (this.crashed) break; }
+    this.derive();
+  }
+
+  sub(dt) {
+    const s = this.s, d = this.d, w = this.world, I = s.I;
+    this.time += dt;
+    const atm = atmosphere(this.pos.y, w.dT, w.qnh);
+    // --- vent et turbulence (bruit filtré, échelle liée à la hauteur)
+    w.windAt(this.pos.y, _w);
+    const agl = Math.max(1, this.pos.y - d.gnd), Lt = clamp(agl, 60, 500), tau = Lt / Math.max(20, this.vel.length());
+    const sigT = w.turb * (0.6 + 1.4 * Math.exp(-agl / 700)), kk = Math.sqrt(2 * dt / tau);
+    for (const c of ['x', 'y', 'z']) {
+      this.gust[c] += -this.gust[c] * dt / tau + sigT * kk * (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
+      this.gustW[c] += -this.gustW[c] * dt * 3 + sigT * Math.sqrt(dt) * (Math.random() - 0.5) * 0.12;
+    }
+    _air.copy(this.vel).sub(_w).sub(this.gust);
+    _qi.copy(this.q).invert(); _air.applyQuaternion(_qi);
+    const u = -_air.z, v = _air.x, wz = -_air.y, tas = Math.max(0.1, _air.length());
+    const al = tas > 2 ? Math.atan2(wz, u) : 0, be = tas > 2 ? Math.asin(clamp(v / tas, -1, 1)) : 0;
+    const M = tas / atm.a, Q = 0.5 * atm.rho * tas * tas;
+    const p = -this.om.z, qq = this.om.x, r = -this.om.y;
+    d.tas = tas; d.mach = M; d.cas = casFrom(M, atm.p) / KT; d.alpha = al * DEG; d.beta = be * DEG; d.atm = atm;
+    d.wind = _w.length();
+
+    // --- systèmes lents
+    this.flapPos += clamp(this.flap - this.flapPos, -dt / s.flapT, dt / s.flapT);
+    if (!s.fixedGear) this.gearPos += clamp(this.gear - this.gearPos, -dt / 8, dt / 8);
+    if (this.armed && this.wheels > 1 && this.in.thr < 0.12) this.spoil = 1;
+    this.spoilPos += clamp(this.spoil - this.spoilPos, -dt / 1.2, dt / 0.8);
+    const c = this.coefs(al, M, agl);
+    d.as = c.as * DEG; this.stall = tas > 12 && !this.onGround ? smooth(c.as - 0.07, c.as - 0.015, al) : 0;
+    this.stalled = c.sg > 0.4 && !this.onGround;
+
+    // --- lois de commande
+    const effE = Math.max(0.02, Q * s.S * s.c * s.Cmde / I[1]), effA = Math.max(0.02, Q * s.S * s.b * s.Clda / I[0]);
+    const inp = this.in, onG = this.wheels > 0;
+    let e, a, rud = inp.yaw;
+    const inner = (qc, pc) => {
+      const eq = qc - qq, ep = pc - p;
+      if (!(Math.abs(this.sf.e) >= 0.98 && Math.sign(eq) === Math.sign(this.sf.e))) this.iq = clamp(this.iq + 6 * eq / effE * dt, -1, 1);
+      if (!(Math.abs(this.sf.a) >= 0.98 && Math.sign(ep) === Math.sign(this.sf.a))) this.ip = clamp(this.ip + 3 * ep / effA * dt, -0.6, 0.6);
+      return [clamp(3.2 * eq / effE + this.iq, -1, 1), clamp(2.4 * ep / effA + this.ip, -1, 1)];
+    };
+    const cphi = Math.cos(d.bank * RAD), cth = Math.cos(d.pitch * RAD), gv = G / Math.max(tas, 25);
+    if (this.law && !(onG && !this.law.ground)) {
+      [e, a] = inner(this.law.q, this.law.p); this.hold = null; this.trimFrom = true;
+      if (this.law.rud !== undefined) rud = this.law.rud;
+    } else if (s.fbw && !onG && d.agl > 3) {
+      // Commande de vol électrique : facteur de charge au manche, protections d'incidence et d'inclinaison
+      const F = s.fbw, st = inp.pitch;
+      const bankC = clamp(Math.abs(d.bank) > 33 && F.bankMax < 90 ? 1 / Math.cos(33 * RAD) : 1 / Math.max(0.45, Math.abs(cphi)), 1, 2.2);
+      let nz = (cphi > 0 && F.bankMax < 90 ? bankC : cphi) * Math.min(cth, 1) + (st > 0 ? st * (F.gMax - 1) : st * (1 - F.gMin));
+      if (F.bankMax < 90) { // protections d'assiette
+        if (d.pitch > 25) nz = Math.min(nz, 1 - (d.pitch - 25) * 0.1);
+        if (d.pitch < -13) nz = Math.max(nz, 1 + (-13 - d.pitch) * 0.1);
+        if (d.cas > s.vmo + 6) nz += (d.cas - s.vmo - 6) * 0.02;
+      }
+      const gam = Math.asin(clamp(this.vel.y / tas, -1, 1));
+      if (Math.abs(st) < 0.04 && cphi > 0.3 && Math.abs(gam) < 1.2) { // manche au neutre : garde la trajectoire
+        if (this.gamHold === null) { if (Math.abs(qq - gv * (nz - cphi * cth)) < 0.02) this.gamHold = gam; } else nz += clamp((this.gamHold - gam) * 1.2 / gv, -0.3, 0.3);
+      } else this.gamHold = null;
+      let qc = gv * (nz - cphi * cth);
+      const aMax = Math.min(c.as - 0.035, F.aMax * RAD);
+      qc = Math.min(qc, (aMax - al) * 1.8);
+      let pc = inp.roll * F.pMax * RAD;
+      if (F.bankMax < 90) {
+        if (Math.abs(inp.roll) < 0.04) { if (this.bankHold === null) this.bankHold = clamp(d.bank, -33, 33); pc = clamp((this.bankHold - d.bank) * 0.8, -12, 12) * RAD; }
+        else { this.bankHold = null; const lim = 67 * Math.abs(inp.roll); if (Math.abs(d.bank) > 33 && Math.sign(d.bank) === Math.sign(inp.roll)) pc = clamp((Math.sign(inp.roll) * Math.max(33, lim) - d.bank) * RAD, -F.pMax * RAD, F.pMax * RAD); }
+      }
+      [e, a] = inner(qc, pc);
+    } else {
+      if (this.trimFrom || (s.fbw && !onG)) { if (!s.fbw) this.trim = clamp(this.sf.e, -0.9, 0.9); this.trimFrom = false; }
+      if (s.fbw && onG) { this.iq = lerp(this.iq, this.trim, dt * 0.8); this.ip *= 1 - dt * 2; }
+      else if (!s.fbw) { this.iq = this.trim; this.ip = 0; }
+      const ex = Math.sign(inp.pitch) * Math.pow(Math.abs(inp.pitch), 1.3), ax = Math.sign(inp.roll) * Math.pow(Math.abs(inp.roll), 1.3);
+      // aide au compensateur : garde l'assiette quand le manche est au neutre
+      if (this.assist && !onG && !s.fbw && d.agl > 5) {
+        if (Math.abs(inp.pitch) < 0.05) {
+          if (this.hold === null) { if (Math.abs(qq) < 0.03) this.hold = d.pitch; }
+          const qc = clamp(((this.hold === null ? d.pitch : this.hold) - d.pitch) * RAD * 0.8, -0.06, 0.06);
+          if (this.stall < 0.5) this.trim = clamp(this.trim + clamp((qc - qq) * 0.9 / Math.max(effE, 1), -0.25, 0.25) * dt * 2.2, -0.8, 0.8);
+        } else this.hold = null;
+      }
+      if (this.assist && !onG && !s.fbw && Math.abs(inp.roll) < 0.04 && d.agl > 5) { // garde l'inclinaison, revient à plat sous 6°
+        if (this.bankHold === null) { if (Math.abs(p) < 0.12) this.bankHold = Math.abs(d.bank) < 6 ? 0 : d.bank; }
+        const pc = this.bankHold === null ? 0 : clamp((this.bankHold - d.bank) * 0.7, -5, 5) * RAD;
+        this.ipM = clamp((this.ipM || 0) + 1.5 * (pc - p) / effA * dt, -0.3, 0.3); a = clamp(1.6 * (pc - p) / effA + this.ipM, -0.45, 0.45);
+      } else { this.bankHold = null; a = ax + (this.assist && !onG ? this.ipM || 0 : 0); }
+      e = ex + this.trim - (this.assist ? qq * 0.7 / Math.max(1, effE) : 0);
+    }
+    // coordination automatique et amortisseur de lacet
+    if ((this.assist || s.fbw || this.law) && !onG) rud += clamp(be * 2.0 - (r - gv * Math.sin(d.bank * RAD)) * 0.6, -0.35, 0.35);
+    const rate = dt * s.servo;
+    this.sf.e += clamp(clamp(e, -1, 1) - this.sf.e, -rate, rate);
+    this.sf.a += clamp(clamp(a, -1, 1) - this.sf.a, -rate, rate);
+    this.sf.r += clamp(clamp(rud, -1, 1) - this.sf.r, -rate, rate);
+
+    // --- forces aérodynamiques
+    const S = this.sf, b2 = s.b / (2 * tas), c2 = s.c / (2 * tas);
+    const pg = p + this.gustW.z, qg = qq + this.gustW.x, rg = r + this.gustW.y;
+    const CLt = c.CL + s.CLde * S.e, CD = c.CD + 0.02 * Math.abs(be) + 0.004 * (S.a * S.a + S.r * S.r);
+    const L = Q * s.S * CLt, D = Q * s.S * CD, Y = Q * s.S * (s.CYb * be - s.CYdr * S.r);
+    const sa = Math.sin(al), ca = Math.cos(al);
+    _f.set(Y - D * Math.sin(be), L * ca + D * sa, -(L * sa - D * ca * Math.cos(be)));
+    const loss = 1 - 0.75 * c.sg;
+    const drop = c.sg * s.wingDrop * (Math.sin(this.time * 1.7) * 0.5 + be * 6 + p * 0.6);
+    const Cl = s.Clb * be + (s.Clp * loss) * pg * b2 + s.Clr * CLt * rg * b2 + s.Clda * S.a * loss + s.Cldr * S.r + drop;
+    const Cm = s.Cm0 + s.Cma * al + c.dCm + s.Cmq * qg * c2 + s.Cmde * S.e * (1 - 0.3 * c.sg) - c.sg * 0.12;
+    const Cn = s.Cnb * be + s.Cnr * rg * b2 - s.Cnda * S.a * CLt + s.Cndr * S.r + s.Cnp * CLt * pg * b2;
+    const Mx = Q * s.S * s.b * Cl, My = Q * s.S * s.c * Cm, Mz = Q * s.S * s.b * Cn; // roulis, tangage, lacet
+    _m.set(My, -Mz, -Mx);
+
+    // --- moteurs
+    let flow = 0;
+    this.eng.forEach((en, k) => {
+      const E = s.engines[k];
+      const has = this.fuel > 0 && en.on && !en.fail;
+      const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) : E.type === 'turboprop' ? 0.9 : 0.35;
+      en.n += (tgt - en.n) * Math.min(1, dt / tc);
+      let T = has ? this.thrust(k, en.n, u, M, atm) : -E.drag * Q;
+      if (this.reverse && onG && has) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
+      en.T = T;
+      _f.z -= T;
+      _m.x += -T * (E.p[1] - s.cgY) * -1 * -1;          // bras de levier vertical
+      _m.y += T * E.p[0];
+      if (E.type === 'piston' || E.type === 'turboprop') { // couple et souffle d'hélice
+        const pw = E.P * en.n; _m.z += s.torque * pw / Math.max(30, 2 * Math.PI * E.rpm / 60) ;
+        _m.y += s.pfactor * T * Math.max(0, al) * 1.2;
+      }
+      flow += has ? E.sfc * Math.max(0.06, E.type === 'jet' ? Math.abs(T) / 1000 : E.P * en.n / 1000) + (E.ab ? this.ab * E.ab / 1000 * E.sfcAb : 0) : 0;
+    });
+    this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
+    this.g = _f.y / (this.mass * G);
+
+    // --- poids, puis roues dans le repère monde
+    _f.applyQuaternion(this.q); _f.y -= this.mass * G;
+    const sc = scaleAt(this.y); let wheels = 0, sinkMax = 0;
+    s.gear.forEach((gr, k) => {
+      if (this.gearPos < 0.95 && !s.fixedGear) { this.comp[k] = 0; return; }
+      _p.set(gr.p[0], gr.p[1], gr.p[2]).applyQuaternion(this.q);
+      const gx = this.x + _p.x / sc, gy = this.y - _p.z / sc, h = w.height(gx, gy) - (this.pos.y + _p.y);
+      if (h <= 0) { this.comp[k] = 0; return; }
+      wheels++;
+      _v.copy(this.om); _t.set(gr.p[0], gr.p[1], gr.p[2]); _v.cross(_t).applyQuaternion(this.q).add(this.vel);
+      w.normal(gx, gy, _n);
+      const vn = _v.dot(_n), K = gr.k * this.mass * G, C = gr.c * this.mass;
+      if (this.comp[k] === 0 && -vn > sinkMax) sinkMax = -vn;
+      this.comp[k] = h;
+      const N = clamp(K * h * (1 + 1.5 * h) - C * vn, 0, this.mass * G * 5);
+      // axes du pneu
+      const st = gr.steer ? clamp(inp.yaw, -1, 1) * gr.steer * RAD * (1 - 0.92 * smooth(4, 45, d.gs)) : 0;
+      _fw.set(Math.sin(st), 0, -Math.cos(st)).applyQuaternion(this.q); _fw.addScaledVector(_n, -_fw.dot(_n)).normalize();
+      _sd.crossVectors(_fw, _n);
+      const vf = _v.dot(_fw), vs = _v.dot(_sd), hard = w.surface ? w.surface(gx, gy) : 1;
+      const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake + (inp.brake ? 0 : 0) + gr.p[0] / Math.abs(gr.p[0] || 1) * 0, 0, 1)) : 0;
+      const mu = (hard ? 0.75 : 0.45) * (w.wet ? 0.65 : 1), roll = (hard ? 0.016 : 0.055) + br * mu * 0.62;
+      const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
+      const Fy = -N * mu * clamp(slip / 0.14, -1, 1);
+      const cap = Math.min(1, mu * N / (Math.hypot(Fx, Fy) + 1));
+      _t.copy(_n).multiplyScalar(N).addScaledVector(_fw, Fx * cap).addScaledVector(_sd, Fy * cap);
+      _f.add(_t);
+      _p.cross(_t).applyQuaternion(_qi); _m.add(_p);
+    });
+    if (wheels && !this.wheels && this.time > 1 && !this.settle) this.touch = { sink: Math.max(0, -this.vel.y), sinkRel: sinkMax, cas: d.cas, pitch: d.pitch, bank: d.bank, g: 0, x: this.x, y: this.y, t: this.time, new: true };
+    if (this.touch && this.time - this.touch.t < 1.2) this.touch.g = Math.max(this.touch.g, this.gLoad || 1);
+    if (sinkMax > s.maxSink && !this.settle) this.crash('Impact trop violent : train cassé à ' + Math.round(sinkMax / FT * 60) + ' ft/min');
+    this.wheels = wheels; this.onGround = wheels > 0;
+    if (this.settle) this.settle = Math.max(0, this.settle - dt);
+
+    // --- structure : toute autre partie qui touche
+    for (const h of s.hull) {
+      _p.set(h[0], h[1], h[2]).applyQuaternion(this.q);
+      const dep = w.height(this.x + _p.x / sc, this.y - _p.z / sc) - (this.pos.y + _p.y);
+      if (dep > 0) {
+        if (this.vel.y < -4 || d.gs > 25 && h[3] !== 't' || dep > 1.5) { this.crash(d.gs > 25 && h[3] === 'w' ? "L'aile a touché le sol" : 'Collision avec le sol'); return; }
+        const N = this.mass * G * 3 * Math.min(1, dep * 3) + this.mass * 2 * Math.max(0, -this.vel.y);
+        _t.set(-this.vel.x, 0, -this.vel.z).normalize().multiplyScalar(N * 0.4 * Math.min(1, d.gs)); _t.y = N;
+        _f.add(_t); _p.cross(_t).applyQuaternion(_qi); _m.add(_p);
+      }
+    }
+    this.gLoad = _v.copy(_f).applyQuaternion(_qi).y / (this.mass * G) + _t.set(0, 1, 0).applyQuaternion(_qi).y;
+
+    // --- intégration
+    const om = this.om, Ix = I[1], Iy = I[2], Iz = I[0], mr = this.mass / s.Imass;
+    const ax = (_m.x / mr - (Iz - Iy) * om.y * om.z) / Ix, ay = (_m.y / mr - (Ix - Iz) * om.z * om.x) / Iy, az = (_m.z / mr - (Iy - Ix) * om.x * om.y) / Iz;
+    om.x = clamp(om.x + ax * dt, -6, 6); om.y = clamp(om.y + ay * dt, -6, 6); om.z = clamp(om.z + az * dt, -8, 8);
+    const old = this.vel.dot(_fw.set(0, 0, -1).applyQuaternion(this.q));
+    this.vel.addScaledVector(_f, dt / this.mass);
+    d.dV = lerp(d.dV || 0, (this.vel.dot(_fw) - old) / dt, 0.01);
+    this.x += this.vel.x * dt / sc; this.y -= this.vel.z * dt / sc; this.pos.y += this.vel.y * dt;
+    _q.set(om.x, om.y, om.z, 0).premultiply(this.q);
+    this.q.x += 0.5 * _q.x * dt; this.q.y += 0.5 * _q.y * dt; this.q.z += 0.5 * _q.z * dt; this.q.w += 0.5 * _q.w * dt;
+    this.q.normalize();
+    this.overspeed = d.cas > s.vmo + 4 || (s.mmo && M > s.mmo + 0.01);
+    if (d.cas > s.vmo * 1.22) this.crash('Rupture en vol : vitesse excessive (' + Math.round(d.cas) + ' kt)');
+    if (Math.abs(this.g) > s.gBreak) this.crash('Rupture en vol : facteur de charge de ' + this.g.toFixed(1) + ' g');
+    // attitude à jour pour les lois de commande
+    _fw.set(0, 0, -1).applyQuaternion(this.q); _sd.set(1, 0, 0).applyQuaternion(this.q); _t.set(0, 1, 0).applyQuaternion(this.q);
+    d.pitch = Math.asin(clamp(_fw.y, -1, 1)) * DEG; d.bank = Math.atan2(-_sd.y, _t.y) * DEG;
+    d.agl = this.pos.y - d.gnd; d.gs = Math.hypot(this.vel.x, this.vel.z);
+  }
+  crash(why) { if (!this.crashed) { this.crashed = why; this.derive(); } }
+}

@@ -1,0 +1,223 @@
+// Terrain réel en continu : quadtree Web Mercator, relief Terrarium, orthophotos IGN.
+import * as THREE from '../vendor/three.module.min.js';
+import { WORLD, clamp, smooth, scaleAt } from './geo.js';
+
+const HMAX = 13, HMIN = 6, N = 32;
+const HURL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+export const PHOTO = (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`;
+const key = (z, x, y) => z * 4398046511104 + x * 2097152 + y;
+const tx = (z, mx) => (mx / WORLD + 0.5) * 2 ** z, ty = (z, my) => (0.5 - my / WORLD) * 2 ** z;
+
+// File de téléchargement : priorité recalculée, annulation des tuiles devenues inutiles.
+class Loader {
+  constructor(max) { this.max = max; this.q = []; this.n = 0; this.ok = 0; this.ko = 0; this.last = ''; }
+  add(url, pri, wanted, done) { this.q.push({ url, pri, wanted, done, tries: 0, at: 0 }); }
+  pump() {
+    if (this.n >= this.max || !this.q.length) return;
+    const now = performance.now();
+    this.q = this.q.filter(j => { if (j.wanted()) return true; j.done(null, true); return false; });
+    this.q.sort((a, b) => a.pri() - b.pri());
+    for (let i = 0; i < this.q.length && this.n < this.max;) {
+      const j = this.q[i]; if (j.at > now) { i++; continue; }
+      this.q.splice(i, 1); this.n++;
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+      fetch(j.url, { mode: 'cors', signal: ctl.signal }).then(r => { if (r.status === 404 || r.status === 400) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        .then(b => b && b.size > 0 && /image/.test(b.type || 'image') ? createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => createImageBitmap(b)) : null)
+        .then(b => { this.ok++; j.done(b, false); })
+        .catch(e => { this.ko++; this.last = String(e.message || e); if (++j.tries < 4) { j.at = performance.now() + 1500 * 3 ** j.tries; this.q.push(j); } else j.done(null, true); })
+        .finally(() => { clearTimeout(to); this.n--; });
+    }
+  }
+}
+
+const VERT = `
+attribute vec3 nrm; attribute float raw;
+uniform vec4 uvT; uniform float uCurve;
+varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
+void main(){
+  vUv = uv * uvT.xy + uvT.zw; vRaw = raw; vH = position.y;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vN = normalize(vec3(nrm.x, nrm.y, nrm.z));
+  vec2 d = w.xz - cameraPosition.xz; w.y -= dot(d, d) * uCurve;
+  vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FRAG = `
+precision highp float;
+uniform sampler2D map; uniform float hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff;
+varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+void main(){
+  vec3 V = vW - cameraPosition; float d = length(V); V /= d;
+  vec3 n = normalize(vN); vec2 g = vW.xz + uOff;
+  float sl = 1.0 - n.y;
+  float n1 = ns(g * 0.0021), n2 = ns(g * 0.013), n3 = ns(g * 0.0006);
+  // couleur de secours, dérivée du relief, tant que la photo manque
+  vec2 cell = floor(g / 260.0 + n1 * 0.7); float c0 = h21(cell);
+  vec3 field = mix(vec3(.33,.42,.20), vec3(.58,.54,.32), c0); field = mix(field, vec3(.20,.31,.13), step(.62, n1 * .7 + n3 * .5));
+  vec3 proc = mix(field, vec3(.17,.27,.12), smoothstep(350., 900., vH + 300. * n1));
+  proc = mix(proc, vec3(.40,.42,.27), smoothstep(1700., 2200., vH + 300. * n2));
+  proc = mix(proc, vec3(.45,.43,.40), smoothstep(.22, .42, sl)); proc = mix(proc, vec3(.93,.95,.98), smoothstep(2500., 3000., vH + 400. * n2) * (1. - smoothstep(.3,.5,sl)));
+  proc *= .82 + .3 * n2;
+  vec3 c = proc;
+  if (hasMap > .5) { c = texture2D(map, vUv).rgb; c = pow(c, vec3(1.05)) * 1.04; }
+  float near = 1. - smoothstep(15., 220., d);
+  if (near > 0.) c *= 1. + near * .28 * (ns(g * 2.3) * .5 + ns(g * 9.) * .5 - .5);
+  float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
+  c = mix(c, vec3(.92,.94,.98), snowl * .92);
+  float sea = smoothstep(-.3, -2.5, vRaw);
+  float lum = dot(c, vec3(.3,.6,.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+  float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
+  vec3 col = c * (uAmb + uSunC * mix(dl, dl / flatL * flatL, .5));
+  if (sea > 0.) {
+    vec2 w = g * .02; float t = uTime * .35;
+    vec3 wn = normalize(vec3(ns(w*1.7 + t) - ns(w*1.7 - t + 9.), 7. + d * .002, ns(w*1.9 - t + 4.) - ns(w*1.9 + t + 17.)));
+    vec3 r = reflect(V, wn); float fr = .03 + .75 * pow(1. - max(-V.y, 0.), 5.);
+    vec3 deep = mix(vec3(.02,.12,.19), vec3(.07,.28,.34), smoothstep(-25., -1., vRaw)) * (uAmb + uSunC * .7);
+    if (hasMap > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8);
+    vec3 wcol = mix(deep, uFogC, fr) + uSunC * pow(max(dot(r, uSun), 0.), 220.) * 1.6;
+    col = mix(col, wcol, sea);
+  }
+  if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
+    float urb = smoothstep(.30,.52, lum) * (1. - smoothstep(.05,.13, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
+    if (hasMap < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
+    float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
+    col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
+  }
+  float f = 1. - exp(-d * uFog); float s = pow(max(dot(V, uSun), 0.), 8.);
+  col = mix(col, mix(uFogC, uFogS, s), f);
+  gl_FragColor = vec4(col, 1.);
+  #include <colorspace_fragment>
+}`;
+
+export class Terrain {
+  constructor(scene, quality = 1) {
+    this.group = new THREE.Group(); scene.add(this.group);
+    this.heights = new Map(); this.nodes = new Map(); this.flat = null;
+    this.hl = new Loader(8); this.il = new Loader(10);
+    this.detail = 2.0 * quality; this.maxZ = 18; this.quality = quality;
+    this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
+    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 } };
+    this.frame = 0; this.frustum = new THREE.Frustum(); this.blank = new THREE.DataTexture(new Uint8Array([90, 110, 70, 255]), 1, 1); this.blank.needsUpdate = true;
+    // indices partagés, jupe comprise
+    const idx = [], W = N + 1; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+    let s = W * W; const edge = (f, flip) => { for (let i = 0; i < N; i++) { const a = f(i), b = f(i + 1), c = s + i, d = s + i + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } s += W; };
+    edge(i => i, true); edge(i => N * W + i, false); edge(i => i * W, false); edge(i => i * W + N, true);
+    this.index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+    const uv = new Float32Array((W * W + 4 * W) * 2); let k = 0;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { uv[k++] = i / N; uv[k++] = j / N; }
+    for (const f of [i => [i / N, 0], i => [i / N, 1], i => [0, i / N], i => [1, i / N]]) for (let i = 0; i < W; i++) { const u = f(i); uv[k++] = u[0]; uv[k++] = u[1]; }
+    this.uv = new THREE.BufferAttribute(uv, 2);
+  }
+
+  // --- relief
+  need(z, x, y) {
+    const k = key(z, x, y); let t = this.heights.get(k);
+    if (t) { t.used = this.frame; return t; }
+    t = { z, x, y, d: null, used: this.frame, fail: false }; this.heights.set(k, t);
+    this.hl.add(HURL(z, x, y), () => Math.hypot(tx(z, this.mx) - x - .5, ty(z, this.my) - y - .5) + (z < 9 ? -5 : 0) + z * .05, () => this.frame - t.used < 900, (b, gone) => {
+      if (!b) { if (gone) this.heights.delete(k); else t.fail = true; return; }
+      this.cx.globalCompositeOperation = 'copy'; this.cx.drawImage(b, 0, 0); b.close && b.close();
+      const p = this.cx.getImageData(0, 0, 256, 256).data, d = new Float32Array(65536);
+      for (let i = 0, j = 0; i < 65536; i++, j += 4) d[i] = p[j] * 256 + p[j + 1] + p[j + 2] / 256 - 32768;
+      t.d = d; this.onHeight && this.onHeight(t);
+      for (const n of this.nodes.values()) if (n.mesh && n.hz < z && z <= this.hzFor(n.z) && this.inside(n, t)) n.dirty = true;
+    });
+    return t;
+  }
+  inside(n, t) { const s = 2 ** (n.z - t.z); return s >= 1 ? Math.floor(n.x / s) === t.x && Math.floor(n.y / s) === t.y : false; }
+  hzFor(z) { return clamp(z - 3, HMIN, HMAX); }
+  best(z, mx, my, load) {
+    if (load) this.need(z, Math.floor(tx(z, mx)), Math.floor(ty(z, my)));
+    for (let h = z; h >= HMIN; h--) { const t = this.heights.get(key(h, Math.floor(tx(h, mx)), Math.floor(ty(h, my)))); if (t && t.d) { t.used = this.frame; return t; } }
+    return null;
+  }
+  sample(t, mx, my) {
+    const u = clamp((tx(t.z, mx) - t.x) * 256 - .5, 0, 254.999), v = clamp((ty(t.z, my) - t.y) * 256 - .5, 0, 254.999);
+    const i = u | 0, j = v | 0, a = u - i, b = v - j, d = t.d, k = j * 256 + i;
+    return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + 256] * (1 - a) + d[k + 257] * a) * b;
+  }
+  rawHeight(mx, my, z = HMAX) { const t = this.best(z, mx, my, true); return t ? this.sample(t, mx, my) : 0; }
+  height(mx, my) { const h = Math.max(0, this.rawHeight(mx, my)); return this.flat ? this.flat.apply(mx, my, h) : h; }
+  normal(mx, my, out) {
+    const s = scaleAt(my), e = 6 / s, a = this.height(mx + e, my) - this.height(mx - e, my), b = this.height(mx, my + e) - this.height(mx, my - e);
+    return out.set(-a / 12, 1, b / 12).normalize();
+  }
+  ready(mx, my) { const t = this.heights.get(key(HMAX, Math.floor(tx(HMAX, mx)), Math.floor(ty(HMAX, my)))); return !!(t && (t.d || t.fail)); }
+
+  // --- maillage d'une tuile
+  build(n) {
+    const S = WORLD / 2 ** n.z, x0 = n.x * S - WORLD / 2, y0 = WORLD / 2 - n.y * S, hz = this.hzFor(n.z);
+    const t = this.best(hz, x0 + S / 2, y0 - S / 2, true); if (!t) return false;
+    const W = N + 1, C = W * W + 4 * W, pos = n.pos || new Float32Array(C * 3), nr = n.nr || new Float32Array(C * 3), raw = n.raw || new Float32Array(C);
+    const flats = this.flat ? this.flat.near(x0, y0 - S, x0 + S, y0) : null, sc = scaleAt(y0 - S / 2), cell = S * sc / N;
+    const E = new Float32Array((W + 2) * (W + 2)); let mn = 1e9, mx = -1e9;
+    for (let j = -1; j <= W; j++) for (let i = -1; i <= W; i++) {
+      const px = x0 + i / N * S, py = y0 - j / N * S; let h = this.sample(t, px, py); const r = h; h = Math.max(0, h);
+      if (flats && flats.length) h = this.flat.apply(px, py, h, flats);
+      E[(j + 1) * (W + 2) + i + 1] = h;
+      if (i >= 0 && j >= 0 && i < W && j < W) { const k = j * W + i; pos[k * 3] = i / N; pos[k * 3 + 1] = h; pos[k * 3 + 2] = j / N; raw[k] = h > 0.5 ? 1 : r; mn = Math.min(mn, h); mx = Math.max(mx, h); }
+    }
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const q = (j + 1) * (W + 2) + i + 1, a = E[q - 1] - E[q + 1], b = E[q - W - 2] - E[q + W + 2], l = Math.hypot(a, b, 2 * cell), k = (j * W + i) * 3; nr[k] = a / l; nr[k + 1] = 2 * cell / l; nr[k + 2] = b / l; }
+    let s = W * W; const sk = cell * 1.5 + 4;
+    for (const f of [i => i, i => N * W + i, i => i * W, i => i * W + N]) { for (let i = 0; i < W; i++) { const a = f(i), b = s + i; for (let c = 0; c < 3; c++) { pos[b * 3 + c] = pos[a * 3 + c]; nr[b * 3 + c] = nr[a * 3 + c]; } pos[b * 3 + 1] -= sk; raw[b] = raw[a]; } s += W; }
+    n.pos = pos; n.nr = nr; n.raw = raw; n.hz = t.z; n.mn = mn - sk; n.mx = mx; n.dirty = false;
+    if (!n.mesh) {
+      const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('uv', this.uv);
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('nrm', new THREE.BufferAttribute(nr, 3)); g.setAttribute('raw', new THREE.BufferAttribute(raw, 1));
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
+      n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; this.group.add(n.mesh); this.applyTex(n);
+    } else for (const a of ['position', 'nrm', 'raw']) n.mesh.geometry.attributes[a].needsUpdate = true;
+    return true;
+  }
+  node(z, x, y) { const k = key(z, x, y); let n = this.nodes.get(k); if (!n) { n = { k, z, x, y, S: WORLD / 2 ** z, mesh: null, tex: null, img: 0, used: 0 }; this.nodes.set(k, n); } return n; }
+  image(n) {
+    if (n.img || n.z < 6) return; n.img = 1;
+    this.il.add(PHOTO(n.z, n.x, n.y), () => (n.dist || 1) / n.S * 10 + (n.vis ? 0 : 6) - (n.z < 12 ? 4 : 0), () => this.frame - n.used < 40, (b, gone) => {
+      if (!b) { n.img = gone ? 0 : 3; return; }
+      if (!this.nodes.has(n.k)) { b.close(); n.img = 0; return; }
+      const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.quality > .8 ? 8 : 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.onUpdate = () => { b.close && b.close(); t.onUpdate = null; }; t.needsUpdate = true;
+      n.tex = t; n.img = 2; this.photoSeen = true; for (const m of this.nodes.values()) if (m.mesh && m.z >= n.z) { const s = 2 ** (m.z - n.z); if (Math.floor(m.x / s) === n.x && Math.floor(m.y / s) === n.y) this.applyTex(m); }
+    });
+  }
+  applyTex(n) {
+    const u = n.mesh.material.uniforms;
+    for (let z = n.z; z >= 6; z--) { const s = 2 ** (n.z - z), p = this.nodes.get(key(z, Math.floor(n.x / s), Math.floor(n.y / s))); if (p && p.tex) { u.map.value = p.tex; u.hasMap.value = 1; u.uvT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); return; } }
+    u.map.value = this.blank; u.hasMap.value = 0;
+  }
+
+  // mx,my : origine flottante (position avion) ; cam : caméra dans ce repère
+  update(mx, my, cam, camAlt) {
+    this.mx = mx; this.my = my; this.frame++; const sc = scaleAt(my), F = this.frame;
+    cam.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.uni.uOff.value.set((mx * sc) % 50000, (-my * sc) % 50000);
+    for (const n of this.nodes.values()) if (n.mesh) n.mesh.visible = false;
+    let budget = 5; const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0;
+    const visit = n => {
+      n.used = F; const s = n.S * sc, X = (n.x * n.S - WORLD / 2 - mx) * sc, Z = -(WORLD / 2 - n.y * n.S - my) * sc;
+      const dx = Math.max(X - cx, 0, cx - X - s), dz = Math.max(Z - cz, 0, cz - Z - s), dy = Math.max(0, camAlt - (n.mx || 0));
+      const d = n.dist = Math.hypot(dx, dz, dy);
+      const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = this.frustum.intersectsBox(box);
+      if (!n.mesh || n.dirty) { if (budget > 0 || !n.mesh && n.z < 9) { if (this.build(n)) budget--; } }
+      if (!n.mesh) return false;
+      if (d < s * this.detail * (n.vis ? 1 : .45) && n.z < this.maxZ) {
+        const ch = []; let ok = true;
+        for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (budget > 0 && this.build(c)) budget--; else ok = false; } }
+        if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
+      }
+      this.image(n);
+      if (n.vis) { const m = n.mesh; m.visible = true; m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; }
+      return true;
+    };
+    const z0 = 7, cxT = Math.floor(tx(z0, mx)), cyT = Math.floor(ty(z0, my));
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) visit(this.node(z0, cxT + i, cyT + j));
+    this.hl.pump(); this.il.pump();
+    if (F % 60 === 0) this.purge();
+  }
+  purge() {
+    const F = this.frame;
+    for (const [k, n] of this.nodes) if (F - n.used > 240) { if (n.mesh) { this.group.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh.material.dispose(); } if (n.tex) n.tex.dispose(); this.nodes.delete(k); }
+    if (this.heights.size > 160) for (const [k, t] of this.heights) if (F - t.used > 900 && t.d && t.z > 8) this.heights.delete(k);
+  }
+}
