@@ -16,7 +16,7 @@ export class Flight {
     this.pos = V();                   // seul .y (altitude) sert ; x et z restent nuls
     this.vel = V(); this.q = new Quaternion(); this.om = V();
     this.in = { pitch: 0, roll: 0, yaw: 0, thr: 0, brake: 0, tiller: 0 };
-    this.flap = 0; this.flapPos = 0; this.flapF = 1; this.lastFlap = 0; // flapF : volets du cran 1 (0 = becs seuls, 1 = 1+F)
+    this.flap = 0; this.flapPos = 0; this.flapF = 1; this.lastFlap = 0; this.slats = false; // flapF : volets du cran 1 (0 = becs seuls, 1 = 1+F)
     this.gear = 1; this.gearPos = 1;
     this.spoil = 0; this.spoilPos = 0; this.armed = false;
     this.park = true; this.trim = 0; this.reverse = 0; this.ab = 0;
@@ -198,7 +198,7 @@ export class Flight {
     if (!s.fixedGear) this.gearPos += clamp(this.gear - this.gearPos, -dt / s.gearT[1], dt / s.gearT[0]);
     // Aide au pilotage (avions sans commandes électriques) : quand les volets bougent, l'assiette tenue suit la portance
     // gagnée ou perdue et le compensateur accompagne, comme un pilote qui garde sa trajectoire.
-    if (this.assist && !s.fbw && !this.law && !this.onGround) {
+    if (this.assist && !s.fbw && !(this.law && this.law.q !== undefined) && !this.onGround) {
       const da = -(this.flapVal('CL') - cl0) / s.CLa;
       if (da) { if (this.hold !== null) this.hold += da * DEG; this.trim = clamp(this.trim - (s.Cma * da + this.flapVal('Cm') - cm0) / s.Cmde, -0.8, 0.8); }
     }
@@ -212,16 +212,20 @@ export class Flight {
     const effE = Math.max(0.02, Q * s.S * s.c * s.Cmde / I[1]), effA = Math.max(0.02, Q * s.S * s.b * s.Clda / I[0]);
     const inp = this.in, onG = this.wheels > 0;
     let e, a, rud = inp.yaw;
-    const inner = (qc, pc) => {
-      const eq = qc - qq, ep = pc - p;
+    const inE = qc => {
+      const eq = qc - qq;
       if (!(Math.abs(this.sf.e) >= 0.98 && Math.sign(eq) === Math.sign(this.sf.e))) this.iq = clamp(this.iq + 6 * eq / effE * dt, -1, 1);
+      return clamp(3.2 * eq / effE + this.iq, -1, 1);
+    }, inA = pc => {
+      const ep = pc - p;
       if (!(Math.abs(this.sf.a) >= 0.98 && Math.sign(ep) === Math.sign(this.sf.a))) this.ip = clamp(this.ip + 3 * ep / effA * dt, -0.6, 0.6);
-      return [clamp(3.2 * eq / effE + this.iq, -1, 1), clamp(2.4 * ep / effA + this.ip, -1, 1)];
+      return clamp(2.4 * ep / effA + this.ip, -1, 1);
     };
     const cphi = Math.cos(d.bank * RAD), cth = Math.cos(d.pitch * RAD), gv = G / Math.max(tas, 25);
-    if (this.law && !(onG && !this.law.ground)) {
-      [e, a] = inner(this.law.q, this.law.p); this.hold = null; this.trimFrom = true;
-      if (this.law.rud !== undefined) rud = this.law.rud;
+    const law = this.law && !(onG && !this.law.ground) ? this.law : null, lq = law && law.q !== undefined, lp = law && law.p !== undefined; // pilote auto sur un axe ou sur les deux
+    if (lq && lp) {
+      e = inE(law.q); a = inA(law.p); this.hold = null; this.trimFrom = true;
+      if (law.rud !== undefined) rud = law.rud;
     } else if (s.fbw && !onG && d.agl > 3) {
       // Commande de vol électrique : facteur de charge au manche, protections d'incidence et d'inclinaison
       const F = s.fbw, st = inp.pitch;
@@ -244,14 +248,15 @@ export class Flight {
         if (Math.abs(inp.roll) < 0.04) { if (this.bankHold === null) this.bankHold = clamp(d.bank, -33, 33); pc = clamp((this.bankHold - d.bank) * 0.8, -12, 12) * RAD; }
         else { this.bankHold = null; const lim = 67 * Math.abs(inp.roll); if (Math.abs(d.bank) > 33 && Math.sign(d.bank) === Math.sign(inp.roll)) pc = clamp((Math.sign(inp.roll) * Math.max(33, lim) - d.bank) * RAD, -F.pMax * RAD, F.pMax * RAD); }
       }
-      [e, a] = inner(qc, pc);
+      if (lq) this.gamHold = null; if (lp) this.bankHold = null;
+      e = inE(lq ? law.q : qc); a = inA(lp ? law.p : pc);
     } else {
-      if (this.trimFrom || (s.fbw && !onG)) { if (!s.fbw) this.trim = clamp(this.sf.e, -0.9, 0.9); this.trimFrom = false; }
+      if (!lq && (this.trimFrom || (s.fbw && !onG))) { if (!s.fbw) this.trim = clamp(this.sf.e, -0.9, 0.9); this.trimFrom = false; }
       if (s.fbw && onG) { this.iq = lerp(this.iq, this.trim, dt * 0.8); this.ip *= 1 - dt * 2; }
-      else if (!s.fbw) { this.iq = this.trim; this.ip = 0; }
+      else if (!s.fbw) { if (!lq) this.iq = this.trim; if (!lp) this.ip = 0; }
       const ex = Math.sign(inp.pitch) * Math.pow(Math.abs(inp.pitch), 1.3), ax = Math.sign(inp.roll) * Math.pow(Math.abs(inp.roll), 1.3);
       // aide au compensateur : garde l'assiette quand le manche est au neutre
-      if (this.assist && !onG && !s.fbw && d.agl > 5) {
+      if (this.assist && !onG && !s.fbw && d.agl > 5 && !lq) {
         if (Math.abs(inp.pitch) < 0.05) {
           if (this.hold === null) { if (Math.abs(qq) < 0.03) this.hold = d.pitch; }
           const qc = clamp(((this.hold === null ? d.pitch : this.hold) - d.pitch) * RAD * 0.8, -0.06, 0.06);
@@ -264,6 +269,8 @@ export class Flight {
         this.ipM = clamp((this.ipM || 0) + 1.5 * (pc - p) / effA * dt, -0.3, 0.3); a = clamp(1.6 * (pc - p) / effA + this.ipM, -0.45, 0.45);
       } else { this.bankHold = null; a = ax + (this.assist && !onG ? this.ipM || 0 : 0); }
       e = ex + this.trim - (this.assist ? qq * 0.7 / Math.max(1, effE) : 0);
+      if (lq) { e = inE(law.q); this.hold = null; this.trimFrom = true; }
+      if (lp) { a = inA(law.p); this.bankHold = null; this.ipM = clamp(this.ip, -0.3, 0.3); }
     }
     // coordination automatique et amortisseur de lacet
     if ((this.assist || s.fbw || this.law) && !onG) rud += clamp(be * 2.0 - (r - gv * Math.sin(d.bank * RAD)) * 0.6, -0.35, 0.35);
@@ -294,7 +301,7 @@ export class Flight {
       const has = this.fuel > 0 && en.on && !en.fail;
       const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);
-      let T = has ? this.thrust(k, en.n, u, M, atm) : -E.drag * Q;
+      let T = has ? this.thrust(k, en.n, u, M, atm) * (1 - 0.18 * (this.ice || 0)) : -E.drag * Q;
       if (this.reverse && onG && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
       en.T = T;
       _f.z -= T;
