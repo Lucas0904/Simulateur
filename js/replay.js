@@ -29,7 +29,7 @@ export class Replay {
   rewind(back) {
     let n = this.L.length; while (n && this.L[n - 1].crashed) n--; if (n < 5) return false; this.cut = this.L.splice(n); this.end = this.snap(); this.om = this.app.f.om.clone(); this.back = back; this.view = this.app.view; this.on = true; this.go = false; this.rew = true; this.t = Math.max(0, this.length - (this.app.f.crashed ? 10 : 20)); return true;
   }
-  resume() {
+  resume() { this.app.hub.push = null; this.app.hub.r = null;
     const L = this.L, T = L[0].t + this.t; let i = L.findIndex(s => s.t >= T - .001); if (i < 0) i = L.length - 1; const s = L[i], a = this.app, f = a.f, X = s.X; this.show(s, s, 0); f.om.fromArray(X[0]); f.iq = X[1]; f.ip = X[2]; f.ipM = X[3]; f.trim = X[4]; f.ice = X[5]; f.wheels = X[6]; f.comp = [...X[7]]; f.gust.fromArray(X[8]); f.trimFrom = X[9]; f.touch = X[10]; f.eng.forEach((e, k) => e.fail = X[12][k]); f.crashed = null; f.acc = 0; f.settle = 0; f.hold = f.gamHold = f.bankHold = f.law = null; f.derive(); f.d.dV = X[11];
     AP.forEach((k, j) => a.ap[k] = s.A[j]); a.ap.set = {}; a.ab = s.B[0]; a.firstTouch = s.B[1]; a.bounces = s.B[2]; a.over = false; a.result = null; a.ts = 1; a.ctl.yaw = 0; a.trace.cut(s.t); L.length = i + 1; this.cut = null; this.on = this.rew = false; a.rewound = (a.rewound || 0) + 1; a.cams.set(this.view);
   }

@@ -12,3 +12,5 @@
 .tel .strip{gap:6px}.tel .strip b{font-size:15px}
 #panel:not([hidden])~#radio,body:has(#panel:not([hidden])) #radio{display:none}
 .tel:has(#radio:not([hidden])) #toast,.tel body:has(#radio:not([hidden])) #toast{top:auto;bottom:calc(10px + var(--b,0px))}
+.tel:has(#radio:not([hidden])) #fly #hub{top:auto;bottom:calc(10px + var(--b,0px))}
+.tel:has(#radio:not([hidden])):has(#hub:not([hidden])) #toast{bottom:calc(66px + var(--b,0px))}

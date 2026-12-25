@@ -168,7 +168,7 @@ export class Online {
   }
   // place au départ : chacun son créneau, pour ne pas commencer l'un dans l'autre
   spot(p) {
-    if (!this.on) return; const a = this.app, f = a.f, now = performance.now(); if (p.near) { const q = this.F.get(p.near), o = q && q.sample(now); if (o) this.put(q, o); return; }
+    if (!this.on || p.start === 'poste') return; const a = this.app, f = a.f, now = performance.now(); if (p.near) { const q = this.F.get(p.near), o = q && q.sample(now); if (o) this.put(q, o); return; }
     const ids = [this.net.id || '', ...this.F.keys()].sort(), rank = ids.indexOf(this.net.id || ''), P = [...this.F.values()].filter(q => q.fly && q.sample(now)), big = Math.max(f.s.b, f.s.L, ...[...this.F.values()].filter(q => q.plane).map(q => q.size)), rwy = p.start === 'rwy', gap = rwy ? big * 1.5 : big * 4 + 100, hdg = rwy ? a.pending.hdg : f.d.hdg, max = rwy ? Math.max(1, Math.floor(a.cur.q.r.len * .4 / gap)) : MAX, sc = scaleAt(f.y);
     for (let i = 0; i < MAX; i++) { const k = (rank + i) % MAX; if (k >= max) continue; const [x, y] = rwy ? offset(f.x, f.y, hdg, k * gap) : offset(f.x, f.y, hdg + 180, k * gap); if (P.some(q => Math.hypot(q.pos.x - x, q.pos.y - y) * sc < gap * .7 && Math.abs(q.pos.h - f.pos.y) < 150)) continue; f.x = x; f.y = y; if (rwy) { a.pending.x = x; a.pending.y = y; } else f.pos.y += k * gap * Math.tan(-Math.min(0, Math.atan2(f.vel.y, f.d.gs || 1))); return; }
   }

@@ -24,6 +24,9 @@ Ne pas utiliser pour la navigation réelle.
 - L'altitude minimale de guidage vient du relief du simulateur, pas de la carte publiée.
 - Tour de piste VFR standard, sans les consignes propres à chaque terrain.
 
+## Au sol
+Depuis un poste : clairance, repoussage, roulage par les vraies voies, traversées de piste, puis tour. En mode assisté, le copilote fait les demandes ; il reste à toucher « Repoussage » et à suivre la ligne verte.
+
 ## Réglages
 Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. Le copilote peut aussi afficher les caps, niveaux et vitesses sur le pilote automatique. Français ou anglais.
 
