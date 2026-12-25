@@ -9,17 +9,43 @@ const JET = ['c-idle', 'c-idle2', 'c-spool', 'c-hum', 'c-comb', 'c-comb2', 'c-re
 const BANK = { dr400: ['dr-int', 'dr-ext', 'dr-helice', 'dr-vent', 'dr-decro', 'dr-volets', 'dr-arret'], tbm930: ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', ...GPWS], a320: [...JET, ...CALLS, ...GPWS, 'v-retard', 'stall', 'criquet', 'crc', 'ap-off'], falcon8x: [...JET, ...CALLS, ...GPWS], rafale: JET };
 BANK.a350 = BANK.a320;
 const TONE = { a320: 1, a350: .8, falcon8x: 1.17, rafale: 1.1 }; // hauteur du son : plus grave pour les grosses soufflantes
+const IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
 const INSIDE = { cockpit: 1, aile: 1 };
 
 export class Sound {
   constructor() { this.on = true; this.voice = true; this.said = {}; this.buf = {}; this.loops = {}; this.prev = {}; }
   start() {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } // le son sort même en mode silencieux
-    if (this.a) { this.a.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const a = this.a = new A(); this.out = a.createGain(); this.out.gain.value = 0; const cp = a.createDynamicsCompressor(); this.out.connect(cp); cp.connect(a.destination);
+    this.session(); if (!this.watch) { // après la synthèse vocale, un appel ou Siri, iOS laisse le son coupé : on le surveille et on le relance
+      this.watch = setInterval(() => this.guard(), 300); const t = () => this.touch(); for (const e of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(e, t, true); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); }); addEventListener('pageshow', () => this.wake());
+    }
+    if (this.a) { this.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const a = this.a = new A(); this.out = a.createGain(); this.out.gain.value = 0; const cp = a.createDynamicsCompressor(); this.out.connect(cp); cp.connect(a.destination);
     const n = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = n.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = .96 * b + .04 * w; d[i] = w * .5 + b * 2.2; }
     const noise = (type, f, q) => { const s = a.createBufferSource(); s.buffer = n; s.loop = true; const F = a.createBiquadFilter(); F.type = type; F.frequency.value = f; F.Q.value = q; const g = a.createGain(); g.gain.value = 0; s.connect(F); F.connect(g); g.connect(this.out); s.start(0, Math.random()); return { F, g }; }; const osc = (type, lp) => { const o = a.createOscillator(); o.type = type; const F = a.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = lp; const g = a.createGain(); g.gain.value = 0; o.connect(F); F.connect(g); g.connect(this.out); o.start(); return { o, F, g }; };
     this.wind = noise('bandpass', 500, .5); this.jet = noise('lowpass', 400, .3); this.roar = noise('lowpass', 160, .8); this.roll = noise('lowpass', 90, 1); this.w1 = osc('sine', 9000); this.w2 = osc('triangle', 6000); this.p1 = osc('sawtooth', 500); this.p2 = osc('square', 260); this.horn = osc('square', 2600); this.motor = osc('sawtooth', 700); this.horn.o.frequency.value = 780; this.motor.o.frequency.value = 180;
   }
+
+  // --- reprise après une coupure
+  session(again) { try { const n = navigator.audioSession; if (n) { if (again) n.type = 'auto'; n.type = 'playback'; } } catch (e) { } } // le son sort même en mode silencieux
+  resume() { try { const p = this.a.resume(); p && p.catch(() => { }); } catch (e) { } }
+  wake() { if (this.a && this.a.state !== 'running') { this.bad = Math.max(1, this.bad || 0); this.resume(); } }
+  talking() { // la synthèse n'annonce pas toujours sa fin : on recoupe avec son état, et on n'attend jamais plus de 25 s
+    const u = this.utt; if (!u) return false; const now = performance.now(), q = speechSynthesis; if (q.speaking || q.pending) u.t = now; if (u.end || now - u.t > 900 || now - u.t0 > 25000) { this.utt = null; this.after(); return false; } return true;
+  }
+  after() { // fin d'une annonce : sur iOS, un arrêt puis une reprise rendent la sortie audio à la page
+    if (!this.a) return; this.recall = true; if (!IOS) return this.wake(); const a = this.a; this.session(true); this.out.gain.cancelScheduledValues(0); const go = () => { if (this.a === a) this.resume(); }; try { if (a.state === 'running') a.suspend().then(go, go); else go(); } catch (e) { go(); } setTimeout(go, 400);
+  }
+  guard() {
+    const a = this.a; if (!a || document.hidden) { this.ct = -1; return; } if (this.talking()) { this.ct = -1; this.bad = 0; return; }
+    const dead = a.state !== 'running' || a.currentTime === this.ct; this.ct = a.currentTime; if (!dead) { this.bad = 0; return; } const n = this.bad = (this.bad || 0) + 1;
+    if (a.state === 'closed' || n === 10 || n > 10 && n % 40 === 0) return this.rebuild(); if (n === 4) { this.session(true); if (a.state === 'running') { const go = () => this.a === a && this.resume(); a.suspend().then(go, go); return; } } this.resume();
+  }
+  touch() { // un geste donne toujours le droit de relancer le son
+    if (!this.a || this.utt) return; if (this.bad > 4) this.rebuild(); else if (this.bad || this.recall || this.a.state !== 'running') { this.recall = false; this.resume(); }
+  }
+  rebuild() { // dernier recours : un contexte audio neuf, les enregistrements déjà lus sont gardés
+    const old = this.a; for (const k in this.loops) this.stop(k); this.a = this.far = null; this.quiet = false; this.ct = -1; try { old.close().catch(() => { }); } catch (e) { } this.session(true); this.start(); if (this.a && this.ready) this.muffle(); this.resume(); this.redone = (this.redone || 0) + 1;
+  }
+  muffle() { this.far = this.a.createBiquadFilter(); this.far.type = 'lowpass'; this.far.frequency.value = 18000; this.far.connect(this.out); }
 
   // --- enregistrements
   async load(id) { // charge la banque de l'avion, libère les autres
@@ -27,7 +53,7 @@ export class Sound {
     try {
       const M = this.meta || (this.meta = await (await fetch('assets/sons/sons.json')).json()), L = [...COMMON, ...BANK[id]]; for (const k in this.buf) if (!L.includes(k)) delete this.buf[k];
       await Promise.all(L.filter(k => !this.buf[k]).map(async k => { const r = await fetch(`assets/sons/${k}.mp3`); if (!r.ok) throw new Error(k); const b = await r.arrayBuffer(); this.buf[k] = await new Promise((ok, no) => this.a.decodeAudioData(b, ok, no)); }).map(q => q.catch(e => console.warn('son', e.message))));
-      if (!this.far) { this.far = this.a.createBiquadFilter(); this.far.type = 'lowpass'; this.far.frequency.value = 18000; this.far.connect(this.out); }
+      if (!this.far) this.muffle();
       if (this.id === id && M && this.buf[BANK[id][0]]) this.ready = true;
     } catch (e) { console.warn('sons', e); }
   }
@@ -38,7 +64,7 @@ export class Sound {
   stop(k) { const l = this.loops[k]; if (!l) return; try { l.s.stop(); l.g.disconnect(); } catch (e) { } delete this.loops[k]; }
   play(k, v = 1, rate = 1) { const b = this.buf[k]; if (!b || !this.a || !this.on || this.mute) return false; const s = this.a.createBufferSource(), g = this.a.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(this.out); s.start(); return true; }
 
-  say(t, lang = 'en-US', rate = 1.15) { if (!this.on || !this.voice || !('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.rate = rate; u.volume = .9; speechSynthesis.speak(u); }
+  say(t, lang = 'en-US', rate = 1.15) { if (!this.on || !this.voice || !('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.rate = rate; u.volume = .9; const t0 = performance.now(), m = this.utt = { u, t0, t: t0 + 1500 }; u.onend = u.onerror = () => { if (this.utt === m) m.end = true; }; speechSynthesis.speak(u); }
   thud(v) { if (!this.a) return; if (this.ready) { this.play('toucher', clamp(v * 1.1, .15, 1), .9 + Math.random() * .15); if ((this.gs || 0) > 15) this.play('pneu', clamp(this.gs / 90, .1, .6), .8 + Math.random() * .3); if (v < 1) return; } const a = this.a, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(95, a.currentTime); o.frequency.exponentialRampToValueAtTime(32, a.currentTime + .25); g.gain.setValueAtTime(clamp(v, .1, .9), a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .35); o.connect(g); g.connect(this.out); o.start(); o.stop(a.currentTime + .4); }
   synth(f, view, paused) {
     if (!this.a) return; const t = this.a.currentTime, S = (p, v, k = .08) => p.setTargetAtTime(v, t, k), d = f.d, s = f.s, inn = view === 'cockpit', e = f.eng.reduce((m, x) => m + (x.on && f.fuel > 0 ? x.n + .12 : 0), 0) / f.eng.length, ty = s.engines[0].type, k = inn ? .45 : 1; S(this.out.gain, this.on && !paused && !f.crashed ? .5 : 0, .15);
