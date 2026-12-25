@@ -55,6 +55,11 @@ for (const id in PLANES) {
     f.in.roll = 0.6; for (let t = 0; t < 1.2; t += dt) f.step(dt); check('roulis à droite', f.d.bank, 5, 200); 
     const h = new Flight(s, world()); h.placeInAir(0, latToY(48), 2000, 90, s.vy * 1.1); h.in.pitch = 0.5; for (let t = 0; t < 1.5; t += dt) h.step(dt); check('cabrer (m/s)', h.d.vs, 1, 200);
   }
+  if (id === 'dr400') for (const on of [true, false]) { // finesse à 150 km/h, lisse : 9,5 dans le manuel de vol
+    const f = new Flight(s, world()), v = 150 / 1.852; f.placeInAir(0, latToY(48), 1000, 90, v, -6, 0, 1); f.eng[0].on = on; f.in.thr = f.eng[0].n = 0; let I = 0, h = 0, d = 0;
+    for (let t = 0; t < 40; t += dt) { const e = (f.d.cas - v) * KT; I += e * 0.004 * dt; const gc = -0.1 + I + e * 0.02 + (f.d.dV || 0) * 0.05; f.law = { q: Math.max(-0.15, Math.min(0.15, (gc - Math.asin(f.d.vs / f.d.tas)) * 0.6)), p: -f.d.bank * 0.01 }; f.step(dt); if (t > 20) { h -= f.d.vs; d += f.d.gs; } }
+    check(on ? 'finesse au ralenti' : 'finesse moteur coupé', d / h, 9.2, 9.8);
+  }
   { // approche ILS complète
     const f = new Flight(s, world()); const thr = [0, latToY(48)], [x, y] = offset(thr[0], thr[1], 270, 14 * NM); const [x2, y2] = offset(x, y, 0, 1500);
     f.placeInAir(x2, y2, 900, 90, s.vref + 25, 0, s.flaps.length - 1, 1); const a = nav(f);

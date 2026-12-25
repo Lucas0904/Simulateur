@@ -133,7 +133,7 @@ export class Flight {
       const lapse = e.type === 'piston' ? Math.max(0, sig - (1 - sig) / 7.55) : Math.min(1, sig * e.flat);
       const P = e.P * lapse * (0.03 + 0.97 * n), Ts = e.Ts * Math.pow(Math.max(0, P / e.P), 0.75) * Math.pow(sig, 0.3);
       const v0 = e.eta * P / Math.max(1, Ts), v = Math.max(0, tas);
-      const drag = e.windmill * 0.5 * atm.rho * v * v * (1 - n) ** 3;
+      const drag = e.windmill * 0.5 * atm.rho * v * v * (1 - n) ** (e.windN || 3);
       return e.eta * P / Math.cbrt(v ** 3 + v0 ** 3 + 1) * (1 - 0.5 * smooth(0.55, 0.8, M)) - drag;
     }
     const lapse = Math.pow(sig, e.lapse) * (1 - e.kM * M + e.kM2 * M * M);
