@@ -14,6 +14,10 @@ Une connexion est nécessaire pour charger de nouvelles zones. Les zones déjà 
 ## Avions
 DR400/180, TBM 930, A320neo, A350-900, Falcon 8X et Rafale C. Sources et parts estimées : [docs/AVIONS.md](docs/AVIONS.md).
 
+## Voler entre amis
+Onglet « Entre amis » : un joueur crée une partie et envoie le lien ou le code, jusqu'à huit joueurs. Pas de compte, pas de partie publique, pas de messagerie.
+Les appareils se parlent directement (WebRTC, `js/net.js`) ; des relais publics Nostr servent seulement à la mise en relation, chiffrée avec une clé tirée du code. Sans serveur relais (TURN), certains réseaux d'entreprise, d'école ou mobiles peuvent refuser la liaison. Affichage des amis : `js/online.js`. Essais : `node tests/online.cjs`, avec un relais local.
+
 ## Développer
 Aucune compilation : servir le dossier (`python3 -m http.server 8080`), puis ouvrir `http://localhost:8080`.
 Essais en vol automatiques : `node tests/flight.mjs [avion]`.
@@ -28,5 +32,5 @@ Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 - `assets/sol/` : textures d'arbres et d'herbe tirées de FlightGear (fgdata), GPL-2.0.
 
 ## Données
-Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes : OurAirports. Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT).
+Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes : OurAirports. Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
 Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.
