@@ -12,14 +12,14 @@ export class Replay {
   get length() { return this.L.length > 1 ? this.L[this.L.length - 1].t - this.L[0].t : 0; }
 
   snap() {
-    const f = this.app.f, d = f.d, s = { t: f.time, x: f.x, y: f.y, h: f.pos.y, q: f.q.toArray(), v: f.vel.toArray(), n: f.eng.map(e => e.n), on: f.eng.map(e => e.on), i: [f.in.pitch, f.in.roll, f.in.yaw, f.in.thr, f.in.brake], sf: [f.sf.e, f.sf.a, f.sf.r], cas: d.cas, tas: d.tas, mach: d.mach, al: d.alpha, be: d.beta, thr: this.app.thr, hour: this.app.hour, X: [f.om.toArray(), f.iq, f.ip, f.ipM || 0, f.trim, f.ice || 0, f.wheels, [...f.comp], f.gust.toArray(), f.trimFrom, f.touch, d.dV, f.eng.map(e => e.fail)], A: AP.map(k => this.app.ap[k]), B: [this.app.ab, this.app.firstTouch || null, this.app.bounces || 0] };
+    const f = this.app.f, d = f.d, s = { t: f.time, x: f.x, y: f.y, h: f.pos.y, q: f.q.toArray(), v: f.vel.toArray(), n: f.eng.map(e => e.n), on: f.eng.map(e => e.on), rr: f.eng.map(e => e.r), de: f.eng.map(e => e.dem), i: [f.in.pitch, f.in.roll, f.in.yaw, f.in.thr, f.in.brake], sf: [f.sf.e, f.sf.a, f.sf.r], cas: d.cas, tas: d.tas, mach: d.mach, al: d.alpha, be: d.beta, thr: this.app.thr, hour: this.app.hour, X: [f.om.toArray(), f.iq, f.ip, f.ipM || 0, f.trim, f.ice || 0, f.wheels, [...f.comp], f.gust.toArray(), f.trimFrom, f.touch, d.dV, f.eng.map(e => e.fail)], A: AP.map(k => this.app.ap[k]), B: [this.app.ab, this.app.firstTouch || null, this.app.bounces || 0] };
     for (const k of KEEP) s[k] = f[k]; for (const k of HOLD) s[k] = f[k]; return s;
   }
   rec() { const f = this.app.f, l = this.L[this.L.length - 1]; if (l && f.time - l.t < STEP) return; this.L.push(this.snap()); if (this.L.length > N) this.L.splice(0, 200); }
 
   show(a, b, k) {
     const f = this.app.f, d = f.d, m = (p, q) => lerp(p, q, k); f.x = m(a.x, b.x); f.y = m(a.y, b.y); f.pos.y = m(a.h, b.h); f.q.copy(A.fromArray(a.q)).slerp(B.fromArray(b.q), k); f.vel.set(m(a.v[0], b.v[0]), m(a.v[1], b.v[1]), m(a.v[2], b.v[2]));
-    f.eng.forEach((e, i) => { e.n = m(a.n[i], b.n[i]); e.on = a.on[i]; }); ['pitch', 'roll', 'yaw', 'thr', 'brake'].forEach((n, i) => f.in[n] = m(a.i[i], b.i[i])); ['e', 'a', 'r'].forEach((n, i) => f.sf[n] = m(a.sf[i], b.sf[i])); d.cas = m(a.cas, b.cas); d.tas = m(a.tas, b.tas); d.mach = m(a.mach, b.mach); d.alpha = m(a.al, b.al); d.beta = m(a.be, b.be); this.app.thr = m(a.thr, b.thr); this.app.hour = m(a.hour, b.hour);
+    f.eng.forEach((e, i) => { e.n = m(a.n[i], b.n[i]); e.on = a.on[i]; e.r = m(a.rr[i], b.rr[i]); e.dem = a.de[i]; }); ['pitch', 'roll', 'yaw', 'thr', 'brake'].forEach((n, i) => f.in[n] = m(a.i[i], b.i[i])); ['e', 'a', 'r'].forEach((n, i) => f.sf[n] = m(a.sf[i], b.sf[i])); d.cas = m(a.cas, b.cas); d.tas = m(a.tas, b.tas); d.mach = m(a.mach, b.mach); d.alpha = m(a.al, b.al); d.beta = m(a.be, b.be); this.app.thr = m(a.thr, b.thr); this.app.hour = m(a.hour, b.hour);
     for (const n of KEEP) f[n] = m(a[n], b[n]); for (const n of HOLD) f[n] = a[n];
   }
   open(back) { // back : ce qu'il faut rouvrir en sortant

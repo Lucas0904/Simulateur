@@ -1,0 +1,66 @@
+// Cabine cliquable : trouve la commande sous le doigt, l'actionne et affiche son nom avec sa valeur.
+import * as THREE from '../vendor/three.module.min.js';
+import { RAD, FT, clamp } from './geo.js';
+
+const nf = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f/g, ' '), p3 = v => String(((Math.round(v) % 360) + 360) % 360 || 360).padStart(3, '0'), ECH = [5, 10, 20, 40, 80], _v = new THREE.Vector3(), _q = new THREE.Vector3();
+const NOM = { spd: 'Vitesse', hdg: 'Cap', alt: 'Altitude', vs: 'Vitesse verticale' };
+
+// Commandes : n (nom), tap, pas (réglage par crans), px (pixels par cran), glisse (réglage continu), v (valeur affichée).
+const CMD = {
+  train: a => ({ n: 'Train', tap: () => a.act.gear(), pas: d => { if ((d < 0) !== !!a.f.gear) a.act.gear(); }, px: 26, v: () => a.f.gear ? 'sorti' : 'rentré' }),
+  volets: a => ({ n: 'Volets', tap: () => { const f = a.f; f.flap < f.s.flaps.length - 1 ? a.act.flapd() : f.flap = 0; }, pas: d => d < 0 ? a.act.flapd() : a.act.flapu(), px: 30, v: () => a.f.s.flaps[a.f.flap].n }),
+  aerof: a => ({ n: 'Aérofreins', tap: () => a.act.spoil(), v: () => a.f.armed ? 'armés' : a.f.spoil > .9 ? 'sortis' : a.f.spoil > 0 ? 'moitié' : 'rentrés' }),
+  inv: a => ({ n: 'Inverseurs', tap: () => a.act.rev(), v: () => a.f.reverse ? 'ouverts' : 'fermés' }),
+  parc: a => ({ n: 'Frein de parc', tap: () => a.act.park(), v: () => a.f.park ? 'serré' : 'desserré' }),
+  gaz: a => ({ n: 'Puissance', glisse: dy => { if (a.ap.athr) { a.ap.athr = false; a.ui.toast('Automanette débrayée'); } a.thr = clamp(a.thr - dy / 190, 0, 1); }, v: () => Math.round(a.thr * 100) + ' %' }),
+  trim: a => ({ n: 'Compensateur', pas: d => { if (!a.f.s.fbw) a.trimBy(-d * .012); }, px: 7, v: () => a.f.s.fbw ? 'automatique' : (a.f.trim > 0 ? 'à cabrer ' : a.f.trim < 0 ? 'à piquer ' : '') + Math.abs(a.f.trim * 100).toFixed(0) }),
+  ap: (a, k) => ({ n: NOM[k], tap: () => a.ap.toggle(k), v: () => (k === 'spd' ? a.ap.athr : k === 'hdg' ? a.ap.latOn && a.ap.lat === 'HDG' : k === 'alt' ? a.ap.altOn : a.ap.vsOn) ? 'tenue ' + VAL[k](a) : 'libre' }),
+  mol: (a, k) => ({ n: NOM[k], tap: () => a.ap.toggle(k), pas: (d, n) => { a.ap.set[k] = true; a.ap.regle(k, d, n > 12); }, px: 9, v: () => VAL[k](a) }),
+  pa: a => ({ n: 'Pilote automatique', tap: () => { if (a.ap.on) { a.ap.off(); a.ap.set = {}; } else { const m = a.ap.engage(); if (m) return m; } }, v: () => a.ap.on ? 'en marche' : 'coupé' }),
+  nav: a => ({ n: 'Suivi de la route', tap: () => a.ap.route(), v: () => a.ap.latOn && a.ap.lat === 'NAV' ? 'en marche' : 'coupé' }),
+  app: a => ({ n: 'Approche', tap: () => a.ap.approche(), v: () => a.ap.app ? 'armée' : 'coupée' }),
+  ech: a => ({ n: "Échelle de l'écran", pas: d => { const i = ECH.indexOf(a.S.ndRange); a.S.ndRange = ECH[clamp((i < 0 ? 2 : i) + d, 0, 4)]; }, tap: () => { a.S.ndRange = ECH[(ECH.indexOf(a.S.ndRange) + 1) % 5]; }, px: 24, v: () => a.S.ndRange + ' NM' }),
+  echt: a => { const c = CMD.ech(a); delete c.pas; return c; }, // toucher seulement : le glissement tourne la tête
+  frein: (a, k) => ({ n: 'Freinage automatique', tap: () => { a.ab = k === undefined ? (a.ab + 1) % 4 : a.ab === +k ? 0 : +k; }, v: () => ['coupé', 'faible', 'moyen', 'maximum'][a.ab || 0] }),
+  qnh: a => ({ n: 'Calage altimètre', tap: () => { }, v: () => Math.round(a.S.std ? 1013 : a.S.qnh || 1013) + ' hPa, automatique' }),
+  radio: a => ({ n: 'Radio', tap: () => a.act.atc(), muet: 1 }),
+  carte: a => ({ n: 'Carte', tap: () => a.act.map(), muet: 1 }),
+  liste: a => ({ n: 'Check-list', tap: () => a.act.check(), muet: 1 }),
+  mot: (a, k) => ({ n: a.f.eng.length > 1 ? 'Moteur ' + (+k + 1) : 'Moteur', tap: () => { const e = a.f.eng[k]; return e.on || e.dem ? a.arreter(+k) : a.demarrer(+k); }, v: () => { const e = a.f.eng[k]; return e.on ? 'en marche' : e.dem ? 'démarrage' : 'arrêté'; } }),
+  coupe: (a, k) => ({ n: a.f.eng.length > 1 ? 'Carburant moteur ' + (+k + 1) : 'Carburant', tap: () => { const e = a.f.eng[k]; if (e.on || e.dem) return a.arreter(+k); return 'Moteur déjà arrêté. Touche le démarreur pour le lancer.'; }, v: () => a.f.eng[k].on ? 'ouvert' : 'coupé' }),
+};
+const VAL = { spd: a => nf(a.ap.spd) + ' kt', hdg: a => p3(a.ap.hdg) + '°', alt: a => nf(a.ap.alt) + ' ft', vs: a => { const v = Math.round(a.ap.vs / 100) * 100; return (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v)) + ' ft/min'; } };
+
+// Commandes des modèles FlightGear : commande, point dans le repère du modèle (mètres), rayon.
+export const ZONES = {
+  dr400: [['gaz', -.459, .23, -1.871, .02], ['gaz', .031, .229, -1.872, .02], ['volets', .008, -.116, -1.364, .03], ['parc', -.004, .016, -1.895, .014], ['trim', 0, -.11, -1.65, .03], ['mot:0', -.297, .062, -1.905, .018], ['coupe:0', .013, .004, -1.867, .014], ['radio', .06, .3, -1.899, .03]],
+  a320: [['train', .148, .889, -16.953, .02], ['volets', .068, .646, -16.425, .02], ['aerof', -.093, .646, -16.423, .02], ['parc', .012, .624, -16.252, .02], ['gaz', -.02, .725, -16.54, .02], ['gaz', .02, .725, -16.54, .02], ['mot:0', -.028, .609, -16.496, .015], ['mot:1', .022, .604, -16.497, .015],
+    ['mol:spd', -.096, 1.208, -16.839], ['mol:hdg', -.054, 1.21, -16.836], ['mol:alt', .04, 1.208, -16.838], ['mol:vs', .091, 1.208, -16.838], ['pa', -.011, 1.206, -16.838, .008], ['pa', .009, 1.206, -16.838, .008], ['ap:spd', -.002, 1.185, -16.832, .008], ['nav', -.051, 1.183, -16.831, .008], ['app', .093, 1.183, -16.831, .008], ['qnh', -.258, 1.211, -16.812], ['ech', -.16, 1.211, -16.833], ['frein:1', .149, .997, -17.04, .009], ['frein:2', .171, .997, -17.04, .009], ['frein:3', .193, .997, -17.04, .009],
+    ['echt', -.35, .96, -17.03, .06], ['radio', -.18, .67, -16.89, .05], ['radio', .18, .67, -16.89, .05]],
+  a350: [['train', .215, 2.553, -30.385, .02], ['volets', .099, 2.273, -29.772, .02], ['aerof', -.1, 2.265, -29.719, .02], ['parc', .005, 2.225, -29.609, .018], ['gaz', -.03, 2.36, -30.015, .02], ['gaz', .03, 2.36, -30.015, .02], ['mot:0', -.054, 2.254, -29.901, .018], ['mot:1', .052, 2.254, -29.901, .018],
+    ['mol:spd', -.102, 2.84, -30.233], ['mol:hdg', -.05, 2.838, -30.239], ['mol:alt', .041, 2.838, -30.239], ['mol:vs', .088, 2.838, -30.239], ['pa', -.006, 2.832, -30.247, .008], ['pa', .011, 2.832, -30.247, .008], ['ap:spd', .001, 2.814, -30.243, .008], ['nav', -.046, 2.812, -30.243, .008], ['ap:alt', .045, 2.812, -30.243, .008], ['app', .093, 2.812, -30.243, .008], ['qnh', -.282, 2.844, -30.226], ['ech', -.163, 2.819, -30.238],
+    ['echt', -.335, 2.541, -30.44, .06], ['radio', -.17, 2.27, -29.9, .04]],
+};
+
+export class Toucher {
+  constructor(app) { this.app = app; this.z = null; const b = this.b = document.createElement('div'); b.id = 'bulle'; b.setAttribute('role', 'status'); document.getElementById('fly').append(b); }
+  liste() { // zones de l'avion en cours : [objet ou modèle, point, rayon, commande]
+    const a = this.app, id = a.f.s.id, m = a.model; if (a.cock.K) return a.cock.K.zones; if (!m.fg) return []; if (m.zones) return m.zones;
+    return m.zones = (ZONES[id] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a }));
+  }
+  pixel(z) { // place et rayon à l'écran, null si derrière la caméra
+    const c = this.app.cam2; _v.copy(z.p).applyMatrix4(z.o.matrixWorld); const d = _q.copy(_v).sub(c.position).length(), H = innerHeight; _v.project(c); if (_v.z > 1 || _v.z < -1) return null; return [(_v.x + 1) / 2 * innerWidth, (1 - _v.y) / 2 * H, z.r / d / Math.tan(c.fov * RAD / 2) * H / 2, d];
+  }
+  trouve(x, y) { let b = null, k = 1e9; for (const z of this.liste()) { const p = this.pixel(z); if (!p) continue; const d = Math.hypot(p[0] - x, p[1] - y), R = Math.min(70, Math.max(20, p[2] * 1.25)); if (d > R) continue; const s = d - p[2] * .3 + p[3] * 2; if (s < k) { k = s; b = z; } } return b; }
+  debut(x, y) {
+    const z = this.trouve(x, y); if (!z) return false; const [n, k] = z.a.split(':'); this.z = z; this.c = CMD[n](this.app, k); this.x0 = this.x = x; this.y0 = this.y = y; this.acc = 0; this.nb = 0; this.bouge_ = false; this.montre(); return true;
+  }
+  bouge(x, y) { // rend false si la commande ne se règle pas en glissant : le doigt sert alors à regarder autour
+    const c = this.c; if (!this.bouge_) { if (Math.hypot(x - this.x0, y - this.y0) < 7) return true; if (!c.pas && !c.glisse) { this.lache(); return false; } this.bouge_ = true; this.x = x; this.y = y; return true; }
+    const dy = y - this.y, dx = x - this.x; this.x = x; this.y = y; if (c.glisse) c.glisse(dy); else { this.acc += Math.abs(dx) > Math.abs(dy) ? dx : -dy; while (Math.abs(this.acc) >= c.px) { const s = Math.sign(this.acc); this.acc -= s * c.px; this.nb++; c.pas(s, this.nb); this.clic(); } } this.app.ui.tick(); this.montre(); return true;
+  }
+  fin() { const c = this.c; if (!this.bouge_ && c.tap) { this.clic(); const m = c.tap(); if (typeof m === 'string' && m) this.app.ui.toast(m, 1); this.app.ui.tick(); } if (c.muet) this.lache(); else { this.montre(); this.z = null; clearTimeout(this.t); this.t = setTimeout(() => this.b.classList.remove('v'), 1300); } }
+  lache() { this.z = null; this.b.classList.remove('v'); }
+  clic() { const s = this.app.snd; s.clic && s.clic(); }
+  montre() { const p = this.pixel(this.z), b = this.b, c = this.c; if (!p) return; clearTimeout(this.t); const v = c.v ? c.v() : ''; b.innerHTML = ''; b.append(c.n); if (v) { const s = document.createElement('b'); s.textContent = v; b.append(s); } b.classList.add('v'); const w = b.offsetWidth / 2 + 8; b.style.left = clamp(p[0], w, innerWidth - w) + 'px'; b.style.top = Math.max(60, p[1] - 34) + 'px'; }
+}

@@ -25,7 +25,7 @@ const GR = {}; const gr = k => GR[k] || (GR[k] = grain(k));
 export class Kit {
   constructor(o) { // o.eye : œil dans le repère de la planche ; o.sol, o.jour : hauteurs du plancher et des vitres pour l'ombre d'ambiance
     this.eye = o.eye; this.root = new THREE.Group(); this.C = new THREE.Group(); this.C.rotation.y = Math.PI; this.C.position.set(o.eye[0], -o.eye[1], o.eye[2]); this.root.add(this.C);
-    this.u = { uCI: { value: new THREE.Matrix4() }, uAO: { value: new THREE.Vector4(o.sol, o.jour, o.nez, o.casq) } }; this.lots = new Map(); this.glow = []; this.anim = []; this.mats = [];
+    this.u = { uCI: { value: new THREE.Matrix4() }, uAO: { value: new THREE.Vector4(o.sol, o.jour, o.nez, o.casq) } }; this.lots = new Map(); this.glow = []; this.anim = []; this.mats = []; this.zones = [];
   }
   // Matière : couleur, rugosité, grain éventuel (échelle dans uv1, en mètres) et ombre d'ambiance selon la place dans la cabine.
   mat(c, r = .75, m = .02, o = {}) {
@@ -71,15 +71,17 @@ export class Kit {
     K.vis = (x, y, r = 1.7) => { const g = c.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); g.addColorStop(0, '#5a6066'); g.addColorStop(1, '#17191b'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = '#0b0c0d'; c.lineWidth = r * .3; c.beginPath(); c.moveTo(x - r * .6, y - r * .35); c.lineTo(x + r * .6, y + r * .35); c.stroke(); };
     return K;
   }
+  zone(o, p, r, a) { this.zones.push({ o, p: V(...p), r, a }); } // endroit touchable : objet porteur, point, rayon, commande (toucher.js)
   // Interrupteur à levier ; pos() rend -1 (bas), 0 ou 1 (haut).
   levier(K, x, y, pos, o = {}) {
-    const chrome = this.chrome || (this.chrome = this.mat(0xe4e7ea, .34, .55)), [X, Y] = K.L(x, y), G = new THREE.Group(); G.position.set(X, Y, 0); K.G.add(G); const e = o.e || 1;
+    if (o.a) this.zone(K.G, [...K.L(x, y), .012], .009 * (o.e || 1), o.a); const chrome = this.chrome || (this.chrome = this.mat(0xe4e7ea, .34, .55)), [X, Y] = K.L(x, y), G = new THREE.Group(); G.position.set(X, Y, 0); K.G.add(G); const e = o.e || 1;
     this.mesh(new THREE.CylinderGeometry(.0055 * e, .0055 * e, .0024, 6).rotateX(Math.PI / 2), chrome, [0, 0, .0012], null, G); this.mesh(new THREE.CylinderGeometry(.0036 * e, .0042 * e, .005, 20).rotateX(Math.PI / 2), chrome, [0, 0, .004], null, G);
     const L = new THREE.Group(); L.position.z = .005; G.add(L); if (pos.length) L.userData.mv = 1; else L.rotation.x = -pos() * .42; this.mesh(new THREE.LatheGeometry([[.0013, 0], [.0019, .008], [.0027, .015], [.0029, .018], [.0021, .0204], [0, .021]].map(a => new THREE.Vector2(a[0] * e, a[1] * e)), 14).rotateX(Math.PI / 2), o.m || chrome, null, null, L);
     if (pos.length) this.anim.push((f, S, dt) => { const v = -pos(f, S) * .42; L.rotation.x += (v - L.rotation.x) * Math.min(1, dt * 14); }); return L;
   }
   // Bouton poussoir éclairé ; allume() rend 0 ou 1.
   bouton(K, x, y, w, h, t, allume, o = {}) {
+    if (o.a) this.zone(K.G, [...K.L(x, y), .003], Math.max(w, h) / 2000, o.a);
     const [X, Y] = K.L(x, y), D = o.D || this.D || 7, N = this.N || 1024, A = this.at || (this.at = { cv: canvas(N, N), x: 0, y: 0, h: 0 }), W = Math.ceil(w * D), H = Math.ceil(h * D), c = A.cv.getContext('2d'); if (!A.m) { A.t = new THREE.CanvasTexture(A.cv); A.t.colorSpace = THREE.SRGBColorSpace; A.t.anisotropy = 4; A.m = this.mat(0xffffff, .5, .02, { map: A.t, emissive: 0xffffff, emissiveMap: A.t, emissiveIntensity: 0 }); this.glow.push(A.m); }
     if (A.x + W + 4 > N) { A.x = 0; A.y += A.h + 4; A.h = 0; } const ax = A.x, ay = A.y; A.x += W + 4; A.h = Math.max(A.h, H); c.save(); c.translate(ax, ay); c.scale(D, D); c.fillStyle = o.c || '#34383c'; c.fillRect(0, 0, w, h); c.fillStyle = o.tc || '#eef1f3'; c.textAlign = 'center'; c.textBaseline = 'middle'; const L = [].concat(t); L.forEach((s, i) => { let q = o.q || Math.min(2.6, h * .42); c.font = `700 ${q}px ${SANS}`; const z = c.measureText(s).width; if (z > w - .8) c.font = `700 ${q * (w - .8) / z}px ${SANS}`; c.fillText(s, w / 2, h * (i + .5) / L.length + (allume ? h * .1 : 0)); });
     c.restore(); const pg = new THREE.PlaneGeometry((w - .5) / 1000, (h - .5) / 1000), uv = pg.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (ax + 1 + uv.getX(i) * (W - 2)) / N, 1 - (ay + 1 + (1 - uv.getY(i)) * (H - 2)) / N); this.mesh(bloc(w / 1000, h / 1000, .003, .0007), this.touche || (this.touche = this.mat(0x34383c, .55)), [X, Y, .0014], null, K.G); this.mesh(pg, A.m, [X, Y, .00305], null, K.G);
@@ -92,6 +94,7 @@ export class Kit {
   }
   // Bouton rotatif moleté ; tour() rend l'angle en degrés.
   rotatif(K, x, y, r, tour, o = {}) {
+    if (o.a) this.zone(K.G, [...K.L(x, y), .008], r / 900, o.a);
     const [X, Y] = K.L(x, y), G = new THREE.Group(); G.position.set(X, Y, 0); K.G.add(G); const h = (o.h || r * 1.5) / 1000, R = r / 1000, n = 48, P = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, q = R * (i % 2 ? .93 : 1); P.push(new THREE.Vector2(Math.cos(a) * q, Math.sin(a) * q)); }
     this.mesh(new THREE.ExtrudeGeometry(new THREE.Shape(P), { depth: h * .8, bevelEnabled: true, bevelSize: -R * .09, bevelThickness: h * .1, bevelSegments: 2, steps: 1, bevelOffset: 0 }), o.m || this.moleté || (this.moleté = this.mat(0x2b2e31, .48, .1)), [0, 0, h * .1], null, G);
     if (o.d) this.rotatif(K, x, y, r * .58, null, { h: h * 1000 * 1.75, m: o.m2 }); else this.mesh(new THREE.PlaneGeometry(R * .14, R * .8), this.blanc || (this.blanc = this.mat(0xe8ebed, .6)), [0, R * .5, h * 1.0015 + .0002], null, G);

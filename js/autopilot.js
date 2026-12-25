@@ -35,6 +35,16 @@ export class Autopilot {
     this.gsCap = false; this.land = null;
     return null;
   }
+  regle(k, v, vite) { // règle une valeur d'un cran ; v = -1 ou 1
+    const f = this.f, act = k === 'spd' ? this.athr : k === 'hdg' ? this.latOn && this.lat === 'HDG' : this.gsCap ? false : k === 'alt' ? this.altOn : this.vsOn; if (!act && !this.set[k]) { this[k] = this.now(k); this.set[k] = true; }
+    if (k === 'spd') this.spd = clamp(this.spd + v * (vite ? 5 : 1), 60, f.s.vmo); if (k === 'hdg') this.hdg = Math.round(wrap360(this.hdg + v * (vite ? 5 : 1))); if (k === 'alt') this.alt = clamp(Math.round(this.alt / 100) * 100 + v * (vite ? 500 : 100), 0, f.s.ceil); if (k === 'vs') this.vs = clamp(Math.round(this.vs / 100) * 100 + v * 100, -8000, 8000);
+    if (k === 'alt' && this.vsOn && this.altOn && !this.gsCap && Math.sign(this.vs) !== Math.sign(this.alt - f.d.alt / FT)) { this.vsOn = false; this.ver = 'ALT'; this.vs = 0; }
+  }
+  route() { if (!this.plan.length) return 'Choisis une destination sur la carte'; if (this.latOn && this.lat === 'NAV') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } else if (this.f.d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft'; else { this.lat = 'NAV'; this.latOn = true; } return null; }
+  approche() {
+    if (!this.ils) return "Pas d'approche aux instruments sur ce terrain"; this.app = !this.app; if (this.app && !this.full) { const L = this.lat; if (this.engage()) { this.app = false; return 'Pilote auto disponible au-dessus de 100 ft'; } if (L === 'NAV') this.lat = L; }
+    if (!this.app) { this.gsCap = false; if (this.lat === 'LOC') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } } return null;
+  }
   off() { this.latOn = this.altOn = this.vsOn = false; this.f.law = null; this.land = null; this.gsCap = false; this.app = false; }
 
   // écarts ILS : { loc (degrés), gs (degrés), dist (m) }

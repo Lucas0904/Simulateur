@@ -5,7 +5,7 @@ import { F, T, Ln, Bx, Pg, p3, G, CY, MG, AM, RD, WH, hm } from './instruments.j
 import { carte } from './ecrans-g3000.js';
 
 const AR = 'Arial, Helvetica, sans-serif', GR = '#93a1ab', BG = '#03070a', OC = '#c98d4a', CI = '#3f8fd6';
-const mot = (S, i) => { const e = S.f.eng[i], on = e.on && S.f.fuel > 0, pc = on ? S.f.ab || 0 : 0; return { on, pc, n1: on ? 41 + e.n * 59 : Math.min(20, S.tas * .05), n2: on ? 64 + e.n * 36 : Math.min(24, S.tas * .06), t4: on ? Math.round(430 + e.n * 440 + pc * 40) : 25, buse: on ? pc > .05 ? 45 + pc * 50 : 62 - e.n * 50 : 80 }; };
+const mot = (S, i) => { const e = S.f.eng[i], on = e.on && S.f.fuel > 0, pc = on ? S.f.ab || 0 : 0; return { on, pc, n1: on ? 41 + e.n * 59 : Math.max(Math.min(20, S.tas * .05), 41 * e.r), n2: on ? 64 + e.n * 36 : Math.max(Math.min(24, S.tas * .06), 64 * e.r ** .7), t4: on ? Math.round(430 + e.n * 440 + pc * 40) : 25, buse: on ? pc > .05 ? 45 + pc * 50 : 62 - e.n * 50 : 80 }; };
 const fg = S => (S.onG && S.gs < 10 ? 1 : S.f.g || 1).toFixed(1);
 const touche = (c, x, y, w, h, t, on, q = 17) => { Bx(c, x, y, w, h, on ? '#1d5a34' : '#0c151b', on ? '#5dff8d' : '#4b5b66', 1.6, 5); F(c, q, 600, AR); T(c, t, x + w / 2, y + h / 2 + 1, on ? '#e4ffe9' : '#c9d4db'); };
 

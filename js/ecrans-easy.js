@@ -4,7 +4,7 @@ import { widePFD, F, T, Ln, Bx, Pg, p3, G, CY, MG, AM, RD, WH, YL, hm } from './
 import { carte } from './ecrans-g3000.js';
 
 const AR = 'Arial, Helvetica, sans-serif', GR = '#98a2ab', FD = '#0b1016';
-const mot = (S, i) => { const e = S.f.eng[i], on = e.on && S.f.fuel > 0; return { on, n1: on ? 21 + e.n ** .8 * 77 : Math.min(14, S.tas * .04), itt: on ? 455 + e.n * 400 : 40, n2: on ? 55 + e.n * 42 : 6, ff: on ? Math.max(90, S.f.flow / 3 * 3600) : 0, op: on ? 58 + e.n * 14 : 0, ot: on ? 74 + e.n * 22 : 15 }; };
+const mot = (S, i) => { const e = S.f.eng[i], on = e.on && S.f.fuel > 0; return { on, n1: on ? 21 + e.n ** .8 * 77 : Math.max(Math.min(14, S.tas * .04), 21 * e.r), itt: on ? 455 + e.n * 400 : 40 + e.r * (e.dem ? 500 : 380), n2: on ? 55 + e.n * 42 : 55 * e.r ** .7, ff: on ? Math.max(90, S.f.flow / 3 * 3600) : 0, op: on ? 58 + e.n * 14 : 0, ot: on ? 74 + e.n * 22 : 15 }; };
 const fen = (c, x, y, w, h, t, col = '#5b6670') => { Bx(c, x, y, w, h, FD, col, 1.5); if (t) { Bx(c, x + 1, y + 1, w - 2, 19, '#27313b'); F(c, 13, 600, AR); T(c, t, x + w / 2, y + 11, '#dfe6ec'); } };
 const onglets = (c, x, y, w, L, k) => { const q = w / L.length; F(c, 11.5, 600, AR); L.forEach((t, i) => { Bx(c, x + i * q + 1, y, q - 2, 19, i === k ? '#d7dee4' : '#2a343e', '#5b6670', 1, 3); T(c, t, x + (i + .5) * q, y + 10, i === k ? '#0a0e12' : '#cfd8df'); }); };
 

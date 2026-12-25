@@ -3,7 +3,7 @@ import { RAD, KT, FT, NM, clamp, lerp, wrap180, between, scaleAt } from './geo.j
 import { widePFD, F, T, Ln, Bx, Pg, p3, G, CY, MG, AM, RD, WH, YL, horizon, tape, drum, hm } from './instruments.js';
 
 const AR = 'Arial, Helvetica, sans-serif', com = v => (v || 121500) / 1000, fr = v => com(v).toFixed(3), GR = '#8a949d';
-export const moteur = S => { const e = S.f.eng[0], on = e.on && S.f.fuel > 0; return { on, trq: on ? e.n * 100 : 0, np: on ? 1000 + Math.min(1, e.n * 6) * 1000 : Math.min(300, S.tas * 2), ng: on ? 66 + e.n * 35 : 4, itt: on ? 520 + e.n * 285 : 40, op: on ? 112 + e.n * 12 : 0, ot: on ? 78 + e.n * 9 : 15 }; };
+export const moteur = S => { const e = S.f.eng[0], on = e.on && S.f.fuel > 0; return { on, trq: on ? e.n * 100 : 0, np: on ? 1000 + Math.min(1, e.n * 6) * 1000 : Math.max(Math.min(300, S.tas * 2), 1000 * e.r ** 2), ng: on ? 66 + e.n * 35 : 66 * e.r ** .7, itt: on ? 520 + e.n * 285 : 40 + e.r * (e.dem ? 640 : 420), op: on ? 112 + e.n * 12 : 0, ot: on ? 78 + e.n * 9 : 15 }; };
 
 // Carte mobile, cap en haut : relief, terrains, plan de vol, échelle.
 export function carte(c, x, y, w, h, S, o = {}) {
