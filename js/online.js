@@ -6,6 +6,7 @@ import { Flight } from './physics.js';
 import { AircraftModel } from './aircraft3d.js';
 import { FG, FGAircraft, loadFG } from './fgmodel.js';
 import { brumer } from './brume.js';
+import { clean } from './meteo.js';
 import { WX } from './content.js';
 import { Net, newCode, readCode, PROTO, MAX } from './net.js';
 
@@ -23,7 +24,7 @@ class Friend {
   constructor(id, col) { this.id = id; this.col = col; this.name = 'Ami'; this.plane = null; this.L = []; this.at = 0; this.near = false; }
   hello(o) {
     if (!o || typeof o !== 'object') return; this.old = o.v !== PROTO; if (this.old) return; this.name = pseudo(o.n) || 'Ami'; this.lead = !!o.l; this.fly = !!o.f; if (!this.fly) this.stop();
-    const p = o.p; this.plan = p && typeof p === 'object' && typeof p.from === 'string' && (p.wx === 'reelle' || Object.hasOwn(WX, p.wx)) && p.hour >= 0 && p.hour < 25 && p.day >= 0 && p.day <= 366 ? { from: p.from, wx: p.wx, hour: +p.hour, day: +p.day } : null;
+    const p = o.p; this.plan = p && typeof p === 'object' && typeof p.from === 'string' && (p.wx === 'reelle' || p.wx === 'perso' && clean(p.wxp) || Object.hasOwn(WX, p.wx)) && p.hour >= 0 && p.hour < 25 && p.day >= 0 && p.day <= 366 ? { from: p.from, wx: p.wx, ...(p.wx === 'perso' ? { wxp: clean(p.wxp) } : {}), hour: +p.hour, day: +p.day } : null;
     if (Object.hasOwn(PLANES, o.a) && o.a !== this.plane) { this.free(); this.plane = o.a; }
   }
   stop() { this.L = []; this.pos = null; this.show(false); if (this.tag) this.tag.hidden = true; }
@@ -123,14 +124,14 @@ export class Online {
     if (f.lead && f.plan && !this.lead) this.follow(f.plan); this.redraw();
   }
   follow(p) { // l'invité prend le terrain, la météo et l'heure du créateur ; il garde son avion
-    const k = JSON.stringify(p), a = this.app; if (k === this.got || a.phase === 'fly' || !a.byId.has(p.from)) return; this.got = k; const same = a.plan.from === p.from; Object.assign(a.plan, { from: p.from, wx: p.wx, hour: p.hour, day: p.day }); if (!same) { a.plan.rw = null; a.plan.to = null; a.plan.start = 'rwy'; a.preview(); } else { a.applyWx(a.plan); } if (a.ui.tab === 'vol') a.ui.home();
+    const k = JSON.stringify(p), a = this.app; if (k === this.got || a.phase === 'fly' || !a.byId.has(p.from)) return; this.got = k; const same = a.plan.from === p.from; Object.assign(a.plan, { from: p.from, wx: p.wx, hour: p.hour, day: p.day, ...(p.wxp ? { wxp: p.wxp } : {}) }); if (!same) { a.plan.rw = null; a.plan.to = null; a.plan.start = 'rwy'; a.preview(); } else { a.applyWx(a.plan); } if (a.ui.tab === 'vol') a.ui.home();
   }
   error(c) {
     if (c === 'room-full' && !this.F.size) { this.quit(); this.note = `Cette partie est complète : ${MAX} joueurs au maximum.`; this.redraw(1); }
     else if (c === 'peer-connect-failed') { this.note = "Un ami est là, mais vos deux réseaux refusent la liaison directe. Essayez sur le même Wi-Fi, ou l'un de vous en partage de connexion."; this.app.ui.toast(this.note, 1, 9000); this.redraw(); }
     else if (c === 'relay-failed') { this.note = 'Les relais de mise en relation ne répondent pas. Vérifie Internet, puis réessaie.'; this.redraw(); }
   }
-  card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; return o; }
+  card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', ...(P.wx === 'perso' ? { wxp: P.wxp } : {}), hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; return o; }
   tick() { if (!this.on) return; const c = this.card(), k = JSON.stringify(c); if (k !== this.last && this.st === 'ok') { this.last = k; this.net.hello(c); } if (this.app.phase !== 'fly') this.redraw(); else { this.pill(); if (this.app.ui.pk === 'ami') this.list(); } }
   act(o, id) {
     const a = this.app, name = () => { const i = $('o-n'); if (i) { this.me = pseudo(i.value); a.store.set('pseudo', this.me); } if (!this.me) { this.note = 'Choisis d’abord un pseudo.'; this.redraw(1); $('o-n').focus(); return false; } return true; };

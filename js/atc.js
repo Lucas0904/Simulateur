@@ -11,6 +11,7 @@ const mille = v => Math.ceil(v / 1000 - .05) * 1000, sens = (h, c) => wrap180(h 
 const VENT = ['au nord', 'au nord-est', "à l'est", 'au sud-est', 'au sud', 'au sud-ouest', "à l'ouest", 'au nord-ouest'], WIND = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], secteur = b => { const i = Math.round(b / 45) % 8; return [VENT[i], WIND[i]]; };
 export const DEFAUT = { niveau: 'assiste', langue: 'fr', voix: 'ctl', copilote: true, panneau: true };
 
+const HORS = new Set(['a', 'o', 'ui', 'etats', 'tg', 'tv', 'err', 'cfgs']);
 export class Atc {
   constructor(app) {
     this.a = app; this.o = Object.assign({}, DEFAUT, app.store.get('atc', {})); this.log = []; this.dep = new Map(); this.res = new Map(); this.cfgs = new Map(); this.vus = new Map(); this.on = false; frequences();
@@ -34,7 +35,7 @@ export class Atc {
 
   // ---------- début d'un vol ----------
   debut(p) {
-    const a = this.a, f = a.f, s = f.s; this.log = []; this.file = []; this.due = null; this.suite = null; this.parle = 0; this.vus.clear(); this.dep.clear(); this.res.clear(); this.cfgs.clear(); this.dit = new Set(); this.ecarts = []; this.av = {}; this.t = 0; this.tk = 0; this.urg = false; this.on = true; this.dejaDit = 0; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { }
+    const a = this.a, f = a.f, s = f.s; this.etats = []; this.tg = this.tv = undefined; this.log = []; this.file = []; this.due = null; this.suite = null; this.parle = 0; this.vus.clear(); this.dep.clear(); this.res.clear(); this.cfgs.clear(); this.dit = new Set(); this.ecarts = []; this.av = {}; this.t = 0; this.tk = 0; this.urg = false; this.on = true; this.dejaDit = 0; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { }
     const A = a.cur.A, sol = p.start === 'rwy', B = a.arr ? a.arr.A : A; this.vfr = s.id === 'dr400'; this.cs = IND[s.id]; this.lettre = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(a.hour * 2 + a.day) % 26]; this.sq = this.vfr ? '7000' : String(1000 + Math.floor(Math.random() * 3) * 1000 + Math.floor(Math.random() * 6 + 1) * 100 + Math.floor(Math.random() * 8) * 10 + Math.floor(Math.random() * 8));
     this.A = sol ? A : null; this.B = B; this.rwD = sol ? a.cur.q.e ? a.cur.q.r.he : a.cur.q.r.le : null; this.rwA = a.arr ? a.arr.t.name : null; this.choisie = !!p.rwTo; if (this.rwD) this.face(A, this.rwD); if (p.rwTo && this.rwA) this.face(B, this.rwA); this.cl = {}; this.u = null; this.prochain = null;
     this.tour = sol && this.vfr && B === A; this.route();
@@ -108,8 +109,8 @@ export class Atc {
   typeApp() { const r = this.a.arr && this.a.arr.t.rw; return r && (r.ap.size === 2 || r.len > 1900) && r.lit ? 'ILS' : 'RNP'; }
   applique(o) { // la clairance entre en vigueur ; le copilote règle le pilote automatique si on le veut
     const c = this.cl, a = this.a, ap = a.ap, f = a.f; if (o.hdg !== undefined) { c.hdg = o.hdg; c.dir = null; c.th = this.t; } if (o.direct) { c.dir = o.direct; c.hdg = undefined; } if (o.alt) { c.alt = o.alt; c.ta = this.t; } if (o.spd) { c.spd = o.spd; c.tv = this.t; } if (o.libre) c.spd = undefined; if (o.app) { c.app = this.rwA; } if (!this.o.copilote) return;
-    if (o.hdg !== undefined && ap.lat !== 'LOC') { ap.hdg = o.hdg; ap.lat = 'HDG'; } if (o.direct) { let i = ap.plan.findIndex(w => w.id === o.direct.id); if (i < 0) { ap.plan.splice(ap.wp, 0, { ...o.direct }); i = ap.wp; } ap.wp = i; if (ap.on && ap.lat !== 'LOC') ap.lat = 'NAV'; }
-    if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) ap.spd = o.spd; if (o.app && ap.ils) { ap.app = true; }
+    if (o.hdg !== undefined && ap.lat !== 'LOC') { ap.hdg = o.hdg; ap.lat = 'HDG'; if (!ap.latOn) ap.set.hdg = true; } if (o.direct) { let i = ap.plan.findIndex(w => w.id === o.direct.id); if (i < 0) { ap.plan.splice(ap.wp, 0, { ...o.direct }); i = ap.wp; } ap.wp = i; if (ap.on && ap.lat !== 'LOC') ap.lat = 'NAV'; }
+    if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (!ap.altOn) ap.set.alt = true; else if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vsOn = true; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) { ap.spd = o.spd; if (!ap.athr) ap.set.spd = true; } if (o.app && ap.ils) { ap.app = true; }
   }
 
   // ---------- trafic ----------
@@ -139,7 +140,12 @@ export class Atc {
   dist() { const B = this.B, f = this.a.f; return B ? between(f.x, f.y, B.x, B.y).d / NM : 1e3; }
 
   // ---------- horloge ----------
+  // rembobinage : la radio revient au même instant que l'avion
+  copie(v, n = 0) { if (v instanceof Map) return new Map(v); if (v instanceof Set) return new Set(v); if (Array.isArray(v)) return v.map(x => this.copie(x, n + 1)); if (!v || Object.getPrototypeOf(v) !== Object.prototype || v.role || v.rw || n > 2) return v; const o = {}; for (const k in v) o[k] = this.copie(v[k], n + 1); return o; }
+  garde(t) { const o = {}; for (const k of Object.keys(this)) if (!HORS.has(k)) o[k] = k === 'log' ? [...this.log] : this.copie(this[k]); this.etats.push({ t, o }); if (this.etats.length > 1200) this.etats.shift(); }
+  retour(t) { const E = this.etats; while (E.length > 1 && E[E.length - 1].t > t) E.pop(); const o = E[0] && E[E.length - 1].o; if (!o) return; for (const k of Object.keys(this)) if (!HORS.has(k) && !(k in o)) delete this[k]; for (const k in o) this[k] = this.copie(o[k]); this.parle = 0; this.maj = 1; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { } }
   frame(dt) {
+    const T = this.a.f.time; if (T < this.tv - .5 && this.etats.length) this.retour(T); else if (this.on && !(T - this.tg < 3)) { this.tg = T; this.garde(T); } if (T < this.tg) this.tg = T; this.tv = T;
     if (!this.on) return; const a = this.a; this.debite(dt); this.t += dt * a.ts; if (this.prochain) { this.pw += dt; if (this.o.niveau === 'assiste' && this.pw > 1.6 && this.parle <= 0) this.passe(); }
     this.tk += dt * a.ts; if (this.tk > .5) { const d = this.tk; this.tk = 0; try { this.pas(d); } catch (e) { console.warn('Contrôle aérien', e); this.err = e; } }
   }
@@ -311,7 +317,7 @@ export class Atc {
     if (c.hdg !== undefined && this.t - c.th > 45 && this.tenir('cap', Math.abs(wrap180(d.hdg - c.hdg)) > 15 && Math.abs(d.bank) < 8 && a.ap.lat !== 'LOC', dt, 15)) { this.fautif('cap', 'Cap non respecté'); this.ctl([`{i}, vérifiez votre cap, je confirme {h${c.hdg}}`, `{i}, check your heading, I confirm {h${c.hdg}}`], [`{h${c.hdg}}`, `{h${c.hdg}}`], () => this.applique({ hdg: c.hdg })); }
     if (c.spd && this.t - c.tv > 90 && this.tenir('vit', d.cas > c.spd + 20 && (d.dV || 0) > -.04, dt, 20)) { this.fautif('vitesse', 'Vitesse demandée non respectée'); this.ctl([`{i}, réduisez {k${c.spd}} pour espacement`, `{i}, reduce speed {k${c.spd}} for spacing`], [`{k${c.spd}}`, `{k${c.spd}}`], () => this.applique({ spd: c.spd })); }
     if (!c.spd && alt < 9500 && f.s.id !== 'rafale' && this.tenir('v250', d.cas > 270, dt, 25)) { this.fautif('v250', 'Plus de 250 nœuds sous le niveau 100'); this.ctl(['{i}, vitesse maximale {k250} sous le {n10000}', '{i}, maximum speed {k250} below {n10000}'], ['{k250}', '{k250}'], () => { if (this.o.copilote) a.ap.spd = 250; }); }
-    if (this.o.copilote && a.ap.on && a.ap.athr && f.s.fbw && a.ap.ver === 'VS' && a.ap.vs < 0 && !a.ap.gsCap) a.ap.vs = d.cas > a.ap.spd + 12 ? -600 : -1500;
+    if (this.o.copilote && a.ap.altOn && a.ap.athr && f.s.fbw && a.ap.ver === 'VS' && a.ap.vs < 0 && !a.ap.gsCap) a.ap.vs = d.cas > a.ap.spd + 12 ? -600 : -1500;
     if (this.o.copilote && a.ap.athr && !c.spd && f.s.fbw) a.ap.spd = this.ph === 'guidage' ? Math.min(a.ap.spd, 250) : alt < 9900 || c.alt < 10000 && alt < 11500 ? 250 : f.s.cruise;
   }
   trafic(dt, air) { // information de trafic, et dialogues des autres avions sur la fréquence
@@ -345,7 +351,7 @@ export class Atc {
     this.urg = true; this.file = []; this.due = null; this.prochain = null; if (!this.u || this.u.role === 'auto') this.u = { role: 'app', f: 121500, nom: ['Fréquence de détresse', 'Emergency frequency'] };
     const g = between(f.x, f.y, b.x, b.y), k = may ? 'Mayday, mayday, mayday' : 'Pan pan, pan pan, pan pan', mot = f.eng.some(e => !e.on), h = Math.round(f.d.alt / FT / 100) * 100; this.moi([`${k}, {i}, ${mot ? 'panne moteur' : 'problème technique'}, {n${h}}, demandons un atterrissage immédiat`, `${k}, {i}, ${mot ? 'engine failure' : 'technical problem'}, {n${h}}, request immediate landing`]);
     if (this.B !== b || !a.arr || a.arr.A !== b) a.arrival(b.id, null, true); this.B = b; this.rwA = a.arr.t.name; this.choisie = true; const n = this.rwA, H = Math.round(g.brg / 5) * 5 || 360, len = Math.round(a.arr.t.len / 10) * 10; this.cl = { alt: null }; this.sq = '7700'; this.gd = null; this.av.tour = this.av.appel = 0;
-    this.ctl([`{i}, reçu ${may ? 'mayday' : 'pan pan'}, transpondeur {x7700}, ${nomDe(b)} à ${Math.max(1, Math.round(g.d / NM))} nautiques, {h${H}}, piste {r${n}}, {m${len}}, vous êtes prioritaire, les secours sont prévenus`, `{i}, roger ${may ? 'mayday' : 'pan pan'}, squawk {x7700}, ${nomDe(b)} ${Math.max(1, Math.round(g.d / NM))} miles, {h${H}}, runway {r${n}}, {m${len}}, you have priority, emergency services alerted`], [`{x7700}, {h${H}}, piste {r${n}}`, `{x7700}, {h${H}}, runway {r${n}}`], () => { if (this.o.copilote) { a.ap.hdg = H; a.ap.lat = 'HDG'; } this.ph = this.vfr ? 'urgence' : f.eng.some(e => e.on) ? 'guidage' : 'urgence'; this.cl.alt = Math.max(Math.round(f.d.alt / FT / 1000) * 1000, 2000); if (this.ph === 'urgence') this.ctl([`{i}, piste {r${n}}, autorisé atterrissage, ${this.vent()}`, `{i}, runway {r${n}}, cleared to land, ${this.vent()}`], [`autorisé atterrissage piste {r${n}}`, `cleared to land runway {r${n}}`], () => { this.cl.atterrit = n; }); });
+    this.ctl([`{i}, reçu ${may ? 'mayday' : 'pan pan'}, transpondeur {x7700}, ${nomDe(b)} à ${Math.max(1, Math.round(g.d / NM))} nautiques, {h${H}}, piste {r${n}}, {m${len}}, vous êtes prioritaire, les secours sont prévenus`, `{i}, roger ${may ? 'mayday' : 'pan pan'}, squawk {x7700}, ${nomDe(b)} ${Math.max(1, Math.round(g.d / NM))} miles, {h${H}}, runway {r${n}}, {m${len}}, you have priority, emergency services alerted`], [`{x7700}, {h${H}}, piste {r${n}}`, `{x7700}, {h${H}}, runway {r${n}}`], () => { if (this.o.copilote) { a.ap.hdg = H; a.ap.lat = 'HDG'; if (!a.ap.latOn) a.ap.set.hdg = true; } this.ph = this.vfr ? 'urgence' : f.eng.some(e => e.on) ? 'guidage' : 'urgence'; this.cl.alt = Math.max(Math.round(f.d.alt / FT / 1000) * 1000, 2000); if (this.ph === 'urgence') this.ctl([`{i}, piste {r${n}}, autorisé atterrissage, ${this.vent()}`, `{i}, runway {r${n}}, cleared to land, ${this.vent()}`], [`autorisé atterrissage piste {r${n}}`, `cleared to land runway {r${n}}`], () => { this.cl.atterrit = n; }); });
   }
 
   // ---------- ATIS ----------
