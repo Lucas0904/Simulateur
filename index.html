@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Simu France">
 <meta name="theme-color" content="#0c1a26">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css"><link rel="stylesheet" href="atc.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body><div id="bord"></div><script>if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('app')</script>
@@ -28,6 +28,7 @@
   <div id="stick"><div id="stickK"></div></div>
   <div id="trim"><button data-a="trimu" class="rep" aria-label="Compensateur à cabrer">▲</button><span id="trimV">Trim</span><button data-a="trimd" class="rep" aria-label="Compensateur à piquer">▼</button></div>
   <button id="bami" hidden>Amis</button>
+  <div id="radio" role="log" aria-label="Radio" hidden></div>
   <div id="cams" hidden></div>
   <div id="rep" hidden></div>
   <button id="cal" data-a="cal" hidden>Recentrer</button>

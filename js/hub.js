@@ -85,7 +85,7 @@ export class Hub {
   }
   texte() { // consigne courte pour le bandeau
     const r = this.r; if (!r || !this.but || this.push) return null; const v = r.v, m = d => d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
-    const h = r.arrets.map(q => [v.pres(...r.R.loc(q.x, q.y))[0] - r.s, q]).find(q => q[0] > -4), t = r.voies.find(q => q.s > r.s + 5), cap = s => { const a = v.en(s), b = v.en(s + 4); return Math.atan2(b[0] - a[0], -(b[1] - a[1])) * DEG; }; const L = [];
+    const h = r.arrets.map(q => [v.pres(...r.R.loc(q.x, q.y))[0] - r.s, q]).find(q => q[0] > -4 && !(this.a.atc && this.a.atc.franchit(q[1].rwy))), t = r.voies.find(q => q.s > r.s + 5), cap = s => { const a = v.en(s), b = v.en(s + 4); return Math.atan2(b[0] - a[0], -(b[1] - a[1])) * DEG; }; const L = [];
     if (h && h[0] < 90) return { t: `Arrête-toi avant la piste ${h[1].rwy}, dans ${m(Math.max(0, h[0]))}`, o: 1 };
     if (t) { const d = wrap180(cap(t.s + 45) - cap(Math.max(0, t.s - 45))); L.push(`Dans ${m(t.s - r.s)}, ${d > 25 ? 'à droite' : d < -25 ? 'à gauche' : 'tout droit'} sur ${t.nom}`); } else L.push(this.but.rwy ? `Piste ${this.but.rwy} dans ${m(v.L - r.s)}` : `${nomPoste(this.but.poste.nom)} dans ${m(v.L - r.s)}`);
     return { t: L[0] };

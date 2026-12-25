@@ -103,7 +103,7 @@ export class Autopilot {
       f.in.thr = 0; const trk = this.ils.hdg - clamp(dv.xt * 0.5, -8, 8);
       const y = clamp(wrap180(trk - d.hdg) * 0.09, -1, 1);
       f.in.yaw = y; f.law = { q: d.pitch > 1 ? -0.035 : -0.01, p: clamp(-d.bank * 0.5, -4, 4) * RAD, rud: y, ground: true };
-      if (d.gs < 12) { this.off(); f.in.yaw = 0; this.msg = 'Atterrissage automatique terminé'; }
+      if (d.gs < 12) { this.off(); this.athr = false; f.in.yaw = 0; this.msg = 'Atterrissage automatique terminé'; }
       return;
     }
     // protection de basse vitesse

@@ -32,5 +32,5 @@ Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 - `assets/sol/` : textures d'arbres et d'herbe tirées de FlightGear (fgdata), GPL-2.0.
 
 ## Données
-Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes : OurAirports. Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
+Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes et fréquences radio : OurAirports, et information aéronautique publiée pour Roissy et Orly (voir `docs/ATC.md`). Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
 Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.
