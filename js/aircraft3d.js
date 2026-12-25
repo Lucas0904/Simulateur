@@ -12,8 +12,8 @@ function loft(secs, n = 36, sub = 5) {
   const l = secs[secs.length - 1]; S.push([l[0], l[1], l[2], l[3], l[4] || 2]);
   const P = [], U = [], I = [], z0 = S[0][0], L = l[0] - z0;
   for (const s of S) for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI, c = Math.sin(a), d = Math.cos(a), e = 2 / s[4]; P.push(Math.sign(c) * Math.abs(c) ** e * s[2] / 2, s[1] + Math.sign(d) * Math.abs(d) ** e * s[3] / 2, s[0]); U.push((s[0] - z0) / L, j / n); }
-  for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + n + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
-  for (const [i, f] of [[0, 1], [S.length - 1, 0]]) { const c = P.length / 3; P.push(0, S[i][1], S[i][0]); U.push(f ? 0 : 1, .25); for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; f ? I.push(c, a + 1, a) : I.push(c, a, a + 1); } }
+  for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + n + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (const [i, f] of [[0, 1], [S.length - 1, 0]]) { const c = P.length / 3; P.push(0, S[i][1], S[i][0]); U.push(f ? 0 : 1, .25); for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; f ? I.push(c, a, a + 1) : I.push(c, a + 1, a); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
   const N = g.attributes.normal; for (let i = 0; i < S.length; i++) { const a = i * (n + 1), b = a + n, v = new THREE.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
   return g;

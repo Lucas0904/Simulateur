@@ -4,7 +4,7 @@ import { RAD, FT, NM, clamp, lerp, smooth, scaleAt, lonToX, latToY, between, off
 
 export function parseAirports(rows) {
   return rows.map(r => {
-    const a = { id: r[0], iata: r[1], name: r[2], city: r[3], size: r[4], lat: r[5], lon: r[6], elev: r[7], x: lonToX(r[6]), y: latToY(r[5]), rw: [] };
+    const a = { id: r[0], iata: r[1], name: r[2].replace(/\s*(International)?\s*(Airport|airport|Airfield|airfield)\b/g, '').replace(/ Air Base/, '').trim(), city: r[3], size: r[4], lat: r[5], lon: r[6], elev: r[7], x: lonToX(r[6]), y: latToY(r[5]), rw: [] };
     for (const w of r[8]) {
       const x0 = lonToX(w[3]), y0 = latToY(w[2]), x1 = lonToX(w[5]), y1 = latToY(w[4]), b = between(x0, y0, x1, y1);
       const rw = { ap: a, le: w[0], he: w[1], x0, y0, x1, y1, len: b.d, hdg: b.brg, w: w[6], surf: w[7], lit: w[8], e0: w[9] ?? a.elev, e1: w[10] ?? a.elev, d0: w[11], d1: w[12], approx: w[13], ok: false };

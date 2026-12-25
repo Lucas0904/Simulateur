@@ -16,7 +16,7 @@ export const PLANES = {
     empty: 600, payload: 330, fuel: 137, fuel0: 1, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
     S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.0235, k: 0.066, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.36, CD: 0.05, Cm: -0.05, v: 92 }],
-    engines: [{ type: 'piston', P: 134e3, Ts: 2350, eta: 0.8, rpm: 2700, sfc: 0.000078, windmill: 0.05, drag: 0.05, p: [0, 0, -1.9] }], torque: 0.35, pfactor: 0.4,
+    engines: [{ type: 'piston', P: 134e3, Ts: 2350, eta: 0.8, rpm: 2700, sfc: 0.000078, windmill: 0.05, drag: 0.05, p: [0, 0, -1.9] }], torque: 0.18, pfactor: 0.2,
     gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.3], [0, 0.95, 0]],
     vr: 54, v2: 70, vref: 65, vy: 84, cruise: 135, vmo: 166, vs0: 51, vs1: 57, ceil: 14700, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
