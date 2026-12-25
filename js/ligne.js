@@ -1,0 +1,129 @@
+// Vols de ligne complets : programme des vols, préparation (passagers, bagages, carburant), embarquement, cabine, ponctualité, bilan.
+import { PLANES } from './planes.js';
+import { WX } from './content.js';
+import { FT, NM, KT, clamp, lerp, between } from './geo.js';
+const $ = i => document.getElementById(i), nf = n => Math.round(n).toLocaleString('fr-FR'), dec = (v, n = 1) => v.toFixed(n).replace('.', ','), hh = h => { const m = Math.round(((h % 24 + 24) % 24) * 60) % 1440; return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }, plur = (n, s) => `${nf(n)} ${s}${n > 1 ? 's' : ''}`;
+
+export const VILLE = { LFPG: 'Paris Roissy', LFPO: 'Paris Orly', LFPB: 'Paris Le Bourget', LFMN: 'Nice', LFBO: 'Toulouse', LFML: 'Marseille', LFLL: 'Lyon', LFRS: 'Nantes', LFBD: 'Bordeaux', LFKJ: 'Ajaccio', LFKB: 'Bastia', LFRB: 'Brest', LFSB: 'Bâle-Mulhouse', LFST: 'Strasbourg', LFBZ: 'Biarritz', LFMT: 'Montpellier', LFBP: 'Pau', LFKF: 'Figari', LFKC: 'Calvi', LFQQ: 'Lille', LFMD: 'Cannes', LFLB: 'Chambéry', LFLP: 'Annecy', LFLY: 'Lyon Bron', LFTH: 'Toulon-Hyères', LFLC: 'Clermont-Ferrand', LFRN: 'Rennes', LFRG: 'Deauville', LFBH: 'La Rochelle', LFLS: 'Grenoble Isère', LFMV: 'Avignon', LFPN: 'Toussus-le-Noble', LFOT: 'Tours', LFRK: 'Caen', LFLG: 'Grenoble Le Versoud' };
+const ROUTES = {
+  a320: 'LFPG LFMN,LFPG LFBO,LFPG LFML,LFPG LFLL,LFPG LFRS,LFPG LFBD,LFPG LFRB,LFPG LFMT,LFPG LFLC,LFPO LFMN,LFPO LFBO,LFPO LFML,LFPO LFKJ,LFPO LFKB,LFPO LFBP,LFPO LFKF,LFLL LFRS,LFLL LFBO,LFLL LFBD,LFLL LFKJ,LFMN LFKJ,LFMN LFBD,LFML LFKB,LFQQ LFMN,LFQQ LFBO,LFST LFMN,LFSB LFKJ,LFRS LFMN',
+  a350: 'LFPG LFMN,LFPG LFBO,LFPG LFML,LFPO LFMN,LFPO LFBO,LFBO LFML', falcon8x: 'LFPB LFMN,LFPB LFMD,LFPB LFBZ,LFPB LFLB,LFPB LFBD,LFPB LFKF,LFPB LFTH,LFMN LFLB,LFBD LFMN,LFLY LFPB',
+  tbm930: 'LFPB LFRK,LFPN LFBH,LFPN LFLP,LFPB LFLB,LFLY LFMD,LFLP LFMN,LFBD LFBH,LFMD LFKC,LFLB LFMV,LFRN LFPN', dr400: 'LFLP LFLB,LFLB LFLG,LFLP LFLG,LFRK LFOT,LFPN LFOT',
+};
+// sièges, passagers et bagages (kg), équipage et divers compris dans la charge, masses maximales, consommation (kg/NM, kg/h en attente, roulage), vitesse moyenne, tapis d'embarquement (passagers par minute)
+const DATA = {
+  a320: { places: 180, pax: 84, bag: 13, div: 0, mtow: 79000, k: 6.6, h: 2100, sol: 200, v: 430, taxi: 20, plein: 18600 }, a350: { places: 324, pax: 84, bag: 18, div: 1500, mtow: 280000, k: 14.4, h: 5600, sol: 450, v: 450, taxi: 22, plein: 110523 },
+  falcon8x: { places: 14, pax: 84, bag: 15, div: 0, mtow: 33100, k: 3.1, h: 1170, sol: 120, v: 440, taxi: 14, plein: 15940 }, tbm930: { places: 5, pax: 80, bag: 12, div: 85, mtow: 3354, k: .72, h: 200, sol: 15, v: 280, taxi: 10, plein: 887 }, dr400: { places: 3, pax: 77, bag: 5, div: 77, mtow: 1100, k: .28, h: 38, sol: 3, v: 130, taxi: 8, plein: 137 },
+};
+const hache = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }, L = id => (ROUTES[id] || '').split(',').filter(Boolean).map(r => r.split(' '));
+const GROS = id => id === 'a320' || id === 'a350', nomVol = v => GROS(v.plane) ? 'SF ' + v.num : 'Vol privé ' + v.num;
+
+export class Ligne {
+  constructor(app) { this.a = app; this.on = false; this.sel = null; this.base = {}; }
+  hist() { return this.a.store.get('vols', []); }
+
+  // ---------- programme et préparation ----------
+  bases(id) { return [...new Set(L(id).flat())]; }
+  programme(id, de) { // vols du jour au départ d'un terrain, toujours les mêmes pour une date donnée
+    const O = [], j = this.a.plan.day || 0; for (const [a, b] of L(id)) { const vers = a === de ? b : b === de ? a : null; if (!vers) continue; const D = this.a.byId.get(de), V = this.a.byId.get(vers); if (!D || !V) continue; const n = L(id).filter(r => r.includes(de)).length, f = n > 4 ? 2 : 3; for (let i = 0; i < f; i++) { const h = hache(de + vers + i + j), std = Math.round((6.5 + (i + h % 100 / 100) * 12.5 / f) * 12) / 12; O.push(this.plan({ plane: id, de, vers, num: String(100 + h % 890), std, taux: .62 + h % 37 / 100 })); } }
+    return O.sort((x, y) => x.std - y.std);
+  }
+  plan(v) { // calcule la charge et le carburant ; v.pax et v.extra peuvent être réglés
+    const d = DATA[v.plane], s = PLANES[v.plane], A = this.a.byId.get(v.de), B = this.a.byId.get(v.vers), nm = between(A.x, A.y, B.x, B.y).d / NM; v.nm = nm * 1.06 + (GROS(v.plane) ? 18 : 6); if (v.pax === undefined) v.pax = clamp(Math.round(d.places * v.taux), 1, d.places); v.extra = v.extra || 0;
+    v.bag = v.pax * d.bag; v.charge = d.div + v.pax * d.pax + v.bag; v.etape = v.nm * d.k * 1.02; v.reserve = v.plane === 'dr400' ? d.h * .5 : d.h * .5 + 80 * d.k; v.marge = v.etape * .05; v.sol = d.sol; v.plein = d.plein;
+    v.fuel = Math.min(d.plein, Math.ceil((v.etape + v.reserve + v.marge + v.sol) / (d.plein > 1000 ? 100 : 1)) * (d.plein > 1000 ? 100 : 1) + v.extra); v.masse = s.empty + v.charge + v.fuel; v.mtow = d.mtow; v.trop = v.masse > d.mtow + v.sol; v.court = v.fuel < v.etape + v.reserve + v.sol; v.duree = (v.nm / d.v * 60 + (d.v > 200 ? 13 : 4) + d.taxi) / 60; v.sta = v.std + v.duree; return v;
+  }
+  html() {
+    const P = this.a.plan, id = P.plane, S = this.hist(), v = this.sel && this.sel.plane === id ? this.sel : (this.sel = null), chips = `<div class="pl">${Object.keys(ROUTES).map(k => `<button data-k="plane" data-v="${k}" class="${id === k ? 'on' : ''}">${PLANES[k].short}<small>${{ a320: 'Lignes intérieures', a350: 'Gros-porteur', falcon8x: 'Aviation d\'affaires', tbm930: 'Voyages privés', dr400: 'Voyages en famille' }[k]}</small></button>`).join('')}</div>`;
+    if (!ROUTES[id]) return `<h2>Avion</h2>${chips}<p>Le Rafale ne transporte pas de passagers. Choisis un autre avion.</p>`;
+    if (v) { const d = DATA[id], l = (t, q) => `<dt>${t}</dt><dd>${q}</dd>`; return `<button data-lg="retour">Retour aux vols</button><h2>${nomVol(v)}, ${VILLE[v.de]} vers ${VILLE[v.vers]}</h2><p>Départ du poste à ${hh(v.std)} UTC, arrivée à ${hh(v.sta)}. ${nf(v.nm)} NM, environ ${hh(v.duree).replace(/^0 h /, '')}${v.duree < 1 ? ' minutes' : ''}.</p>
+      <h2>Passagers : <span id="lgp">${v.pax} sur ${d.places}</span></h2><input type="range" id="lgpx" min="1" max="${d.places}" value="${v.pax}" aria-label="Nombre de passagers"><h2>Carburant en plus : <span id="lge">${nf(v.extra)} kg</span></h2><input type="range" id="lgex" min="0" max="${Math.round(d.plein * .25)}" step="${d.plein > 1000 ? 100 : 5}" value="${v.extra}" aria-label="Carburant supplémentaire"><dl class="lg" id="lgd">${this.devis(v)}</dl>
+      <h2>Météo</h2><div class="ch">${[['reelle', 'Réelle'], ...Object.entries(WX).map(([k, w]) => [k, w.n])].map(([k, t]) => `<button data-k="wx" data-v="${k}" class="${P.wx === k ? 'on' : ''}">${t}</button>`).join('')}</div>`; }
+    const B = this.bases(id), last = S[0], de = this.base[id] || (last && B.includes(last.vers) ? last.vers : B[0]); this.base[id] = de; const V = this.programme(id, de), pax = S.reduce((n, q) => n + q.pax, 0);
+    return `<h2>Avion</h2>${chips}<h2>Au départ de</h2><select id="lgb" aria-label="Terrain de départ">${B.map(b => `<option value="${b}" ${b === de ? 'selected' : ''}>${VILLE[b] || b}</option>`).join('')}</select><h2>Vols du jour</h2>${V.map((q, i) => `<button class="mi" data-lg="vol" data-i="${i}"><em>${hh(q.std)}</em>${VILLE[q.vers]}<small>${nomVol(q)}. ${plur(q.pax, 'passager')}, ${nf(q.nm)} NM, environ ${Math.round(q.duree * 60)} minutes.</small></button>`).join('')}${S.length ? `<h2>Mes derniers vols</h2><p>${plur(S.length, 'vol')}, ${plur(pax, 'passager')} transporté${pax > 1 ? 's' : ''}.</p>${S.slice(0, 5).map(q => `<p>${VILLE[q.de]} vers ${VILLE[q.vers]}, ${PLANES[q.plane].short} : ${q.note} points sur 100.</p>`).join('')}` : ''}`;
+  }
+  devis(v) { const l = (t, q, r) => `<dt>${t}</dt><dd${r ? ' style="color:var(--ac)"' : ''}>${q}</dd>`; return l('Passagers et bagages', nf(v.charge) + ' kg') + l('Carburant du trajet', nf(v.etape) + ' kg') + l('Roulage et imprévus', nf(v.sol + v.marge) + ' kg') + l(v.plane === 'dr400' ? 'Réserve de 30 minutes' : 'Dégagement et réserve de 30 minutes', nf(v.reserve) + ' kg') + l('Carburant embarqué', nf(v.fuel) + ' kg', v.court) + l('Masse au départ du poste', nf(v.masse) + ' kg', v.trop) + l('Masse maximale au décollage', nf(v.mtow) + ' kg') + (v.trop ? '<dt style="color:var(--ac)">Trop lourd : retire des passagers ou du carburant.</dt><dd></dd>' : v.court ? '<dt style="color:var(--ac)">Réservoirs pleins, la réserve est entamée.</dt><dd></dd>' : ''); }
+  lie() { // champs de l'écran d'accueil
+    const b = $('lgb'), v = this.sel; if (b) b.onchange = () => { this.base[this.a.plan.plane] = b.value; this.a.ui.home(); }; if (!v || !$('lgpx')) return;
+    const m = () => { this.plan(v); $('lgp').textContent = `${v.pax} sur ${DATA[v.plane].places}`; $('lge').textContent = nf(v.extra) + ' kg'; $('lgd').innerHTML = this.devis(v); $('go').disabled = v.trop; }; $('lgpx').oninput = e => { v.pax = +e.target.value; m(); }; $('lgex').oninput = e => { v.extra = +e.target.value; m(); }; m();
+  }
+  clic(d) { const id = this.a.plan.plane; if (d.lg === 'retour') this.sel = null; if (d.lg === 'vol') { this.sel = this.programme(id, this.base[id])[+d.i]; this.a.ui.lt = null; } this.a.ui.home(); }
+  part() { const v = this.sel, P = this.a.plan; if (!v || v.trop) return; this.a.fly({ plane: v.plane, from: v.de, to: v.vers, rw: null, rwTo: null, start: 'poste', wx: P.wx, wxp: P.wxp, day: P.day, hour: v.std - (GROS(v.plane) ? .3 : .15), vol: { ...v } }); }
+
+  // ---------- début du vol ----------
+  prepare(p, f) { // appelé quand l'avion est placé
+    const v = p.vol; this.on = !!v && this.a.phase === 'fly'; this.a.hub.depart = false; document.body.classList.toggle('ligne', this.on); this.v = null; this.file = []; if (!this.on) return;
+    this.v = v; const d = DATA[v.plane]; f.fuel = v.fuel; f.payload = d.div; this.e = p.start === 'poste' ? 'embarque' : 'depart'; if (this.e === 'depart') f.payload = v.charge; Object.assign(this, { bord: 0, sorti: 0, ceint: true, conf: {}, f0: v.fuel, dep: null, dec: null, pos: null, arr: null, posee: null, haut: 0, dit: {}, g: 1, gl: 0, vit: 0, av: 0, tE: 0, gn: null });
+    this.dire('bienvenue', GROS(v.plane) ? `Bienvenue à bord de ce vol ${v.num} à destination de ${VILLE[v.vers]}.` : null);
+  }
+  get court() { return !GROS(this.v.plane); }
+  dire(k, t, en) { if (this.dit[k]) return; this.dit[k] = 1; if (t) this.file.push({ t, en, x: this.a.f ? this.a.t : 0 }); }
+  voix() { // annonces en cabine, jamais par-dessus la radio
+    const q = this.file[0], S = this.a.snd; if (!q || S.talking() || this.a.t < (this.pause || 0)) return; this.file.shift(); this.pause = this.a.t + 4; this.a.ui.toast(q.t, 0, 6500); S.say(q.t, 'fr-FR', 1.05);
+  }
+  etat() { // pour le retour en arrière
+    if (!this.on) return null; const o = {}; for (const k of ['e', 'bord', 'sorti', 'ceint', 'dep', 'dec', 'pos', 'arr', 'posee', 'haut']) o[k] = this[k]; o.conf = JSON.stringify(this.conf); o.ch = this.a.f.payload; return o;
+  }
+  remet(o) { if (!o || !this.on) return; Object.assign(this, o); this.conf = JSON.parse(o.conf); this.a.f.payload = o.ch; this.a.hub.depart = this.e !== 'embarque' && this.e !== 'debarque'; this.file = []; }
+
+  // ---------- pendant le vol ----------
+  tod() { const f = this.a.f, B = this.a.arr ? this.a.arr.A : this.a.byId.get(this.v.vers), D = this.reste(); return D - ((f.d.alt - B.elev) / FT - (GROS(this.v.plane) ? 6000 : 3000)) / 318 - (this.court ? 14 : 30); } // milles avant le début de descente
+  reste() { const f = this.a.f, P = this.a.ap.plan.slice(this.a.ap.wp); let x = f.x, y = f.y, d = 0; for (const w of P) { d += between(x, y, w.x, w.y).d; x = w.x; y = w.y; } if (!P.length) { const B = this.a.byId.get(this.v.vers); d = between(x, y, B.x, B.y).d; } return d / NM; }
+  perd(k, n, max = 22) { const c = this.conf; c[k] = Math.min(max, (c[k] || 0) + n); }
+  confort() { return Math.round(clamp(100 - Object.values(this.conf).reduce((a, b) => a + b, 0), 0, 100)); }
+  step(dt, ts) {
+    if (!this.on) return; const a = this.a, f = a.f, d = f.d, v = this.v, h = dt * ts, gs = d.gs / KT, alt = d.alt / FT; this.tE += dt; this.voix(); if (f.crashed) return;
+    if (this.e === 'embarque') { // dix minutes d'embarquement passées en une minute et demie
+      const T = this.court ? 25 : 90; this.bord = Math.min(1, this.bord + dt / T); f.payload = DATA[v.plane].div + (v.charge - DATA[v.plane].div) * this.bord; if (this.bord < 1) a.hour += dt * ((this.court ? 5 : 11) * 60 / T - 1) / 3600; else this.dire('fini', this.court ? 'Tout le monde est à bord.' : 'Embarquement terminé. Le commandant peut fermer les portes.');
+      if (gs > 1.5) { this.perd('Départ portes ouvertes', 15, 15); this.ferme(); } return;
+    }
+    if (this.e === 'depart' && (gs > .8 || a.hub.push)) { this.e = 'roulage'; this.dep = a.hour; if (!this.court) this.dire('demo', 'Mesdames et messieurs, veuillez attacher votre ceinture et regarder la démonstration de sécurité.'); }
+    if (this.e === 'depart' || this.e === 'roulage') { if (!f.onGround && d.agl > 15) { this.e = 'montee'; this.dec = a.hour; this.haut = 0; } else if (!this.court && a.atc && ['attente', 'aligne'].includes(a.atc.ph)) this.dire('decollage', 'Personnel de cabine, préparez-vous pour le décollage.'); }
+    if (['montee', 'croisiere', 'descente'].includes(this.e)) {
+      this.haut = Math.max(this.haut, alt); const tod = this.tod(); if (this.e === 'montee' && Math.abs(d.vs) < 1.5 && alt > 4000 && d.agl > 700) { this.niv = (this.niv || 0) + h; if (this.niv > 25 && (alt >= (a.atc.rfl || 0) - 500 || this.court)) { this.e = 'croisiere'; if (!this.court) this.dire('croisiere', `Ici le commandant de bord. Nous avons atteint notre altitude de croisière de ${nf(Math.round(alt / 1000) * 1000)} pieds. Arrivée prévue à ${hh(this.eta())}, heure universelle.`); } } else this.niv = 0;
+      if (alt > 10500 && this.ceint && !this.court) this.dire('ceinture', 'Le vol est calme. Tu peux éteindre la consigne des ceintures depuis le bouton Vol.');
+      if (this.e !== 'descente' && tod < 3 && this.dec) { this.e = 'descente'; if (a.ts > 1) a.ts = 1; if (!this.court) this.dire('descente', `Mesdames et messieurs, nous commençons notre descente vers ${VILLE[v.vers]}.`); else a.ui.toast('Début de descente.', 0, 5000); }
+      if (this.e === 'descente' && alt < 10500 && !this.court) this.dire('appr', 'Nous arrivons. Veuillez regagner votre siège, attacher votre ceinture et relever votre tablette.'); if (this.e === 'descente' && f.gearPos > .9 && !this.court) this.dire('atterro', "Personnel de cabine, préparez-vous pour l'atterrissage.");
+      if (f.onGround && f.touch) { this.e = 'arrivee'; this.pos = a.hour; }
+    }
+    if (this.e === 'arrivee') { if (!f.onGround && d.agl > 60) { this.e = 'descente'; this.posee = null; } if (gs < 30 && !this.court) this.dire('arr', `Bienvenue à ${VILLE[v.vers]}. Restez assis, ceinture attachée, jusqu'à l'arrêt complet de l'avion.`); if (gs < .3 && f.park && f.eng.every(e => !e.on) && (a.hub.auPoste() || this.sansPoste())) this.debarque(); }
+    if (this.e === 'debarque') { const T = this.court ? 12 : 40; this.sorti = Math.min(1, this.sorti + dt / T); f.payload = lerp(v.charge, DATA[v.plane].div, this.sorti); if (this.sorti >= 1) { this.e = 'fini'; this.bilan(); } return; }
+    // confort des passagers : les secousses de l'air ne comptent pas, seul le pilotage est jugé
+    const air = !f.onGround, G = f.gLoad || 1; this.g += (G - this.g) * Math.min(1, h / .8); if (air) { if (Math.abs(d.bank) > 32) this.perd('Virages trop serrés', h * (Math.abs(d.bank) - 32) * .06); const q = Math.abs(this.g - 1) - .3; if (q > 0 && d.agl > 60) this.perd('Manœuvres brusques', h * q * 6); if (d.vs / FT * 60 < -3200) this.perd('Descente trop rapide', h * .12, 12); if (Math.abs(d.pitch) > 21) this.perd('Assiette trop forte', h * .3, 12); }
+    else { const dv = this.vit ? (this.vit - d.gs) / Math.max(h, .001) : 0; this.dv = lerp(this.dv || 0, dv, Math.min(1, h / .6)); if (this.dv > 3.6 && d.gs > 3) this.perd('Freinage brutal', h * 1.2, 15); if (gs > 34 && this.e === 'roulage' && !a.flat.onRunway(f.x, f.y) || gs > 45 && this.e === 'arrivee' && !a.flat.onRunway(f.x, f.y)) this.perd('Roulage trop rapide', h * .4, 12); } this.vit = air ? 0 : d.gs;
+    if (!this.ceint && !this.court && (alt < 9500 || a.wx.turb > 1.1)) this.perd('Consigne des ceintures éteinte au mauvais moment', h * .15, 10); if (this.ceint && !this.court && this.e === 'croisiere' && (a.wx.turb || 0) < .9 && (this.att = (this.att || 0) + h) > 420) this.perd('Passagers attachés toute la croisière', h * .02, 5);
+  }
+  sansPoste() { const R = this.a.trafic.R, B = this.a.byId.get(this.v.vers); return !R || R.A !== B || !this.a.hub.pour(R, this.v.plane).length; }
+  eta() { const f = this.a.f, d = DATA[this.v.plane]; return this.a.hour + this.reste() * 1.03 / (this.e === 'croisiere' ? Math.max(d.v * .6, f.d.gs / KT) : d.v) + (GROS(this.v.plane) ? .2 : .1); }
+  ferme() { if (this.e !== 'embarque') return; this.e = 'depart'; this.bord = 1; this.a.f.payload = this.v.charge; this.a.hub.depart = true; this.dire('portes', this.court ? null : 'Personnel de cabine, armement des toboggans et vérification de la porte opposée.'); this.a.ui.toast(this.a.hub.auPoste() && this.a.hub.taille(this.v.plane) < 3 ? 'Portes fermées. Demande le repoussage, démarre les moteurs, puis suis la ligne verte.' : 'Portes fermées. Démarre les moteurs, puis roule.', 0, 7000); }
+  debarque() { const a = this.a; this.e = 'debarque'; this.arr = a.hour; this.reste1 = a.f.fuel; a.hub.depart = false; a.ts = 1; this.dire('fin', this.court ? 'Arrivée. Les portes sont ouvertes.' : 'Personnel de cabine, désarmement des toboggans. Merci d\'avoir voyagé avec nous.'); }
+  pose(r) { this.posee = r; const f = Math.round(r.fpm); if (f > 260) this.perd('Atterrissage dur', (f - 260) * .07, 25); if (r.b) this.perd('Rebonds', r.b * 4, 12); this.a.ui.toast(`Posé à ${nf(f)} ft/min. ${this.a.byId.get(this.v.vers) === (r.ap || null) ? "Roule jusqu'à ton poste, serre le frein de parc et coupe les moteurs." : "Ce n'est pas le terrain prévu."}`, 0, 8000); if (r.ap && r.ap.id !== this.v.vers) this.ailleurs = r.ap.id; }
+
+  // avancer dans la croisière : l'avion suit sa route, l'heure et le carburant changent comme s'il avait volé
+  peutAvancer() { const f = this.a.f, ap = this.a.ap; if (!['montee', 'croisiere'].includes(this.e) || f.onGround) return 'Disponible en croisière'; if (!(ap.latOn && ap.lat === 'NAV' && ap.altOn)) return "Mets le pilote automatique sur la route et l'altitude"; if (Math.abs(f.d.vs) > 2.5) return "Attends d'être en palier"; if (this.tod() < 18) return 'La descente est proche'; return null; }
+  avance() {
+    const m = this.peutAvancer(), a = this.a, f = a.f, ap = a.ap; if (m) return a.ui.toast(m, 1); let r = (this.tod() - 9) * NM, x = f.x, y = f.y, hdg = f.d.hdg; const t = r / Math.max(60, f.d.gs), P = ap.plan; while (ap.wp < P.length) { const w = P[ap.wp], q = between(x, y, w.x, w.y); hdg = q.brg; if (q.d > r) { x = lerp(x, w.x, r / q.d); y = lerp(y, w.y, r / q.d); break; } r -= q.d; x = w.x; y = w.y; ap.wp++; }
+    const cas = f.d.cas, alt = f.pos.y, u = f.fuel - f.flow * t, S = { ab: a.ab }; f.placeInAir(x, y, alt, hdg, cas); f.fuel = Math.max(0, u); a.hour += t / 3600; a.ab = S.ab; ap.hdg = Math.round(hdg); a.ts = 1; a.pending = { air: 1 }; f.freeze = true; a.rep.clear(); this.e = 'croisiere'; a.ui.pk = null; $('panel').hidden = true; $('load').classList.remove('off'); a.prog('Avance dans la croisière…', 20); a.wait(9000).then(() => { $('load').classList.add('off'); a.ui.toast(`Il est ${hh(a.hour)}. Descente dans environ ${nf(Math.max(1, this.tod()))} NM.`, 0, 6000); });
+  }
+
+  // ---------- écran du vol ----------
+  texte() { const v = this.v; if (!this.on) return null; return this.e === 'embarque' ? this.bord < 1 ? `Embarquement : ${Math.round(v.pax * this.bord)} sur ${v.pax}` : `Embarquement terminé, départ à ${hh(v.std)}` : this.e === 'debarque' ? `Débarquement : ${Math.round(v.pax * this.sorti)} sur ${v.pax}` : null; }
+  retard() { const m = Math.round(((this.dep ?? this.a.hour) - this.v.std) * 60); return m; }
+  panneau() {
+    const a = this.a, E = { embarque: 'Embarquement', depart: 'Portes fermées, prêt au départ', roulage: 'Roulage vers la piste', montee: 'Montée', croisiere: 'Croisière', descente: 'Descente', arrivee: "Roulage vers le poste d'arrivée", debarque: 'Débarquement', fini: 'Vol terminé' };
+    const p = a.ui.panel(`<h2>${nomVol(this.v)}, ${VILLE[this.v.de]} vers ${VILLE[this.v.vers]}</h2><p id="lgE"></p><dl class="lg" id="lgL"></dl><div class="row" id="lgB"></div><h3>Vitesse du temps</h3><div class="row" style="margin-top:4px">${[1, 2, 4, 8].map(n => `<button data-ts="${n}">×${n}</button>`).join('')}</div>`, 'vol', () => {
+      const v = this.v, f = a.f, l = (t, q) => `<dt>${t}</dt><dd>${q}</dd>`; if (!$('lgE')) return; $('lgE').textContent = E[this.e] + (this.e === 'embarque' ? ` : ${Math.round(v.pax * this.bord)} sur ${v.pax}` : '') + '.'; const C = Object.keys(this.conf).sort((x, y) => this.conf[y] - this.conf[x])[0], vol = ['montee', 'croisiere', 'descente'].includes(this.e), us = this.f0 - f.fuel;
+      $('lgL').innerHTML = l('Heure', hh(a.hour) + ' UTC') + (this.dep === null ? l('Départ prévu', hh(v.std)) : l('Départ du poste', `${hh(this.dep)}, ${this.retard() > 0 ? this.retard() + ' min de retard' : "à l'heure"}`)) + l('Arrivée prévue', hh(v.sta) + (vol ? `, estimée ${hh(this.eta())}` : '')) + (vol ? l('Distance restante', nf(this.reste()) + ' NM') + (this.e !== 'descente' ? l('Début de descente', this.tod() > 0 ? 'dans ' + nf(this.tod()) + ' NM' : 'maintenant') : '') : '') + l('Carburant', `${nf(f.fuel)} kg, ${nf(us)} kg brûlés`) + l('Confort des passagers', `${this.confort()} sur 100${C && this.conf[C] > 1 ? '. ' + C : ''}`);
+      const B = []; if (this.e === 'embarque') B.push(['ferme', this.bord < 1 ? 'Embarquement en cours' : 'Fermer les portes', this.bord < 1]); if (!this.court && !['embarque', 'debarque', 'fini'].includes(this.e)) B.push(['ceint', this.ceint ? 'Éteindre la consigne des ceintures' : 'Allumer la consigne des ceintures']); if (this.e === 'montee' || this.e === 'croisiere') B.push(['avance', "Avancer jusqu'à la descente"]); if (this.e === 'arrivee' && f.d.gs < .3) B.push(['debarque', 'Débarquer ici']);
+      const s = B.join('|'); if (this.bs !== s || !$('lgB').children.length && B.length) { this.bs = s; $('lgB').innerHTML = B.map(([k, t, n]) => `<button data-b="${k}" ${n ? 'disabled' : ''}>${t}</button>`).join(''); } $('panel').querySelectorAll('[data-ts]').forEach(b => b.classList.toggle('on', +b.dataset.ts === a.ts));
+    }); if (!p) return; p.onclick = e => { const b = e.target.closest('button'), d = b && b.dataset; if (!d) return; if (d.ts) a.ts = +d.ts; if (d.b === 'ferme') { this.ferme(); a.ui.closePanel(); } if (d.b === 'ceint') this.ceint = !this.ceint; if (d.b === 'avance') this.avance(); if (d.b === 'debarque') { if (!a.hub.auPoste()) this.perd('Débarquement loin du poste', 12, 12); this.debarque(); a.ui.closePanel(); } a.ui.tick(); };
+  }
+
+  // ---------- bilan ----------
+  bilan() {
+    const a = this.a, v = this.v, ret = Math.round((this.arr - v.sta) * 60), rd = this.retard(), us = this.f0 - this.reste1, pr = v.etape + v.sol, ec = us - pr, at = a.atc.ecarts ? a.atc.ecarts.length : 0, conf = this.confort(), pon = clamp(100 - Math.max(0, ret - 5) * 3, 0, 100), car = clamp(100 - Math.max(0, ec / pr - .08) * 200, 0, 100), res = this.reste1 < v.reserve * .5; let note = conf * .5 + pon * .25 + car * .1 + clamp(100 - at * 12, 0, 100) * .15; if (this.ailleurs) note *= .5; if (res) note -= 10; note = Math.round(clamp(note - 5 * (a.rewound || 0), 0, 100));
+    const q = { n: v.num, plane: v.plane, de: v.de, vers: this.ailleurs || v.vers, pax: v.pax, note, ret, conf, car: Math.round(us), nm: Math.round(v.nm), h: Math.round((this.arr - this.dep) * 60), le: Date.now() }; this.fait = q; a.store.set('vols', [q, ...this.hist()].slice(0, 200)); const r = (t, w) => `<dt>${t}</dt><dd>${w}</dd>`, C = Object.entries(this.conf).filter(k => k[1] >= 1).sort((x, y) => y[1] - x[1]), min = m => m > 0 ? `${m} min de retard` : m < 0 ? `${-m} min d'avance` : "à l'heure";
+    this.file = []; $('toast').className = ''; a.ui.pk = null; const p = a.ui.panel(`<h2>${note > 88 ? 'Excellent vol' : note > 72 ? 'Bon vol' : note > 50 ? 'Vol correct' : 'Vol difficile pour les passagers'}</h2><p style="font-size:34px;color:var(--ink);margin:0 0 6px"><b>${note}</b> <small style="font-size:16px">points sur 100</small></p><dl class="lg">${r('Passagers transportés', v.pax)}${r('Départ', `${hh(this.dep)}, ${min(rd)}`)}${r('Arrivée au poste', `${hh(this.arr)}, ${min(ret)}`)}${r('Confort', conf + ' sur 100')}${this.posee ? r('Toucher', nf(this.posee.fpm) + ' ft/min') : ''}${r('Carburant brûlé', `${nf(us)} kg, prévu ${nf(pr)} kg`)}${r('Carburant restant', nf(this.reste1) + ' kg')}${r('Contrôle aérien', a.atc.bilan() || 'aucun écart')}</dl>${this.ailleurs ? "<p>Tu t'es posé sur un autre terrain que celui prévu.</p>" : ''}${res ? '<p>La réserve de carburant a été entamée.</p>' : ''}${C.length ? `<h3>Ce que les passagers ont remarqué</h3><ul class="lgu">${C.map(([k, n]) => `<li>${k} : ${Math.round(n)} point${n >= 1.5 ? 's' : ''} en moins</li>`).join('')}</ul>` : '<p>Aucun passager ne s\'est plaint.</p>'}<div class="row"><button data-z="suite" class="on">Vol suivant</button><button data-z="go">Rester dans l'avion</button><button data-z="home">Accueil</button></div>`, 'end');
+    p.onclick = e => { const b = e.target.closest('button'); if (!b) return; a.ui.pk = null; p.hidden = true; if (b.dataset.z === 'go') return; this.on = false; document.body.classList.remove('ligne'); if (b.dataset.z === 'suite') { a.ui.tab = 'ligne'; a.plan.plane = v.plane; if (this.bases(v.plane).includes(q.vers)) this.base[v.plane] = q.vers; } this.sel = null; a.preview(); a.ui.home(); };
+  }
+}

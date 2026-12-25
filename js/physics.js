@@ -32,7 +32,7 @@ export class Flight {
     this.stall = 0; this.overspeed = false; this.freeze = false;
     this.derive();
   }
-  get mass() { return this.s.empty + this.s.payload + this.fuel; }
+  get mass() { return this.s.empty + (this.payload ?? this.s.payload) + this.fuel; }
   get lat() { return (2 * Math.atan(Math.exp(this.y / 6378137)) - Math.PI / 2) * DEG; }
   get lon() { return this.x / 6378137 * DEG; }
 

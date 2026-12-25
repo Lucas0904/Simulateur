@@ -48,3 +48,7 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - Les ILS sont **générés** dans l'axe des pistes. Ce ne sont pas les fréquences ni les approches publiées.
 - La déclinaison magnétique est ignorée : les caps sont vrais.
 - Ne pas utiliser pour la navigation réelle ni pour la formation.
+
+## Vols de ligne (`js/ligne.js`)
+
+Programme, numéros de vol, horaires et passagers : inventés, sur des liaisons plausibles. Consommation : mesurée dans le simulateur pour chaque avion (kg par mille en croisière), puis 2 % de plus. Réserve finale de 30 minutes et marge de 5 % : usage courant ; dégagement compté à 80 NM. Masses par passager et par bagage, durées d'embarquement (raccourcies) et barème du confort : estimés.
