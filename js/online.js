@@ -5,6 +5,7 @@ import { PLANES } from './planes.js';
 import { Flight } from './physics.js';
 import { AircraftModel } from './aircraft3d.js';
 import { FG, FGAircraft, loadFG } from './fgmodel.js';
+import { brumer } from './brume.js';
 import { WX } from './content.js';
 import { Net, newCode, readCode, PROTO, MAX } from './net.js';
 
@@ -69,7 +70,7 @@ class Friend {
       // devant mon avion en vue extérieure : il passe dans la scène proche, pour bien le cacher
       const near = app.view !== 'cockpit' && app.phase === 'fly' && dc < 800 && dc < Math.hypot(cam.position.x, cam.position.y - me.pos.y, cam.position.z) + size, S = near ? scenes.near : scenes.world; if (this.root.parent !== S) S.add(this.root); this.root.position.set(X, near ? Y - me.pos.y : Y, Z); this.root.quaternion.copy(p.q);
       const f = this.f, r = p.r, m = p.m, on = !!(r[FL] & 2); f.x = p.x; f.y = p.y; f.pos.y = p.h; f.q.copy(p.q); f.vel.copy(p.v); f.flapPos = m(13); f.flap = Math.round(f.flapPos); f.gearPos = m(14); f.gear = f.gearPos > .5 ? 1 : 0; f.spoilPos = f.spoil = m(15); f.sf.e = m(16); f.sf.a = m(17); f.sf.r = f.in.yaw = m(18); f.ab = m(AB); f.onGround = p.g; f.wheels = p.g ? 3 : 0; f.reverse = r[FL] & 8 ? 1 : 0; f.fuel = f.s.fuel / 2; f.time += dt; for (const e of f.eng) { e.n = m(12); e.on = on; } FLAT.h = p.gnd; f.derive(); f.d.cas = p.cas; f.d.tas = p.v.length();
-      const still = r[FL] & 4 ? 0 : dt; if (fine) { M.night = app.sky.night; M.update(f, this.S, still, app.t, app.sky.night); } else M.update(f, still, app.t, app.sky.night); this.shadow(app, X, Z, p, size, scenes.world, clear);
+      const still = r[FL] & 4 ? 0 : dt; if (fine) { M.night = app.sky.night; M.update(f, this.S, still, app.t, app.sky.night); } else M.update(f, still, app.t, app.sky.night); for (const l of Object.values(M.L)) for (const o of l) o.material.opacity *= Math.sqrt(clear); this.shadow(app, X, Z, p, size, scenes.world, clear);
     } else if (this.sh) this.sh.visible = false;
     this.label(app, W, dc, clear);
   }
@@ -87,11 +88,12 @@ class Friend {
 const Q = new THREE.Quaternion(), W = new THREE.Vector3(), V = new THREE.Vector3(), ZZ = new THREE.Vector3(0, 0, 1), FLAT = { h: 0, height: () => FLAT.h, normal: (x, y, o) => o.set(0, 1, 0), dT: 0, qnh: 1013 };
 let bl; const blob = () => { if (bl) return bl; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.45, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return bl = new THREE.CanvasTexture(c); };
 
-// Matières éclairées par le monde extérieur : brume et rendu photo comme le reste du paysage.
+// Matières éclairées par le monde extérieur : brume, nappes et rendu photo comme le reste du paysage.
+// Dans la scène proche (devant mon avion), c'est le brouillard de cette scène, USE_FOG, qui prend le relais.
 function prepare(root, app) {
-  const U = app.terrain.uni, L = []; root.traverse(o => {
-    const m = o.material; if (!m || !m.isMeshStandardMaterial || m.userData.ami) return; m.userData.ami = 1; L.push(m); const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.envMapIntensity = .55;
-    m.onBeforeCompile = (q, r) => { old.call(m, q, r); q.uniforms.amiF = U.uFog; q.uniforms.amiC = U.uFogC; q.fragmentShader = 'uniform float amiF; uniform vec3 amiC;\n' + q.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(amiC, gl_FragColor.rgb, exp(-length(vViewPosition) * amiF));\n#include <photo>\n#include <tonemapping_fragment>'); }; m.customProgramCacheKey = () => key.call(m) + 'ami';
+  const L = []; root.traverse(o => {
+    const m = o.material; if (!m || !m.isMeshStandardMaterial || m.userData.ami) return; m.userData.ami = 1; L.push(m); m.envMapIntensity = .55; brumer(m, app.terrain.uni);
+    const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (q, r) => { old.call(m, q, r); q.fragmentShader = q.fragmentShader.replace(/\{ vec4 b_ = brume[^\n]*\n#include <photo>/, x => '\n#ifndef USE_FOG\n' + x + '\n#endif'); }; m.customProgramCacheKey = () => key.call(m) + 'ami';
   }); return L;
 }
 
