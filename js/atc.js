@@ -117,7 +117,7 @@ export class Atc {
 
   // ---------- trafic ----------
   avions() { // avions du trafic et amis en ligne, sous la même forme
-    const a = this.a, L = []; if (a.trafic && a.trafic.avions) L.push(...a.trafic.avions); if (a.online && a.online.F) for (const f of a.online.F.values()) if (f.pos && f.fly) { const v = f.pos.v; L.push({ id: 'ami-' + f.id, cs: { nom: f.name, num: '' }, type: f.plane, x: f.pos.x, y: f.pos.y, alt: f.pos.h, hdg: wrap360(Math.atan2(v.x, -v.z) / RAD), gs: Math.hypot(v.x, v.z), vs: v.y, sol: f.pos.g, ami: 1 }); } return L;
+    const a = this.a, L = []; if (a.trafic && a.trafic.avions) L.push(...(a.trafic.proches || a.trafic.avions)); if (a.online && a.online.F) for (const f of a.online.F.values()) if (f.pos && f.fly) { const v = f.pos.v; L.push({ id: 'ami-' + f.id, cs: { nom: f.name, num: '' }, type: f.plane, x: f.pos.x, y: f.pos.y, alt: f.pos.h, hdg: wrap360(Math.atan2(v.x, -v.z) / RAD), gs: Math.hypot(v.x, v.z), vs: v.y, sol: f.pos.g, ami: 1 }); } return L;
   }
   get vol() { return this.on && this.a.phase !== 'home'; } // le joueur est en vol, pas sur l'écran d'accueil
   heure() { const t = this.a.trafic && this.a.trafic.t; return typeof t === 'number' ? t : this.t || 0; }

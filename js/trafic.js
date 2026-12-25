@@ -1,10 +1,11 @@
-// Trafic : avions au parking, repoussage, roulage sur les vraies voies, décollages et arrivées, autour du terrain le plus proche.
+// Trafic : avions au parking, repoussage, roulage sur les vraies voies, décollages et arrivées, sur chaque terrain animé autour du joueur.
+// La flotte (flotte.js) garde tous les avions du départ à l'arrivée ; un terrain animé (Champ) ne fait que les prendre en charge près du sol.
 // Positions locales en mètres depuis le point de référence de l'aérodrome : X vers l'est, Z vers le sud.
 import * as THREE from '../vendor/three.module.min.js';
 import { PLANES } from './planes.js';
 import { brumer } from './brume.js';
 import { SHADE, SHADEF } from './scenery.js';
-import { threshold } from './airports.js';
+import { Flotte, LIGNES, seuil } from './flotte.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp, smooth, wrap180, wrap360, scaleAt } from './geo.js';
 
 const TAILLE = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], LIV = { a320: ['fs', 'hex', 'nor', 'cor'], a350: ['fs', 'hex', 'nor', 'cor'], falcon8x: ['a'], tbm930: ['a'], dr400: ['a', 'b', 'c'] };
@@ -61,49 +62,33 @@ export class Voie {
   pres(X, Z, s0 = 0, s1 = 1e9) { let b = 0, d = 1e12; for (let i = 0; i < this.n; i++) { if (this.S[i] < s0 || this.S[i] > s1) continue; const q = (this.X[i] - X) ** 2 + (this.Z[i] - Z) ** 2; if (q < d) { d = q; b = i; } } return [this.S[b], Math.sqrt(d)]; }
 }
 
-// destinations du trafic : aéroports français desservis par des lignes régulières
-const LIGNES = ['LFPG', 'LFPO', 'LFMN', 'LFBO', 'LFML', 'LFLL', 'LFBD', 'LFRS', 'LFMT', 'LFRB', 'LFSB', 'LFMP', 'LFBZ', 'LFKJ', 'LFKB', 'LFKC', 'LFKF', 'LFBP', 'LFTH', 'LFLC', 'LFRN', 'LFBT', 'LFQQ', 'LFST'];
-export class Trafic {
-  constructor(app) {
-    this.a = app; this.avions = []; this.R = null; this.cache = new Map(); this.g = new THREE.Group(); app.world.add(this.g); this.meshes = new Map(); this.n = 0; this.t = 0; this.on = app.set.trafic !== false; this.sun = app.terrain.uni;
-    this.shade = new THREE.ShaderMaterial({ uniforms: app.terrain.uni, side: THREE.DoubleSide, ...SHADE, vertexShader: `uniform float uCurve; uniform vec3 uSun; varying float vD; void main(){ vec4 o = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); float h = max(w.y - (o.y - BAS), 0.); w.xz -= uSun.xz / max(uSun.y, .16) * h; w.y = o.y - BAS + .1; vec2 d = w.xz - cameraPosition.xz; vD = length(d); w.y -= dot(d,d) * uCurve; vec4 v = viewMatrix * w; v.xyz *= .994; gl_Position = vD > 3200. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; }`, fragmentShader: SHADEF });
-  }
-  async donnees(A) { let r = this.cache.get(A.id); if (r === undefined) { this.cache.set(A.id, null); try { const q = await fetch(`data/aero/${A.id}.json`); r = q.ok ? new Reseau(A, await q.json()) : false; } catch (e) { r = false; setTimeout(() => this.cache.delete(A.id), 15000); } this.cache.set(A.id, r); } return r; }
+// Terrain animé : les avions au sol, en montée initiale et en finale autour d'un aérodrome
+export class Champ {
+  constructor(T, R) { this.T = T; this.a = T.a; this.R = R; this.fl = T.flotte; this.fixes = null; this.avions = []; this.reste = 0; this.actif = false; R.elev = R.A.elev; }
+  get t() { return this.T.t; }
 
-  // --- modèles
-  async modele(id) {
-    const M = this.meshes.get(id); if (M !== undefined) return M; this.meshes.set(id, null);
-    try {
-      const j = await (await fetch(`assets/trafic/${id}.json`)).json(), rs = await fetch(`assets/trafic/${id}.bin.gz`), b = await new Response(rs.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), geo = j.parts.map(p => { if (!p) return null; const g = new THREE.BufferGeometry(), P = new Uint16Array(b, p.p, p.n * 4), F = new Float32Array(p.n * 3); for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) F[i * 3 + k] = p.lo[k] + P[i * 4 + k] / 65535 * p.sz[k]; g.setAttribute('position', new THREE.BufferAttribute(F, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, p.nr, p.n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(b, p.uv, p.n * 2), 2, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, p.ix, p.i), 1)); return g; });
-      const [b0, b1, g0, g1] = geo, load = new THREE.TextureLoader(), max = 60, inst = (g, m) => { const q = new THREE.InstancedMesh(g, m, max); q.count = 0; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.g.add(q); return q; }, o = { liv: {} };
-      let m0; for (const l of LIV[id]) { const t = load.load(`assets/trafic/${id}-${l}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; const m = brumer(new THREE.MeshStandardMaterial({ map: t, roughness: .42, metalness: .05, side: THREE.DoubleSide }), this.a.terrain.uni); m0 = m0 || m; o.liv[l] = [inst(b0, m), inst(b1, m)]; } if (g0) o.train = [inst(g0, m0), inst(g1, m0)];
-      const sm = this.shade.clone(); sm.uniforms = this.a.terrain.uni; sm.defines = { BAS: D[id].bas.toFixed(3) }; o.ombre = inst(b1, sm); o.ombre.renderOrder = 3; this.meshes.set(id, o); return o;
-    } catch (e) { console.warn('trafic', id, e.message); return null; }
+  // --- réveil et sommeil, toujours loin du joueur sauf au début du vol
+  ouvre() {
+    const R = this.R, c = R.d.c, grand = ROLES[R.A.id], me = this.moi(), seed = this.a.poste; this.actif = true; this.loin = 0; R.res = {}; R.use.clear(); R.prox = { dep: {} }; for (const p of R.postes) { p.res = null; p.av = null; } const bon = p => p.nd >= 0 && !p.etroit && !(seed && p === seed.p) && !(me && Math.hypot(p.X - me.X, p.Z - me.Z) < 45); for (const a of this.fixes || []) if (bon(a.poste)) a.poste.av = a; this.avions = this.fixes = (this.fixes || []).filter(a => a.poste.av === a);
+    this.avions = [...this.fixes]; const mes = this.fl.L.filter(a => a.phase === 'parking' && a.lieu === R.A.id && !a.champ); for (const a of mes) if (this.gare(a) && !a.dest) a.pret = Math.min(a.pret, this.t + Math.random() * 1500);
+    if (!this.garni) { this.garni = 1; for (const p of R.postes) { if (p.av || !bon(p) || Math.random() > (grand ? .58 : c ? .42 : .5)) continue; if (R.postes.filter(q => q.k === p.k && !q.av && bon(q)).length <= this.fl.L.filter(a => a.k === p.k && !a.champ && (a.base === R.A.id && !c || a.vers === R.A.id && a.eta)).length) continue; const id = TAILLE[p.k], a = this.T.neuf(id); a.fixe = true; a.champ = this; a.ap = R.A.id; this.installe(a, p); this.fixes.push(a); this.avions.push(a); } }
+    if (c) for (const r of this.enService().dep) for (let i = 0; i < (grand ? 3 : 1); i++) { const L = this.prets(true); if (L.length) { const a = alea(L); a.rwy = r; a.go = 5 + i * 55 + Math.random() * 30; } }
   }
-
-  // --- terrain actif
-  terrain() {
-    const f = this.a.f, L = this.a.apv.near || []; let b = null, d = 1e12; for (const A of L) { const q = ((A.x - f.x) ** 2 + (A.y - f.y) ** 2) * scaleAt(f.y) ** 2 / (A.size === 2 ? 5 : A.size === 1 ? 1.6 : 1); if (q < d && A.rw.some(r => r.surf === 'H')) { d = q; b = A; } } return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
+  ferme() { // le joueur est loin : la flotte reprend ses avions là où ils sont
+    this.actif = false; const F = this.fl, A = this.R.A; for (const a of this.avions) { if (a.fixe) continue; const ph = a.phase, pret = a.pret - this.t; this.lache(a); this.rend(a); a.champ = null; a.sol = undefined; if (/arrivee|finale/.test(ph)) F.rejoint(a, A); else if (ph === 'depart') F.reprend(a, F.ap(a.vers)); else { a.lieu = A.id; F.gare(a, ph === 'parking' ? Math.max(0, pret) : /degage|atterrissage/.test(ph) ? 2400 : 30); } } this.avions = [...this.fixes]; this.R.use.clear();
   }
-  vide() { this.avions = []; if (this.R) for (const p of this.R.postes) p.av = null; if (this.R) this.R.use.clear(); this.R = null; }
-  async ouvre(A) { if (this.att === A) return; this.att = A; const R = await this.donnees(A); if (this.att !== A) return; this.att = null; if (!R) { this.sans = A; return; } this.vide(); this.R = R; this.peuple(); }
-  peuple() {
-    const R = this.R, c = R.d.c, grand = ROLES[R.A.id], me = this.moi(), seed = this.a.poste; let n = 0; R.elev = R.A.elev; R.prox = { arr: {}, dep: {} };
-    for (const p of R.postes) { if (p.nd < 0 || p.nd === undefined || p.etroit || seed && p === seed.p || me && Math.hypot(p.X - me.X, p.Z - me.Z) < 45) continue; if (Math.random() > (grand ? .74 : c ? .55 : .6)) continue; this.gare(p, p.k); n++; }
-    const P = this.enService(); if (c) { for (const r of P.dep) for (let i = 0; i < (grand ? 3 : 1); i++) { const L = this.avions.filter(a => a.phase === 'parking' && a.k < 2 && !a.rwy); if (L.length) { const a = alea(L); a.rwy = r; a.go = 5 + i * 55 + Math.random() * 30; } } for (const r of P.arr) for (const nm of grand ? [3.2, 7.5] : [5]) this.arrivee(r, nm); }
+  installe(a, p) { const d = D[a.type]; p.av = a; a.poste = p; a.cache = false; a.phase = 'parking'; a.hdg = p.h; a.X = p.X - Math.sin(p.h * RAD) * d.nez; a.Z = p.Z + Math.cos(p.h * RAD) * d.nez; a.gs = a.vs = a.pitch = a.bank = 0; a.rwy = null; a.go = 0; a.sol = undefined; a.th = 0; this.pose(a); }
+  gare(a) { const q = this.posteLibre(null, a.type); if (!q) return false; a.champ = this; a.ap = this.R.A.id; this.avions.push(a); this.installe(a, q.p); return true; }
+  degage(id) { // terrain plein : un avion de décor garé hors de vue laisse sa place
+    const f = this.a.f, k = TAILLE.indexOf(id), v = this.fixes.find(a => a.k === k && Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y) > 8000); if (!v) return null; v.poste.av = null; this.fixes.splice(this.fixes.indexOf(v), 1); this.avions.splice(this.avions.indexOf(v), 1); return this.posteLibre(null, id);
   }
-  neuf(id, liv) { const k = TAILLE.indexOf(id), c = CIE[liv], num = 100 + Math.floor(Math.random() * 8900), let4 = () => 'F-' + (k > 2 ? alea(['G', 'H', 'B']) : 'H') + [0, 0, 0].map(() => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)]).join(''); const a = { id: 'T' + ++this.n, cs: c && k < 2 ? c[1] + ' ' + num : let4(), ind: c && k < 2 ? c[0] + num : '', type: id, nomType: PLANES[id].short, liv, k, X: 0, Z: 0, x: 0, y: 0, alt: 0, hdg: 0, pitch: 0, bank: 0, gs: 0, vs: 0, train: 1, phase: 'parking', ap: this.R.A.id, rwy: null, de: null, vers: null }; this.avions.push(a); this.modele(id); return a; }
-  gare(p, k) { const id = TAILLE[k], a = this.neuf(id, alea(LIV[id])); a.poste = p; p.av = a; a.hdg = p.h; a.X = p.X - Math.sin(p.h * RAD) * D[id].nez; a.Z = p.Z + Math.cos(p.h * RAD) * D[id].nez; a.de = alea(this.villes()); a.vers = null; this.pose(a); return a; }
-  villes() { return this.vl || (this.vl = LIGNES.filter(id => this.a.aps.some(A => A.id === id))); }
+  prets(tous) { return this.avions.filter(a => !a.fixe && a.phase === 'parking' && !a.rwy && (tous || this.t >= a.pret)); }
+  quitte(a) { a.champ = null; a.sol = undefined; this.rend(a); const i = this.avions.indexOf(a); if (i >= 0) this.avions.splice(i, 1); }
+  moi() { const f = this.a.f; if (!f || this.a.phase !== 'fly') return null; const [X, Z] = this.R.loc(f.x, f.y); return { X, Z, hdg: f.d.hdg, gs: f.d.gs, sol: f.onGround, agl: f.d.agl, k: Math.max(0, ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400', 'rafale'].indexOf(f.s.id)), L: f.s.L, b: f.s.b, moi: true, type: f.s.id }; }
 
   // --- pistes en service
-  enService(R = this.R) {
-    const A = R.A, q = this.a.atc && this.a.atc.pistes && this.a.atc.pistes(A.id); if (q && q.arr && q.arr.length && q.dep && q.dep.length) return { arr: [...q.arr], dep: [...q.dep] };
-    const w = this.a.wx.w, face = n => Math.cos(((parseInt(n) || 0) * 10 - w[0]) * RAD) * w[1]; const ro = ROLES[A.id]; if (ro) return face(ro[1].arr[0]) > 5 ? ro[1] : ro[0];
-    const L = A.rw.filter(r => r.surf === 'H').sort((a, b) => b.len - a.len)[0], n = face(L.he) > face(L.le) ? L.he : L.le; return { arr: [n], dep: [n] };
-  }
-  piste(nom) { const A = this.R.A; for (let i = 0; i < A.rw.length; i++) { const r = A.rw[i], e = r.le === nom ? 0 : r.he === nom ? 1 : -1; if (e >= 0) { const t = threshold(r, e), [X, Z] = this.R.loc(t.sx, t.sy); return { i, r, e, t, X, Z, h: t.hdg, sx: Math.sin(t.hdg * RAD), sz: -Math.cos(t.hdg * RAD), dec: e ? r.d1 : r.d0, len: r.len, nom }; } } return null; }
-  moi() { const f = this.a.f; if (!f || this.a.phase !== 'fly' || !this.R) return null; const [X, Z] = this.R.loc(f.x, f.y); return { X, Z, hdg: f.d.hdg, gs: f.d.gs, sol: f.onGround, agl: f.d.agl, k: Math.max(0, ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400', 'rafale'].indexOf(f.s.id)), L: f.s.L, b: f.s.b, moi: true, type: f.s.id }; }
+  enService() { return this.T.service(this.R.A); }
+  piste(nom) { return seuil(this.R.A, nom); }
   axe(P, X, Z) { const dx = X - P.X, dz = Z - P.Z; return [dx * P.sx + dz * P.sz, dx * -P.sz + dz * P.sx]; } // le long depuis le début, écart
   libre(i, sauf, court, marge = 62) { // piste sans personne dessus ni en courte finale
     const rs = this.R.res[i]; if (rs && rs.L.size && !rs.L.has(sauf) && !(rs.tr && marge === 45)) return false; const A = this.R.A.rw[i]; const P = this.piste(A.le), t = P.r.w / 2 + 28; for (const a of [...this.avions, this.moi()]) { if (!a || a === sauf || a.phase === 'parking') continue; const [u, v] = this.axe(P, a.X, a.Z), h = a.moi ? a.agl : a.alt - this.R.elev; if (Math.abs(v) < t && u > -60 && u < P.len + 60 && h < 90 && !(court && a.phase === 'decollage' && a.gs > 45)) return false; if (Math.abs(v) < 160 && h > 5 && h < 900 && a.gs > 20) { const s = Math.cos((a.hdg - P.h) * RAD), dist = s > 0 ? -u : u - P.len; if (Math.abs(s) > .8 && dist > 0 && dist < a.gs * (court ? 38 : marge)) return false; } } return true;
@@ -126,19 +111,18 @@ export class Trafic {
   roule(a, pts, fin) { a.voie = new Voie(pts, a.k > 2 ? 7 : 10.5, fin); a.s = 0; a.stops = []; const R = this.R, H = a.N ? R.arretsDe(a.N) : []; for (const h of H) { const [s, d] = a.voie.pres(h.X, h.Z); if (d < 25) a.stops.push({ s: Math.max(0, s - 2), h, ok: false }); } if (a.phase !== 'atterrissage' && a.rwy) { const P = this.piste(a.rwy); if (!a.stops.some(x => x.h.rw === P.i && x.s > a.voie.L - 700)) for (let s = Math.max(0, a.voie.L - 700); s < a.voie.L; s += 5) { const p = a.voie.en(s); if (Math.abs(this.axe(P, p[0], p[1])[1]) < P.r.w / 2 + 62) { a.stops.push({ s: Math.max(0, s - 4), h: { rw: P.i, ref: '' }, ok: false }); break; } } } a.stops.sort((x, y) => x.s - y.s); }
 
   // --- arrivée
-  posteLibre(ap, type) { const R = this.R; if (!R || ap && (ap.id || ap) !== R.A.id) return null; const k = Math.max(0, TAILLE.indexOf(type === 'rafale' ? 'tbm930' : type)), L = R.postes.filter(p => !p.av && !p.res && p.nd >= 0 && !p.etroit && p.k === k && !(this.a.poste && this.a.poste.p === p)); const p = L.length ? alea(L) : R.postes.find(p => !p.av && !p.res && p.nd >= 0 && !p.etroit && p.k <= k); if (!p) return null; const [x, y] = R.merc(p.X, p.Z); return { nom: p.nom, x, y, hdg: p.h, p }; }
-  arrivee(rwy, nm) {
-    const R = this.R, P = this.piste(rwy); if (!P) return null; const me = this.moi(); if (me && !me.sol && me.agl < 2200) { const [u, v] = this.axe(P, me.X, me.Z); if (Math.abs(v) < 3500 && u < 0 && u > -26000 && Math.cos((me.hdg - P.h) * RAD) > .5 && Math.abs(-u - nm * NM) < 7500) return null; }
-    const id = R.d.c ? Math.random() < (ROLES[R.A.id] ? .22 : .05) ? 'a350' : 'a320' : alea(['dr400', 'dr400', 'tbm930']), q = this.posteLibre(null, id); if (!q || D[id].jet && P.len < 1500) return null; const lib = R.acces.filter(x => x.rw === P.i).map(x => ({ x, u: P.e ? P.len - x.u : x.u })), need = P.dec + (id === 'dr400' ? 350 : id === 'tbm930' ? 600 : 1450); let N = null, ex = null;
-    for (const x of [...lib.filter(x => x.u > need).sort((a, b) => a.u - b.u).slice(0, 5), ...lib.filter(x => x.u > need * .6 && x.u <= need).sort((a, b) => b.u - a.u).slice(0, 2)]) { N = R.chemin(x.x.nd, q.p.nd, P.h, P.i); if (N) { ex = x; break; } } if (!N) return null;
-    const a = this.neuf(id, alea(LIV[id])); q.p.res = a; a.but = q.p; a.N = N; a.rwy = rwy; a.de = alea(this.villes().filter(v => v !== R.A.id)); a.vers = R.A.id; a.phase = nm > 4 ? 'arrivee' : 'finale'; a.P = P; a.ex = ex.u; a.u = P.dec + 330 - nm * NM; a.train = nm > 6 ? 0 : 1; a.gs = lerp(D[id].vref, D[id].vref * 1.35, smooth(3, 8, nm)); this.finale(a, 0); this.pose(a); return a;
+  posteLibre(ap, type) { const R = this.R; const k = Math.max(0, TAILLE.indexOf(type === 'rafale' ? 'tbm930' : type)), L = R.postes.filter(p => !p.av && !p.res && !p.perdu && p.nd >= 0 && !p.etroit && p.k === k && !(this.a.poste && this.a.poste.p === p)); const p = L.length ? alea(L) : R.postes.find(p => !p.av && !p.res && !p.perdu && p.nd >= 0 && !p.etroit && p.k <= k); if (!p) return null; const [x, y] = R.merc(p.X, p.Z); return { nom: p.nom, x, y, hdg: p.h, p }; }
+  prend(a) { // avion de la flotte établi en finale : poste et sortie de piste réservés ; rend faux si le terrain est plein
+    const R = this.R, P = this.piste(a.rwy2), id = a.type; if (!P) return false; const lib = R.acces.filter(x => x.rw === P.i).map(x => ({ x, u: P.e ? P.len - x.u : x.u })), need = P.dec + (id === 'dr400' ? 350 : id === 'tbm930' ? 600 : 1450), choix = [...lib.filter(x => x.u > need).sort((a, b) => a.u - b.u).slice(0, 5), ...lib.filter(x => x.u > need * .6 && x.u <= need).sort((a, b) => b.u - a.u).slice(0, 2)], reste = lib.filter(x => x.u > need * .6 && !choix.includes(x)).sort((a, b) => a.u - b.u); let N = null, ex = null, q = null;
+    for (let k = 0; k < 6 && !N; k++) { q = this.posteLibre(null, id) || this.degage(id); if (!q) return false; for (const x of choix) { N = R.chemin(x.x.nd, q.p.nd, P.h, P.i); if (N) { ex = x; break; } } if (!N) for (const x of [...choix, ...reste]) { N = R.chemin(x.x.nd, q.p.nd, undefined, P.i); if (N) { ex = x; break; } } if (!N) q.p.perdu = 1; } if (!N) return false;
+    q.p.res = a; a.but = q.p; a.N = N; a.rwy = a.rwy2; a.ap = R.A.id; a.P = P; a.ex = ex.u; a.champ = this; a.poste = null; a.remise = 0; a.frein = 0; [a.X, a.Z] = R.loc(a.x, a.y); a.u = this.axe(P, a.X, a.Z)[0]; a.sol = undefined; a.passe = this.T.fr; this.avions.push(a); return true;
   }
   finale(a, dt) {
     const P = a.P, d = D[a.type]; a.u += a.gs * dt; const rest = P.dec + 330 - a.u, nm = rest / NM; a.gs += clamp(lerp(d.vref, d.vref * 1.35, smooth(3, 8, nm)) - a.gs, -.8 * dt, .8 * dt); if (nm < 6) a.train = Math.min(1, a.train + dt / 8); if (nm < 4) a.phase = 'finale'; const elev = P.t.elev; let h = rest > 260 ? rest * Math.tan(3 * RAD) : 0; const fl = 13.6; if (rest <= 260) h = Math.max(0, fl * (clamp(rest, 0, 260) / 260) ** 1.6);
-    a.X = P.X + P.sx * a.u; a.Z = P.Z + P.sz * a.u; a.hdg = P.h; a.vs = -a.gs * Math.tan(3 * RAD) * (rest > 260 ? 1 : .3); a.pitch = lerp(3, 5.5, smooth(300, 40, rest)); a.bank = Math.sin(this.t * .5 + this.n) * .8 * smooth(0, 800, rest); a.alt = elev + h + d.bas; a.roulis = 0;
-    if (dt && rest < 1500 && rest > 600 && !this.libre(P.i, a, true)) { a.phase = 'depart'; a.remise = 1; a.vz = 0; a.P = P; this.lache(a); return; } if (rest <= 0) { a.phase = 'atterrissage'; a.y0 = a.pitch; }
+    a.X = P.X + P.sx * a.u; a.Z = P.Z + P.sz * a.u; a.hdg = P.h; a.vs = -a.gs * Math.tan(3 * RAD) * (rest > 260 ? 1 : .3); a.pitch += clamp(lerp(3, 5.5, smooth(300, 40, rest)) - a.pitch, -2 * dt, 2 * dt); a.bank += clamp(Math.sin(this.t * .5 + a.f0 * 6) * .8 * smooth(0, 800, rest) - a.bank, -dt, dt); a.alt = elev + h + d.bas; a.roulis = 0;
+    if (dt && rest < 1500 && rest > 600 && !this.libre(P.i, a, true)) { a.phase = 'depart'; a.remise = 1; a.hdg = P.h; a.vz = 0; a.P = P; this.lache(a); return; } if (rest <= 0) { a.phase = 'atterrissage';  }
   }
-  lache(a) { if (a.N) this.occupe(a.N, 0); if (a.but) a.but.res = null; }
+  lache(a) { if (a.but) a.but.res = null; a.but = null; a.N = null; }
   deroule(a, dt) { // roulage à l'atterrissage puis sortie de piste
     const P = a.P, d = D[a.type], R = this.R, reste = a.ex - 70 - a.u; a.pitch = Math.max(0, a.pitch - dt * 1.6); a.vs = 0; const v = 11, dec = clamp((a.gs ** 2 - v * v) / (2 * Math.max(10, reste)), .15, 3.2); a.gs = Math.max(v, a.gs - dec * dt); a.u += a.gs * dt; a.X = P.X + P.sx * a.u; a.Z = P.Z + P.sz * a.u; a.hdg = P.h; a.vy = undefined; a.frein = 1;
     if (a.u >= a.ex - 72) { const c = u => [P.X + P.sx * u, P.Z + P.sz * u], p = a.but, no = a.u + d.nez; this.occupe(a.N, 1); this.roule(a, [c(no), c(Math.max(no + 6, a.ex - 25)), ...a.N.map(i => [R.X[i], R.Z[i]]), [p.X - Math.sin(p.h * RAD) * 30, p.Z + Math.cos(p.h * RAD) * 30], [p.X, p.Z]].filter((q, i, L) => i < 2 || i >= L.length - 2 || Math.hypot(q[0] - p.X, q[1] - p.Z) > 24), 0); a.stops = a.stops.filter(x => x.h.rw !== P.i || x.s > 400); a.phase = 'degage'; a.frein = 0; }
@@ -149,14 +133,14 @@ export class Trafic {
     const v = a.voie, d = D[a.type]; let vt = v.en(a.s)[2]; const st = a.stops && a.stops.find(x => !x.ok && x.s >= a.s - 3); a.attend = null;
     if (st) { const r = st.s - a.s; const ali = a.rwy && this.pisteDe(a.rwy) === st.h.rw && a.phase !== 'degage'; if (r < 45) a.w0 = a.w0 ?? this.t; if (r < 130 && this.permis(a, ali ? 'aligner' : 'traverser', () => this.libre(st.h.rw, a, false, ali ? 95 : 45) && !(ali && this.avions.some(o => o !== a && o.veut === st.h.rw && this.t - o.w0 > 25)))) { if (r < 60) { st.ok = true; a.veut = a.w0 = undefined; const Q = this.R.res[st.h.rw] = this.R.res[st.h.rw] || { L: new Set() }; if (!Q.L.size) Q.tr = !ali; Q.L.add(a); a.res = { i: st.h.rw, s: st.s }; if (a.rwy && this.pisteDe(a.rwy) === st.h.rw && a.phase !== 'degage') a.phase = 'aligne'; } } else vt = Math.min(vt, r < 1.5 ? 0 : Math.sqrt(2 * .5 * Math.max(0, r - 1))); if (!st.ok && r < 45 && !ali) a.veut = st.h.rw; if (r < 3) a.attend = st.h; }
     if (a.res && a.phase !== 'aligne') { const P = this.piste(this.R.A.rw[a.res.i].le); if (a.s > a.res.s + 60 && Math.abs(this.axe(P, a.X, a.Z)[1]) > P.r.w / 2 + d.L * .6 || a.s > a.res.s + 500) this.rend(a); }
-    if (this.t > (a.vu || 0)) { a.vu = this.t + .3; a.bl = this.bouche(a); } if (a.bl) { vt = 0; a.bt = (a.bt || 0) + dt; if (a.bt > 25) { a.bt = 0; let o = a.bl, k = 0; while (o && o !== a && k++ < 12) o = o.bl; if (o === a) a.pas = this.t + 25; } } else a.bt = 0; vt = Math.max(vt, a.attend || a.bl ? 0 : a.s < v.L - 1 ? .8 : 0);
+    if (this.t > (a.vu || 0)) { a.vu = this.t + .3; a.bl = this.bouche(a); } if (a.bl) { vt = 0; a.bt = (a.bt || 0) + dt; if (a.bt > 25) { a.bt = 0; let o = a.bl, k = 0; while (o && o !== a && k++ < 12) o = o.bl; if (o === a) a.pas = this.t + 25; if (a.bl.moi && a.bl.gs < .3 && (a.bm = (a.bm || 0) + 25) >= 100) { a.bm = 0; a.pas = this.t + 40; } } } else a.bt = 0; vt = Math.max(vt, a.attend || a.bl ? 0 : a.s < v.L - 1 ? .8 : 0);
     a.gs += clamp(vt - a.gs, -(a.bl ? 1.6 : .9) * dt, .45 * dt); a.gs = Math.max(0, a.gs); a.s = Math.min(v.L, a.s + a.gs * dt); const [nx, nzz] = v.en(a.s); this.suit(a, nx, nzz, d); a.vs = 0; a.pitch = 0; return a.s >= v.L - .4;
   }
   rend(a) { if (a.res && this.R.res[a.res.i]) this.R.res[a.res.i].L.delete(a); a.res = null; }
   suit(a, nx, nzz, d) { const h = a.hdg * RAD; let mx = a.X - Math.sin(h) * d.roues, mz = a.Z + Math.cos(h) * d.roues; const dx = nx - mx, dz = nzz - mz, l = Math.hypot(dx, dz) || 1; mx = nx - dx / l * d.wb; mz = nzz - dz / l * d.wb; a.hdg = wrap360(a.hdg + clamp(wrap180(Math.atan2(dx, -dz) * DEG - a.hdg), -4, 4)); a.X = mx + dx / l * d.roues; a.Z = mz + dz / l * d.roues; }
   recule(a, dt) { const v = a.voie, d = D[a.type]; const vt = Math.min(1.9, v.en(a.s)[2]); if (this.t > (a.vu || 0)) { a.vu = this.t + .4; a.bl = this.bouche(a, 1); } a.gs += clamp((a.bl ? 0 : Math.max(vt, .3)) - a.gs, -.8 * dt, .3 * dt); a.s = Math.min(v.L, a.s + a.gs * dt); const [mx, mz] = v.en(a.s), h = a.hdg * RAD; const nx = a.X + Math.sin(h) * d.nez, nzz = a.Z - Math.cos(h) * d.nez, dx = nx - mx, dz = nzz - mz, l = Math.hypot(dx, dz) || 1; a.hdg = wrap360(Math.atan2(dx, -dz) * DEG); a.X = mx + dx / l * d.roues; a.Z = mz + dz / l * d.roues; return a.s >= v.L - .3; }
   bouche(a, arriere) { // un avion gêne-t-il sur les prochains mètres ?
-    if (this.t < (a.pas || 0)) return null; const v = a.voie, d = D[a.type], me = this.moi(), dist = 28 + a.gs * a.gs / 1.4, P = []; for (let s = 6; s <= dist + 26; s += 9) if (a.s + s < v.L + 30) P.push(v.en(a.s + s + (arriere ? d.wb * .4 : d.L * .1)));
+    if (this.t < (a.pas || 0)) return null; const v = a.voie, d = D[a.type], me = this.a.hub && !this.a.hub.push && this.a.hub.auPoste && this.a.f.onGround && this.a.hub.auPoste() ? null : this.moi(), dist = 28 + a.gs * a.gs / 1.4, P = []; for (let s = 6; s <= dist + 26; s += 9) if (a.s + s < v.L + 30) P.push(v.en(a.s + s + (arriere ? d.wb * .4 : d.L * .1)));
     for (const o of [...this.avions, me]) { if (!o || o === a || o.phase === 'parking' || !o.moi && (o.alt - this.R.elev > 60 || o.phase === 'decollage')) continue; if (o.moi && !o.sol) continue; const od = o.moi ? { L: o.L, b: o.b } : D[o.type]; if (Math.hypot(o.X - a.X, o.Z - a.Z) > dist + 95) continue; const h = o.hdg * RAD, sx = Math.sin(h), cz = -Math.cos(h); for (const e of [-.36, 0, .36]) { const X = o.X + sx * od.L * e, Z = o.Z + cz * od.L * e, r = (e ? 9 : od.b * .42) + d.b * .36; for (const p of P) if ((p[0] - X) ** 2 + (p[1] - Z) ** 2 < r * r) { const de = Math.cos(a.hdg * RAD) * -(o.Z - a.Z) + Math.sin(a.hdg * RAD) * (o.X - a.X); if (arriere ? de < 0 : de > 0) return o; } } } return null;
   }
   pisteDe(nom) { const P = this.piste(nom); return P ? P.i : -1; }
@@ -164,46 +148,111 @@ export class Trafic {
   etape(a, dt) {
     const d = D[a.type], R = this.R;
     switch (a.phase) {
-      case 'parking': if (a.rwy && (a.go -= dt) < 0) { if (!a.N && !this.depart(a)) { a.rwy = null; a.go = 0; return; } if (!this.permis(a, 'repousser', () => true)) { a.go = 6; return; } a.vers = a.vers || alea(this.villes().filter(v => v !== R.A.id)); a.de = R.A.id; if (a.rec) { const h = a.hdg * RAD, m = [a.X - Math.sin(h) * d.roues, a.Z + Math.cos(h) * d.roues], b = d.wb + 26, pts = [m, ...a.rec.slice(1).filter(q => (q[0] - m[0]) * -Math.sin(h) + (q[1] - m[1]) * Math.cos(h) > 6 || 0)]; if (pts.length < 2) pts.push([m[0] - Math.sin(h) * b, m[1] + Math.cos(h) * b]); a.voie = new Voie(pts, 1.9, 0); a.s = 0; a.vu = 0; if (this.bouche(a, 1)) { a.go = 8; return; } a.phase = 'repoussage'; } else { this.roule(a, a.route, 0); a.phase = 'roulage'; } if (a.poste) { a.poste.av = null; a.quitte = a.poste; } } break;
+      case 'parking': if (a.rwy && (a.go -= dt) < 0) { if (!a.N && !this.depart(a)) { a.rwy = null; a.go = 0; return; } if (!this.permis(a, 'repousser', () => true)) { a.go = 6; return; } a.vers = this.fl.destine(a); a.de = R.A.id; if (a.rec) { const h = a.hdg * RAD, m = [a.X - Math.sin(h) * d.roues, a.Z + Math.cos(h) * d.roues], b = d.wb + 26, pts = [m, ...a.rec.slice(1).filter(q => (q[0] - m[0]) * -Math.sin(h) + (q[1] - m[1]) * Math.cos(h) > 6 || 0)]; if (pts.length < 2) pts.push([m[0] - Math.sin(h) * b, m[1] + Math.cos(h) * b]); a.voie = new Voie(pts, 1.9, 0); a.s = 0; a.vu = 0; if (this.bouche(a, 1)) { a.go = 8; return; } a.phase = 'repoussage'; } else { this.roule(a, a.route, 0); a.phase = 'roulage'; } if (a.poste) { a.poste.av = null; a.quitte = a.poste; } } break;
       case 'repoussage': if (this.recule(a, dt)) { a.gs = 0; a.tr = (a.tr || 0) + dt; if (a.tr > 14 && this.permis(a, 'rouler', () => true)) { const h = a.hdg * RAD, n = [a.X + Math.sin(h) * d.nez, a.Z - Math.cos(h) * d.nez], [, ...rest] = a.route; let k = 0; while (k < rest.length - 3 && (rest[k][0] - n[0]) * Math.sin(h) - (rest[k][1] - n[1]) * Math.cos(h) < 4 && Math.hypot(rest[k][0] - n[0], rest[k][1] - n[1]) < 45) k++; this.roule(a, [n, ...rest.slice(k)], 0); a.phase = 'roulage'; } } break;
       case 'roulage': case 'attente': case 'aligne': { const fin = this.avance(a, dt); if (a.phase !== 'aligne') a.phase = a.attend ? 'attente' : 'roulage'; if (fin) { const P = this.piste(a.rwy); if (!this.surPiste(a, P)) { a.phase = 'aligne'; } if (this.permis(a, 'decoller', () => this.libre(P.i, a, true)) && (a.tr2 = (a.tr2 || 0) + dt) > 4) { a.phase = 'decollage'; a.P = P; const [u] = this.axe(P, a.X, a.Z); a.u = u; a.e0 = this.axe(P, a.X, a.Z)[1]; a.vz = 0; this.occupe(a.N, -1); a.N = null; } } break; }
       case 'decollage': case 'depart': this.vole(a, dt); break;
       case 'arrivee': case 'finale': this.finale(a, dt); break;
       case 'atterrissage': this.deroule(a, dt); break;
-      case 'degage': if (this.avance(a, dt)) { a.gs = 0; a.phase = 'parking'; const p = a.but; p.res = null; p.av = a; a.poste = p; a.but = null; this.occupe(a.N, -1); a.N = null; a.rwy = null; a.go = 0; a.vers = null; } break;
+      case 'degage': if (this.avance(a, dt)) { a.gs = 0; a.phase = 'parking'; const p = a.but; p.res = null; p.av = a; a.poste = p; a.but = null; this.occupe(a.N, -1); a.N = null; a.rwy = null; a.go = 0; a.lieu = R.A.id; a.eta = null; a.pret = this.t + (a.dest ? 2000 + Math.random() * 1800 : 1500 + Math.random() * 4500); } break;
     }
   }
   surPiste(a, P) { return P && Math.abs(this.axe(P, a.X, a.Z)[1]) < 30; }
-  vole(a, dt) { // accélération, rotation, montée, puis virage de départ
+  vole(a, dt) { // accélération, rotation, montée dans l'axe
     const P = a.P, d = D[a.type], lourd = a.type === 'a350'; const acc = a.remise ? 1.2 : { a350: 1.9, a320: 2.1, falcon8x: 2.6, tbm930: 2.4, dr400: 1.5 }[a.type], vmax = d.vr * (a.type === 'dr400' ? 1.25 : 1.28); a.gs = Math.min(vmax, a.gs + acc * dt * (a.vz > 1 ? .45 : 1)); const elev = P.t.elev;
     if (a.gs > d.vr || a.remise) { const vz = { a350: 11, a320: 13, falcon8x: 16, tbm930: 8, dr400: 3.6 }[a.type]; a.pitch = Math.min(a.pitch + 2.6 * dt, d.jet ? 14 : 8); if (a.pitch > 6 || !d.jet && a.pitch > 4) a.vz = Math.min(vz, (a.vz || 0) + 2.4 * dt); }
-    a.vs = a.vz || 0; const sol = !a.vz && !a.remise; if (a.cap === undefined) { a.cap = P.h; a.but2 = P.h + (Math.random() < .5 ? -1 : 1) * (15 + Math.random() * 70); } if (sol) { a.e0 = (a.e0 || 0) * Math.exp(-dt * .6); a.u += a.gs * dt; a.X = P.X + P.sx * a.u - P.sz * a.e0; a.Z = P.Z + P.sz * a.u + P.sx * a.e0; a.hdg = P.h; }
-    else { a.phase = 'depart'; if (a.res && a.alt - elev > 25) this.rend(a); if (a.alt - elev > 45) a.train = Math.max(0, a.train - dt / 8); const e = a.alt - elev > 520 ? clamp(wrap180(a.but2 - a.hdg), -20, 20) : 0; a.bank += clamp(e - a.bank, -4 * dt, 4 * dt); a.hdg = wrap360(a.hdg + 9.81 * Math.tan(a.bank * RAD) / Math.max(20, a.gs) * DEG * dt); const h = a.hdg * RAD, c = Math.sqrt(Math.max(1, a.gs * a.gs - a.vs * a.vs)); a.X += Math.sin(h) * c * dt; a.Z -= Math.cos(h) * c * dt; a.alt += a.vs * dt; }
-    if (Math.hypot(a.X, a.Z) > 17000 || a.alt - elev > 2600) a.fini = true;
+    a.vs = a.vz || 0; const sol = !a.vz && !a.remise; if (sol) { a.e0 = (a.e0 || 0) * Math.exp(-dt * .6); a.u += a.gs * dt; a.X = P.X + P.sx * a.u - P.sz * a.e0; a.Z = P.Z + P.sz * a.u + P.sx * a.e0; a.hdg = P.h; }
+    else { a.phase = 'depart'; if (a.res && a.alt - elev > 25) this.rend(a); if (a.alt - elev > 45) a.train = Math.max(0, a.train - dt / 8); a.bank += clamp(-a.bank, -4 * dt, 4 * dt); const h = a.hdg * RAD, c = Math.sqrt(Math.max(1, a.gs * a.gs - a.vs * a.vs)); a.X += Math.sin(h) * c * dt; a.Z -= Math.cos(h) * c * dt; a.alt += a.vs * dt; }
+    if (!sol && a.alt - elev > (a.type === 'dr400' ? 170 : 500)) { [a.x, a.y] = this.R.merc(a.X, a.Z); this.quitte(a); a.remise = 0; this.fl.reprend(a, this.fl.ap(a.vers), P.t.elev); } // la flotte poursuit la route
   }
   pose(a) { // coordonnées communes et altitude au sol
-    a.b = D[a.type].b;
-    [a.x, a.y] = this.R.merc(a.X, a.Z); const vol = a.phase === 'arrivee' || a.phase === 'finale' || a.phase === 'depart'; if (!vol) { const t = this.a.terrain, l = a.gs > 25 || a.phase === 'decollage'; if (a.gs > .05 || this.t > (a.th || 0)) { a.th = this.t + 2 + Math.random() * 2; const g = t.height(a.x, a.y); a.sol = g; } a.alt = (a.sol ?? this.R.elev) + D[a.type].bas; }
+    [a.x, a.y] = this.R.merc(a.X, a.Z); const vol = a.phase === 'arrivee' || a.phase === 'finale' || a.phase === 'depart'; if (!vol) { if (a.gs > .05 || this.t > (a.th || 0)) { a.th = this.t + 2 + Math.random() * 2; a.sol = this.pres ? this.a.terrain.height(a.x, a.y) : this.R.elev; } a.alt = (a.sol ?? this.R.elev) + D[a.type].bas; } else a.sol = undefined;
     a.haut = vol ? a.alt - this.R.elev : 0;
   }
+  update(dt, run) { // passe : avion déjà avancé par la flotte à cette image ; dt : temps simulé ; un terrain lointain avance par pas plus longs
+    const f = this.a.f; this.dist = f ? Math.hypot(f.x - this.R.A.x, f.y - this.R.A.y) * scaleAt(this.R.A.y) : 0; this.pres = this.dist < 13000; if (run) { this.reste += dt; if (this.reste >= (this.pres ? 0 : .1)) { const n = Math.max(1, Math.ceil(this.reste / .1)), h = this.reste / n; this.reste = 0; for (let i = 0; i < n; i++) for (const q of [...this.avions]) if (!q.fixe && q.champ === this && q.passe !== this.T.fr) this.etape(q, h); this.cadence(n * h); } }
+    const fr = this.T.fr; for (const q of this.avions) if (q.phase !== 'parking' || (fr + q.num) % 30 === 0) this.pose(q);
+  }
+  cadence(dt) { // rythme des départs ; les arrivées viennent de la flotte
+    const R = this.R; if ((this.ca = (this.ca || 0) - dt) > 0) return; const pas = 2; this.ca = pas; const g = !!ROLES[R.A.id], c = R.d.c, X = R.prox; for (const r of this.enService().dep) { X.dep[r] = (X.dep[r] ?? 40 + Math.random() * 60) - pas; if (X.dep[r] < 0) { X.dep[r] = (g ? 90 : c ? 130 : 240) * (.8 + Math.random() * .5); const Q = this.avions.filter(a => a.rwy === r && /repouss|roul|attente|aligne/.test(a.phase)).length; if (Q < (g ? 6 : 2)) { const L = this.prets().filter(a => a.dest || this.fl.jour()); if (L.length) { const a = alea(L); a.rwy = r; a.go = 1; } } } }
+  }
+
+  // --- guidage demandé par le contrôle ou le joueur
+  route(ap, x, y, but) { // but : { rwy } ou { poste } ; rend les points Mercator, les noms des voies et les arrêts
+    const R = this.R; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap); let N = null, fin = [];
+    if (but.rwy) { const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.fbw, L = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).filter(o => o.u < (k ? 900 : P.len * .5)).sort((p, q) => p.u - q.u); for (const o of L.slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i) || R.chemin(a, o.q.nd, undefined, P.i); if (N) { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); break; } } }
+    else { const p = but.poste.p || R.postes.find(q => q.nom === (but.poste.nom || but.poste)); if (!p) return null; N = R.chemin(a, p.nd, cap) || R.chemin(a, p.nd); fin = [[p.X, p.Z]]; }
+    if (!N) return null; const V = new Voie([[X, Z], ...N.map(i => [R.X[i], R.Z[i]]), ...fin], 10), pts = []; for (let i = 0; i < V.n; i += 2) pts.push(R.merc(V.X[i], V.Z[i])); pts.push(R.merc(V.X[V.n - 1], V.Z[V.n - 1])); const voies = []; let nom = null; for (let i = 0; i + 1 < N.length; i++) { const e = R.adj[N[i]].find(q => q[0] === N[i + 1]), r = e && R.d.r[e[2]]; if (r && r !== nom) { nom = r; voies.push({ nom: r, s: V.pres(R.X[N[i]], R.Z[N[i]], voies.length ? voies[voies.length - 1].s : 0)[0] }); } } return { v: V, voies, pts, noms: R.noms(N), arrets: R.arretsDe(N).map(h => { const [hx, hy] = R.merc(h.X, h.Z), r = R.A.rw[h.rw]; return { nom: h.ref || '', rwy: r.le + '/' + r.he, x: hx, y: hy }; }) };
+  }
+}
+
+export class Trafic {
+  constructor(app) {
+    this.a = app; this.avions = []; this.proches = []; this.champs = new Map(); this.C = null; this.cache = new Map(); this.g = new THREE.Group(); app.world.add(this.g); this.meshes = new Map(); this.n = 0; this.t = 0; this.fr = 0; this.on = app.set.trafic !== false; this.sun = app.terrain.uni; this.flotte = new Flotte(this, D); this.neuve = true;
+    this.shade = new THREE.ShaderMaterial({ uniforms: app.terrain.uni, side: THREE.DoubleSide, ...SHADE, vertexShader: `uniform float uCurve; uniform vec3 uSun; varying float vD; void main(){ vec4 o = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); float h = max(w.y - (o.y - BAS), 0.); w.xz -= uSun.xz / max(uSun.y, .16) * h; w.y = o.y - BAS + .1; vec2 d = w.xz - cameraPosition.xz; vD = length(d); w.y -= dot(d,d) * uCurve; vec4 v = viewMatrix * w; v.xyz *= .994; gl_Position = vD > 3200. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; }`, fragmentShader: SHADEF });
+  }
+  get R() { return this.C && this.C.R; } // terrain principal, celui du joueur
+  async donnees(A) { let r = this.cache.get(A.id); if (r === undefined) { this.cache.set(A.id, null); try { const q = await fetch(`data/aero/${A.id}.json`); r = q.ok ? new Reseau(A, await q.json()) : false; } catch (e) { r = false; setTimeout(() => this.cache.delete(A.id), 15000); } this.cache.set(A.id, r); } return r; }
+
+  // --- modèles
+  async modele(id) {
+    const M = this.meshes.get(id); if (M !== undefined) return M; this.meshes.set(id, null);
+    try {
+      const j = await (await fetch(`assets/trafic/${id}.json`)).json(), rs = await fetch(`assets/trafic/${id}.bin.gz`), b = await new Response(rs.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), geo = j.parts.map(p => { if (!p) return null; const g = new THREE.BufferGeometry(), P = new Uint16Array(b, p.p, p.n * 4), F = new Float32Array(p.n * 3); for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) F[i * 3 + k] = p.lo[k] + P[i * 4 + k] / 65535 * p.sz[k]; g.setAttribute('position', new THREE.BufferAttribute(F, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, p.nr, p.n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(b, p.uv, p.n * 2), 2, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, p.ix, p.i), 1)); return g; });
+      const [b0, b1, g0, g1] = geo, load = new THREE.TextureLoader(), max = 96, inst = (g, m) => { const q = new THREE.InstancedMesh(g, m, max); q.count = 0; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.g.add(q); return q; }, o = { liv: {} };
+      let m0; for (const l of LIV[id]) { const t = load.load(`assets/trafic/${id}-${l}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; const m = brumer(new THREE.MeshStandardMaterial({ map: t, roughness: .42, metalness: .05, side: THREE.DoubleSide }), this.a.terrain.uni); m0 = m0 || m; o.liv[l] = [inst(b0, m), inst(b1, m)]; } if (g0) o.train = [inst(g0, m0), inst(g1, m0)];
+      const sm = this.shade.clone(); sm.uniforms = this.a.terrain.uni; sm.defines = { BAS: D[id].bas.toFixed(3) }; o.ombre = inst(b1, sm); o.ombre.renderOrder = 3; this.meshes.set(id, o); return o;
+    } catch (e) { console.warn('trafic', id, e.message); return null; }
+  }
+
+  // --- avions
+  neuf(id) {
+    const liv = alea(LIV[id]), k = TAILLE.indexOf(id), c = k < 2 && CIE[liv], num = 100 + Math.floor(Math.random() * 8900), let4 = () => 'F-' + (k > 2 ? alea(['G', 'H', 'B']) : 'H') + [0, 0, 0].map(() => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(Math.random() * 26)]).join('');
+    let cs = c ? c[1] + ' ' + num : let4(), ind = c ? c[0] + num : ''; if (this.noms.has(cs)) return this.neuf(id); this.noms.add(cs); const a = { id: 'T' + ++this.n, num: this.n, f0: Math.random(), cs, ind, type: id, nomType: PLANES[id].short, liv, k, b: D[id].b, X: 0, Z: 0, x: 0, y: 0, alt: 0, hdg: 0, pitch: 0, bank: 0, gs: 0, vs: 0, haut: 0, train: 1, phase: 'parking', champ: null, ap: null, rwy: null, de: null, vers: null }; return a;
+  }
+  service(A) { // pistes en service d'un aérodrome
+    const q = this.a.atc && this.a.atc.pistes && this.a.atc.pistes(A.id); if (q && q.arr && q.arr.length && q.dep && q.dep.length) return { arr: [...q.arr], dep: [...q.dep] };
+    const w = this.a.wx.w, face = n => Math.cos(((parseInt(n) || 0) * 10 - w[0]) * RAD) * w[1]; const ro = ROLES[A.id]; if (ro) return face(ro[1].arr[0]) > 5 ? ro[1] : ro[0];
+    const L = A.rw.filter(r => r.surf === 'H').sort((a, b) => b.len - a.len)[0] || A.rw[0], n = face(L.he) > face(L.le) ? L.he : L.le; return { arr: [n], dep: [n] };
+  }
+  champ(id) { const c = this.champs.get(id); return c && c.actif ? c : null; }
+  accueille(a) { // la flotte présente un avion en finale au terrain animé
+    const c = this.champ(a.vers); if (!c || a.s < a.fin || a.r.L - a.s < 2600 || !a.gli || Math.abs(a.ec) > .6 || a.touche) return; if (c.prend(a)) return; if (!a.dest && a.vers === a.base) { a.touche = 1; return; } // terrain plein : déroutement, visible comme un vrai
+    const F = this.flotte, L = (a.dest || LIGNES).filter(id => id !== a.vers), B = F.ap(a.base !== a.vers && !this.champ(a.base) ? a.base : alea(L)); a.phase = 'route'; a.rwy = null; a.niv2 = Math.max(a.alt, F.niveau(a, F.ap(a.vers), B)); a.tour = null; F.reprend(a, B, F.ap(a.vers).elev, true);
+  }
+  gareVu(a) { const c = this.champ(a.lieu), f = this.a.f; if (c && Math.hypot(f.x - a.x, f.y - a.y) * scaleAt(f.y) > 9000) c.gare(a); return !!c; }
+
+  // --- terrains animés
+  terrain() {
+    const f = this.a.f, L = this.a.apv.near || []; let b = null, d = 1e12; for (const A of L) { const q = ((A.x - f.x) ** 2 + (A.y - f.y) ** 2) * scaleAt(f.y) ** 2 / (A.size === 2 ? 5 : A.size === 1 ? 1.6 : 1); if (q < d && A.rw.some(r => r.surf === 'H')) { d = q; b = A; } } return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
+  }
+  vide() { this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.neuve = true; }
+  debut() { this.neuve = false; this.noms = new Set(); this.flotte.cree(); }
+  async ouvre(A) { // anime un terrain
+    if (this.neuve) this.debut(); let c = this.champs.get(A.id); if (c && (c.actif || c.att)) return; const F = this.flotte.L; if (!c) { this.champs.set(A.id, { att: 1 }); const R = await this.donnees(A); if (this.flotte.L !== F) return; if (!R) { if (R === null) this.champs.delete(A.id); else this.champs.set(A.id, { att: 1, sans: 1 }); return; } this.champs.set(A.id, c = new Champ(this, R)); } c.ouvre(); if (!this.C) this.C = c; this.liste();
+  }
+  veille(dt) { // réveille les terrains avant qu'ils soient en vue, les endort bien après
+    const f = this.a.f, s = scaleAt(f.y), P = this.terrain(), dist = A => Math.hypot(A.x - f.x, A.y - f.y) * s; const veut = new Set(P ? [P] : []); if (!this.gros) this.gros = LIGNES.map(id => this.flotte.par(id)).filter(Boolean); for (const A of this.gros) if (dist(A) < 36000) veut.add(A);
+    if (f.d.agl < 4500) for (const A of this.a.apv.near || []) if (dist(A) < 10500 && A.rw.some(r => r.surf === 'H')) veut.add(A); for (const A of veut) this.ouvre(A);
+    for (const c of this.champs.values()) { if (!c.actif) continue; const A = c.R.A, g = this.gros.includes(A); if (veut.has(A) || dist(A) < (g ? 46000 : 16000)) c.loin = 0; else if ((c.loin += dt) > 330) { c.ferme(); if (this.C === c) this.C = null; } } // 330 s : rien ne change si le joueur rembobine cinq minutes
+    const c = P && this.champ(P.id); if (c) this.C = c; else if (!P && this.C && (dist(this.C.R.A) > 19000 || f.d.agl > 5500)) this.C = null;
+  }
+  liste() { const f = this.a.f, L = this.avions = [], Q = this.proches = []; for (const a of this.flotte.L) if (!a.cache) { L.push(a); if (a.champ || !f || Math.abs(a.x - f.x) + Math.abs(a.y - f.y) < 1.6e5) Q.push(a); } for (const c of this.champs.values()) if (c.actif) for (const a of c.fixes) { L.push(a); Q.push(a); } for (const a of Q) if (a.vueM !== 1) { a.vueM = 1; this.modele(a.type); } }
   update(dt, run) {
-    const a = this.a; this.on = a.set.trafic !== false; if (a.flat && a.fr % 40 === 7) { const A = this.terrain(); if (A && (!a.flat.aire || a.flat.aire.R.A !== A) && this.aa !== A) { this.aa = A; this.donnees(A).then(R => { if (this.aa === A) { this.aa = null; if (R) a.flat.poseAire(R); else if (R === false) this.aa = A; } }); } } if (!this.on) { if (this.R) { this.vide(); this.dessine(); } return; } this.t += dt; if ((this.fr = (this.fr || 0) + 1) % 40 === 1) { const A = this.terrain(); if (A && A !== this.sans && (!this.R || this.R.A !== A)) this.ouvre(A); if (!A && this.R) { const f = a.f; if (Math.hypot(f.x - this.R.A.x, f.y - this.R.A.y) * scaleAt(f.y) > 19000 || f.d.agl > 5500) this.vide(); } }
-    const R = this.R; if (R) { if (run) { const n = Math.max(1, Math.ceil(dt * (a.ts || 1) / .1)), h = dt * (a.ts || 1) / n; for (let i = 0; i < n; i++) for (const q of this.avions) this.etape(q, h); this.cadence(dt * (a.ts || 1)); if (this.avions.some(q => q.fini)) this.avions = this.avions.filter(q => !q.fini); } for (const q of this.avions) if (q.phase !== 'parking' || (this.fr + q.id.length) % 30 === 0 || !q.x) this.pose(q); }
-    this.dessine();
+    const a = this.a, ts = a.ts || 1; this.on = a.set.trafic !== false; this.fr++; if (a.flat && a.fr % 40 === 7) { const A = this.terrain(); if (A && (!a.flat.aire || a.flat.aire.R.A !== A) && this.aa !== A) { this.aa = A; this.donnees(A).then(R => { if (this.aa === A) { this.aa = null; if (R) a.flat.poseAire(R); else if (R === false) this.aa = A; } }); } }
+    if (!this.on) { if (!this.neuve || this.C) { this.vide(); this.dessine(); } return; } if (this.neuve) this.debut(); if (this.fr % 40 === 1) this.veille(run ? 40 * dt * ts : 0);
+    if (run) { const h = dt * ts; this.t += h; this.flotte.update(h); } for (const c of this.champs.values()) if (c.actif) c.update(dt * ts, run); this.liste(); this.dessine();
   }
-  cadence(dt) { // rythme des mouvements
-    const R = this.R; if ((this.ca = (this.ca || 0) - dt) > 0) return; this.ca = 2; const P = this.enService(), g = !!ROLES[R.A.id], c = R.d.c, X = R.prox; for (const r of P.arr) { X.arr[r] = (X.arr[r] ?? 60 + Math.random() * 60) - 2; if (X.arr[r] < 0) { X.arr[r] = (g ? 95 : c ? 260 : 330) * (.8 + Math.random() * .5); const p = this.piste(r); if (p && !this.avions.some(a => a.rwy === r && a.phase === 'arrivee' && a.u < p.dec - 6.5 * NM)) this.arrivee(r, c ? 10.5 : 4); } }
-    for (const r of P.dep) { X.dep[r] = (X.dep[r] ?? 40 + Math.random() * 60) - 2; if (X.dep[r] < 0) { X.dep[r] = (g ? 90 : c ? 260 : 300) * (.8 + Math.random() * .5); const Q = this.avions.filter(a => a.rwy === r && /repouss|roul|attente|aligne/.test(a.phase)).length; if (Q < (g ? 6 : 2)) { const L = this.avions.filter(a => a.phase === 'parking' && !a.rwy && (c ? a.k < 2 : a.k > 1)); if (L.length) { const a = alea(L); a.rwy = r; a.go = 1; } } } }
-  }
+  saute(t) { if (!this.on || this.neuve) return; for (const c of this.champs.values()) if (c.actif) c.ferme(); this.C = null; this.flotte.saute(t); this.liste(); } // avance dans la croisière d'un vol de ligne
 
   // --- affichage
   dessine() {
-    const app = this.a, R = this.R; for (const o of this.meshes.values()) if (o) { for (const l in o.liv) o.liv[l].forEach(m => m.n = 0); if (o.train) o.train.forEach(m => m.n = 0); o.ombre.n = 0; }
-    if (R) {
+    const app = this.a; for (const o of this.meshes.values()) if (o) { for (const l in o.liv) o.liv[l].forEach(m => m.n = 0); if (o.train) o.train.forEach(m => m.n = 0); o.ombre.n = 0; }
+    {
       const f = app.f, sc = scaleAt(f.y), c = app.cam.position, M = this.mm = this.mm || new THREE.Matrix4(), Q = this.qq = this.qq || new THREE.Quaternion(), E = this.ee = this.ee || new THREE.Euler(0, 0, 0, 'YXZ'), P = this.pp = this.pp || new THREE.Vector3(), S = this.ss = this.ss || new THREE.Vector3(1, 1, 1), cap = [34, 60, 95][app.set.quality] || 60; for (const a of this.avions) { a.wx = (a.x - f.x) * sc; a.wz = -(a.y - f.y) * sc; a.dc = Math.hypot(a.wx - c.x, a.alt - c.y, a.wz - c.z); }
-      const L = this.avions.filter(a => a.dc < (D[a.type].b < 20 ? 2500 : a.alt - R.elev > 40 ? 16000 : 6500)).sort((x, y) => x.dc - y.dc).slice(0, cap);
-      for (const a of L) { const o = this.meshes.get(a.type); if (!o) continue; const l = a.dc < D[a.type].b * 5 ? 0 : 1; E.set(a.pitch * RAD, -a.hdg * RAD, -a.bank * RAD); Q.setFromEuler(E); P.set(a.wx, a.alt - ((a.wx - c.x) ** 2 + (a.wz - c.z) ** 2) * app.terrain.uni.uCurve.value, a.wz); M.compose(P, Q, S); const add = m => { if (m.n < 60) m.setMatrixAt(m.n++, M); }; add(o.liv[a.liv][l]); if (a.train > .5 && o.train) add(o.train[l]); if (a.alt - R.elev < 60 && a.dc < 3000 && !/arrivee|finale|depart/.test(a.phase)) { P.y = a.alt; M.compose(P, Q, S); add(o.ombre); } }
-      if (this.moi()) for (const a of L.slice(0, 6)) { const d = D[a.type], me = f; if (a.dc < 200 && !app.over && f.onGround !== undefined && app.phase === 'fly') this.choc(a, d); }
+      const loin = a => { const b = D[a.type].b; return a.haut > 40 ? b * 460 : b < 20 ? 2500 : 6500; }, cle = a => a.phase === 'parking' ? a.dc : a.dc * .3, L = this.avions.filter(a => a.dc < loin(a)).sort((x, y) => cle(x) - cle(y)).slice(0, cap); // ceux qui bougent d'abord : un avion en vol ne doit jamais céder sa place à un avion garé
+      for (const a of L) { const o = this.meshes.get(a.type); if (!o) continue; const l = a.dc < D[a.type].b * 5 ? 0 : 1; E.set(a.pitch * RAD, -a.hdg * RAD, -a.bank * RAD); Q.setFromEuler(E); P.set(a.wx, a.alt - ((a.wx - c.x) ** 2 + (a.wz - c.z) ** 2) * app.terrain.uni.uCurve.value, a.wz); M.compose(P, Q, S); const add = m => { if (m.n < 96) m.setMatrixAt(m.n++, M); }; add(o.liv[a.liv][l]); if (a.train > .5 && o.train) add(o.train[l]); if (a.haut < 60 && a.dc < 3000 && !/arrivee|finale|depart|route/.test(a.phase)) { P.y = a.alt; M.compose(P, Q, S); add(o.ombre); } }
+      if (app.phase === 'fly' && !app.over) for (const a of L) if (a.dc < 260 && !(a.pas > this.t && f.d.gs < .5)) this.choc(a, D[a.type]);
     }
     for (const o of this.meshes.values()) if (o) { const all = [...Object.values(o.liv).flat(), ...(o.train || []), o.ombre]; for (const m of all) { m.count = m.n || 0; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; } }
   }
@@ -212,11 +261,10 @@ export class Trafic {
     const A = seg(0, 0, f.d.hdg, s.L, s.b), B = seg(a.wx, a.wz, a.hdg, d.L, d.b); for (const p of A) for (const q of B) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.6) { if (f.d.gs > 1.5 || a.gs > 1.5) f.crash('Collision avec un autre avion : ' + a.cs); return; }
   }
 
-  // --- guidage demandé par le contrôle ou le joueur
-  route(ap, x, y, but) { // but : { rwy } ou { poste } ; rend les points Mercator, les noms des voies et les arrêts
-    const R = this.R; if (!R || (ap.id || ap) !== R.A.id) return null; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap); let N = null, fin = [];
-    if (but.rwy) { const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.fbw, L = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).filter(o => o.u < (k ? 900 : P.len * .5)).sort((p, q) => p.u - q.u); for (const o of L.slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i) || R.chemin(a, o.q.nd, undefined, P.i); if (N) { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); break; } } }
-    else { const p = but.poste.p || R.postes.find(q => q.nom === (but.poste.nom || but.poste)); if (!p) return null; N = R.chemin(a, p.nd, cap) || R.chemin(a, p.nd); fin = [[p.X, p.Z]]; }
-    if (!N) return null; const V = new Voie([[X, Z], ...N.map(i => [R.X[i], R.Z[i]]), ...fin], 10), pts = []; for (let i = 0; i < V.n; i += 2) pts.push(R.merc(V.X[i], V.Z[i])); pts.push(R.merc(V.X[V.n - 1], V.Z[V.n - 1])); const voies = []; let nom = null; for (let i = 0; i + 1 < N.length; i++) { const e = R.adj[N[i]].find(q => q[0] === N[i + 1]), r = e && R.d.r[e[2]]; if (r && r !== nom) { nom = r; voies.push({ nom: r, s: V.pres(R.X[N[i]], R.Z[N[i]], voies.length ? voies[voies.length - 1].s : 0)[0] }); } } return { v: V, voies, pts, noms: R.noms(N), arrets: R.arretsDe(N).map(h => { const [hx, hy] = R.merc(h.X, h.Z), r = R.A.rw[h.rw]; return { nom: h.ref || '', rwy: r.le + '/' + r.he, x: hx, y: hy }; }) };
-  }
+  // --- demandes du contrôle ou du joueur, au terrain principal
+  posteLibre(ap, type) { const c = ap ? this.champ(ap.id || ap) : this.C; return c ? c.posteLibre(null, type) : null; }
+  route(ap, x, y, but) { const c = this.champ(ap.id || ap); return c ? c.route(ap, x, y, but) : null; }
+  sortie(p) { return this.C.sortie(p); }
+  piste(nom) { return this.C ? this.C.piste(nom) : null; }
+  enService() { return this.C.enService(); }
 }
