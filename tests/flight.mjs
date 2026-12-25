@@ -6,11 +6,13 @@ import { KT, FT, latToY, offset, NM } from '../js/geo.js';
 const world = () => ({ height: () => 0, normal: (x, y, o) => o.set(0, 1, 0), windAt: (h, o) => o.set(0, 0, 0), turb: 0, dT: 0, qnh: 1013.25 });
 const only = process.argv[2];
 let bad = 0;
-const check = (n, v, a, b) => { const ok = v >= a && v <= b; if (!ok) bad++; console.log(`  ${ok ? 'ok ' : 'NON'} ${n}: ${typeof v === 'number' ? v.toFixed(1) : v}  [${a}..${b}]`); };
+const check = (n, v, a, b) => { const ok = v >= a && v <= b; if (!ok) bad++; console.log(`  ${ok ? 'ok ' : 'NON'} ${n}: ${typeof v === 'number' ? v.toFixed(2) : v}  [${a}..${b}]`); };
 const EXP = { // décollage (m), montée (ft/min), vitesse max palier (kt vraie ou Mach), altitude du palier, décrochage lisse et volets
-  dr400: { to: [180, 450], climb: [650, 1100], vmax: [140, 158, 0], vs1: [49, 62], vs0: [41, 55] },
+  dr400: { to: [260, 400], climb: [720, 950], vmax: [143, 155, 0], vs1: [53, 60], vs0: [47, 55] },
   tbm930: { to: [350, 800], climb: [1800, 4200], vmax: [310, 345, 28000], vs1: [72, 86], vs0: [55, 70] },
   a320: { to: [1000, 2000], climb: [2300, 5400], mach: [0.79, 0.86, 35000], vs1: [135, 170], vs0: [98, 118] },
+  falcon8x: { to: [500, 1300], climb: [3000, 7500], mach: [0.86, 0.92, 38000], vs1: [95, 125], vs0: [78, 98] },
+  a350: { to: [1000, 2200], climb: [2300, 5800], mach: [0.86, 0.91, 37000], vs1: [130, 170], vs0: [98, 122] },
   rafale: { to: [250, 800], climb: [15000, 62000], mach: [1.5, 2.1, 36000], vs1: [85, 125], vs0: [80, 120] },
 };
 for (const id in PLANES) {
@@ -28,7 +30,7 @@ for (const id in PLANES) {
     if (f.crashed) { console.log('  CRASH', f.crashed); bad++; }
   }
   { // montée à Vy sous pilote auto
-    const f = new Flight(s, world()); f.fuel = s.fuel * 0.5; f.placeInAir(0, latToY(48), 600, 90, s.vy); const a = nav(f);
+    const f = new Flight(s, world()); f.placeInAir(0, latToY(48), 600, 90, s.vy); const a = nav(f);
     f.in.thr = 1; f.ab = s.supersonic ? 1 : 0; let I = 0;
     for (let t = 0; t < 25; t += dt) { const e = (f.d.cas - s.vy) * KT; const g = Math.asin(Math.max(-1, Math.min(1, f.d.vs / f.d.tas))); I = Math.max(-0.1, Math.min(1.3, I + e * 0.004 * dt)); const gc = I + e * 0.02 + (f.d.dV || 0) * 0.05; f.law = { q: Math.max(-0.15, Math.min(0.15, (gc - g) * 0.6)), p: -f.d.bank * 0.01 }; f.step(dt); }
     if (X.climb) check('montée ft/min', f.d.vs / FT * 60, ...X.climb);
@@ -36,7 +38,7 @@ for (const id in PLANES) {
   { // vitesse max en palier
     const alt = (X.mach || X.vmax || [0, 0, 5000])[2] || 1000; const f = new Flight(s, world()); f.placeInAir(0, latToY(48), alt * FT, 90, X.mach ? 270 : s.cruise * 0.8); const a = nav(f);
     a.on = true; a.ver = 'ALT'; a.alt = alt; a.hdg = 90; f.in.thr = 1; f.ab = s.supersonic ? 1 : 0;
-    for (let t = 0; t < (s.supersonic ? 500 : 420); t += dt) { f.fuel = s.fuel * 0.5; a.update(dt); f.in.thr = 1; f.step(dt); }
+    for (let t = 0; t < (s.supersonic ? 500 : 420); t += dt) { f.fuel = s.fuel * (s.fuel0 || 0.5); a.update(dt); f.in.thr = 1; f.step(dt); }
     if (X.mach) check('Mach max', f.d.mach, X.mach[0], X.mach[1]); else if (X.vmax) check('vitesse max kt', f.d.tas / KT, X.vmax[0], X.vmax[1]);
     check('tenue altitude ft', Math.abs(f.d.alt / FT - alt), 0, 60); if (f.crashed) { bad++; console.log('  CRASH', f.crashed); }
   }

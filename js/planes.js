@@ -1,4 +1,5 @@
 // Fiches des avions : masse, géométrie, aérodynamique, moteurs, vitesses.
+// Sources des chiffres publiés et part estimée : docs/AVIONS.md
 // Unités SI, sauf vitesses en nœuds. Positions : [droite, haut, arrière] depuis le centre de gravité.
 const inertia = (m, b, L, rx = 0.25, ry = 0.38, rz = 0.39) => [m * (b * rx / 2) ** 2, m * (L * ry / 2) ** 2, m * ((b + L) / 2 * rz / 2) ** 2];
 const base = { cgY: 0, stallK: 45, servo: 4, wingDrop: 0.035, torque: 0, pfactor: 0, groundPitch: 0, spoilCD: 0, flapT: 2.5, gBreak: 6.5, maxSink: 5 };
@@ -12,17 +13,17 @@ const gearSet = (nx, ny, nz, mx, my, mz, k, c, steer) => {
 export const PLANES = {
   dr400: {
     ...base, ...light, id: 'dr400', name: 'Robin DR400/180', short: 'DR400', cat: 'Aviation légère', from: 'Avion école et voyage, bois et toile, construit à Dijon.',
-    empty: 610, payload: 230, fuel: 137, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
-    S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.026, k: 0.066, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
-    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: 'Déc', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: 'Att', CL: 0.6, CLm: 0.52, CD: 0.05, Cm: -0.05, v: 92 }],
-    engines: [{ type: 'piston', P: 134e3, Ts: 2350, eta: 0.785, rpm: 2700, sfc: 0.000078, windmill: 0.05, drag: 0.05, p: [0, 0, -1.9] }], torque: 0.35, pfactor: 0.4,
+    empty: 600, payload: 330, fuel: 137, fuel0: 1, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
+    S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.0235, k: 0.066, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.36, CD: 0.05, Cm: -0.05, v: 92 }],
+    engines: [{ type: 'piston', P: 134e3, Ts: 2350, eta: 0.8, rpm: 2700, sfc: 0.000078, windmill: 0.05, drag: 0.05, p: [0, 0, -1.9] }], torque: 0.35, pfactor: 0.4,
     gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.3], [0, 0.95, 0]],
     vr: 54, v2: 70, vref: 65, vy: 84, cruise: 135, vmo: 166, vs0: 51, vs1: 57, ceil: 14700, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
   },
   tbm930: {
     ...base, ...light, id: 'tbm930', name: 'Daher TBM 930', short: 'TBM 930', cat: 'Turbopropulseur', from: "Monoturbine d'affaires très rapide, construit à Tarbes.",
-    empty: 2100, payload: 350, fuel: 890, Imass: 2900, I: inertia(2900, 12.83, 10.74, 0.25, 0.38, 0.4),
+    empty: 2100, payload: 350, fuel: 887, Imass: 2900, I: inertia(2900, 12.83, 10.74, 0.25, 0.38, 0.4),
     S: 18, b: 12.83, c: 1.51, L: 10.74, CL0: 0.3, CLa: 5.1, CLmax: 1.55, CD0: 0.0215, k: 0.046, Cm0: 0.05, Mcr: 0.56, gearCD: 0.022,
     flaps: [{ n: 'UP', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 266 }, { n: 'T/O', CL: 0.3, CLm: 0.3, CD: 0.015, Cm: -0.03, v: 178 }, { n: 'LDG', CL: 0.8, CLm: 0.95, CD: 0.06, Cm: -0.07, v: 122 }],
     engines: [{ type: 'turboprop', P: 634e3, Ts: 13500, eta: 0.84, flat: 2.15, rpm: 2000, sfc: 0.000088, windmill: 0.6, drag: 0.3, p: [0, 0, -3.6] }], torque: 0.25, pfactor: 0.3,
@@ -50,5 +51,25 @@ export const PLANES = {
     fbw: { gMax: 9, gMin: -3, aMax: 29, pMax: 240, bankMax: 180 }, gear: gearSet(0, -1.75, -4.6, 1.35, -1.75, 0.95, 7, 6, 45), maxSink: 6.5, gBreak: 13,
     hull: [[-5.3, 0, 3.4, 'w'], [5.3, 0, 3.4, 'w'], [0, -0.7, 7, 't'], [0, -0.7, -6], [0, 1.6, -1]],
     vr: 125, v2: 150, vref: 128, vy: 350, cruise: 420, mCruise: 0.9, vmo: 750, mmo: 1.8, vs0: 100, vs1: 110, ceil: 50000, toFlap: 0, cruiseAlt: 25000, glass: 'fighter', ils: true, autobrake: false,
+  },
+  falcon8x: {
+    ...base, ...liner, id: 'falcon8x', name: 'Dassault Falcon 8X', short: 'Falcon 8X', cat: "Jet d'affaires", from: "Triréacteur d'affaires à long rayon d'action, assemblé à Mérignac. Commandes de vol numériques au minimanche.",
+    empty: 16400, payload: 600, fuel: 15940, fuel0: 0.3, Imass: 22000, I: inertia(22000, 26.28, 24.46, 0.24, 0.36, 0.38),
+    S: 70.7, b: 26.28, c: 3.1, L: 24.46, CL0: 0.18, CLa: 5.0, CLmax: 1.35, CD0: 0.0178, k: 0.042, Cm0: 0.05, Mcr: 0.84, gearCD: 0.019, spoilCD: 0.05, flapT: 5, servo: 3,
+    flaps: [{ n: 'SF0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 370 }, { n: 'SF1', CL: 0.2, CLm: 0.4, CD: 0.012, Cm: -0.03, v: 200 }, { n: 'SF2', CL: 0.38, CLm: 0.6, CD: 0.024, Cm: -0.05, v: 190 }, { n: 'SF3', CL: 0.65, CLm: 0.8, CD: 0.058, Cm: -0.08, v: 180 }],
+    engines: [[-1.95, 0.75, 6.2], [0, 1.6, 8.8], [1.95, 0.75, 6.2]].map((p, i) => ({ type: 'jet', T: 29910, idle: 0.045, lapse: 0.8, kM: 0.6, kM2: 0.33, sfc: 0.0175, drag: 0.12, p, norev: i !== 1 })), cgY: 0.3,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 17, pMax: 40, bankMax: 68 }, gear: gearSet(0, -2.35, -9.6, 2.1, -2.35, 1.25, 6, 5, 60), maxSink: 4.3, gBreak: 5,
+    hull: [[-12.9, 0.5, 4.5, 'w'], [12.9, 0.5, 4.5, 'w'], [0, 0, 11, 't'], [0, -1, -9], [0, -1.2, 1]],
+    vr: 112, v2: 120, vref: 109, vy: 230, cruise: 280, mCruise: 0.80, vmo: 370, mmo: 0.90, vs0: 88, vs1: 112, ceil: 51000, toFlap: 2, cruiseAlt: 41000, glass: 'easy', ils: true, autobrake: true, callouts: true,
+  },
+  a350: {
+    ...base, ...liner, id: 'a350', name: 'Airbus A350-900', short: 'A350-900', cat: 'Avion de ligne long-courrier', from: 'Gros-porteur en matériaux composites, assemblé à Toulouse. Deux Trent XWB de 374 kN.',
+    empty: 142400, payload: 28000, fuel: 110523, fuel0: 0.22, Imass: 200000, I: inertia(200000, 64.75, 66.8),
+    S: 443, b: 64.75, c: 8.35, L: 66.8, CL0: 0.24, CLa: 5.5, CLmax: 1.42, CD0: 0.0158, k: 0.0375, Cm0: 0.05, Mcr: 0.83, gearCD: 0.014, spoilCD: 0.045, flapT: 7, servo: 2.2,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 340 }, { n: '1+F', CL: 0.24, CLm: 0.55, CD: 0.011, Cm: -0.03, v: 220 }, { n: '2', CL: 0.42, CLm: 0.8, CD: 0.022, Cm: -0.05, v: 212 }, { n: '3', CL: 0.56, CLm: 0.95, CD: 0.032, Cm: -0.07, v: 195 }, { n: 'FULL', CL: 0.76, CLm: 1.02, CD: 0.056, Cm: -0.09, v: 186 }],
+    engines: [-10.5, 10.5].map(x => ({ type: 'jet', T: 374500, idle: 0.04, lapse: 0.72, kM: 0.86, kM2: 0.46, sfc: 0.0134, drag: 0.35, p: [x, -2.3, -6.5] })), cgY: -0.6,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 14, pMax: 15, bankMax: 66 }, gear: gearSet(0, -5.1, -26.07, 5.3, -5.1, 2.6, 4, 3.6, 70), maxSink: 4.3, gBreak: 4.5,
+    hull: [[-32, 2.5, 9, 'w'], [32, 2.5, 9, 'w'], [0, -0.3, 27, 't'], [0, -2.4, -26], [-10.5, -4.1, -6, 'w'], [10.5, -4.1, -6, 'w'], [0, -2.8, 2]],
+    vr: 140, v2: 147, vref: 138, vy: 270, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true,
   },
 };

@@ -21,7 +21,7 @@ export class Flight {
     this.spoil = 0; this.spoilPos = 0; this.armed = false;
     this.park = true; this.trim = 0; this.reverse = 0; this.ab = 0;
     this.eng = spec.engines.map(() => ({ n: 0.0, on: true, T: 0, fail: false }));
-    this.fuel = spec.fuel * 0.5;
+    this.fuel = spec.fuel * (spec.fuel0 || 0.5);
     this.sf = { e: 0, a: 0, r: 0 };   // gouvernes réelles (-1..1)
     this.iq = 0; this.ip = 0;
     this.law = null;                  // consignes { q, p } du pilote auto
@@ -64,7 +64,7 @@ export class Flight {
     this.park = false; this.iq = this.ip = 0;
     const atm = atmosphere(alt, this.world.dT, this.world.qnh), tas = tasFromCas(casKt * KT, atm);
     const Q = 0.5 * atm.rho * tas * tas, M = tas / atm.a, s = this.s;
-    let lo = -0.1, hi = 0.45;
+    let lo = -0.1, hi = this.coefs(0, M, 0).as;
     for (let i = 0; i < 40; i++) {
       const a = (lo + hi) / 2, c = this.coefs(a, M, 0);
       (c.CL * Q * s.S < this.mass * G * Math.cos(gamma * RAD)) ? lo = a : hi = a;
@@ -265,7 +265,7 @@ export class Flight {
       const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);
       let T = has ? this.thrust(k, en.n, u, M, atm) : -E.drag * Q;
-      if (this.reverse && onG && has) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
+      if (this.reverse && onG && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
       en.T = T;
       _f.z -= T;
       _m.x += -T * (E.p[1] - s.cgY) * -1 * -1;          // bras de levier vertical
