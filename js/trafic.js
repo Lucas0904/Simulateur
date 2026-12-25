@@ -93,8 +93,8 @@ export class Trafic {
   villes() { return this.vl || (this.vl = LIGNES.filter(id => this.a.aps.some(A => A.id === id))); }
 
   // --- pistes en service
-  enService() {
-    const R = this.R, A = R.A, q = this.a.atc && this.a.atc.pistes && this.a.atc.pistes(A.id); if (q && q.arr && q.arr.length && q.dep && q.dep.length) return { arr: [...q.arr], dep: [...q.dep] };
+  enService(R = this.R) {
+    const A = R.A, q = this.a.atc && this.a.atc.pistes && this.a.atc.pistes(A.id); if (q && q.arr && q.arr.length && q.dep && q.dep.length) return { arr: [...q.arr], dep: [...q.dep] };
     const w = this.a.wx.w, face = n => Math.cos(((parseInt(n) || 0) * 10 - w[0]) * RAD) * w[1]; const ro = ROLES[A.id]; if (ro) return face(ro[1].arr[0]) > 5 ? ro[1] : ro[0];
     const L = A.rw.filter(r => r.surf === 'H').sort((a, b) => b.len - a.len)[0], n = face(L.he) > face(L.le) ? L.he : L.le; return { arr: [n], dep: [n] };
   }
@@ -213,6 +213,6 @@ export class Trafic {
     const R = this.R; if (!R || (ap.id || ap) !== R.A.id) return null; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap); let N = null, fin = [];
     if (but.rwy) { const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.fbw, L = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).filter(o => o.u < (k ? 900 : P.len * .5)).sort((p, q) => p.u - q.u); for (const o of L.slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i) || R.chemin(a, o.q.nd, undefined, P.i); if (N) { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); break; } } }
     else { const p = but.poste.p || R.postes.find(q => q.nom === (but.poste.nom || but.poste)); if (!p) return null; N = R.chemin(a, p.nd, cap) || R.chemin(a, p.nd); fin = [[p.X, p.Z]]; }
-    if (!N) return null; const V = new Voie([[X, Z], ...N.map(i => [R.X[i], R.Z[i]]), ...fin], 10), pts = []; for (let i = 0; i < V.n; i += 2) pts.push(R.merc(V.X[i], V.Z[i])); pts.push(R.merc(V.X[V.n - 1], V.Z[V.n - 1])); return { pts, noms: R.noms(N), arrets: R.arretsDe(N).map(h => { const [hx, hy] = R.merc(h.X, h.Z), r = R.A.rw[h.rw]; return { nom: h.ref || '', rwy: r.le + '/' + r.he, x: hx, y: hy }; }) };
+    if (!N) return null; const V = new Voie([[X, Z], ...N.map(i => [R.X[i], R.Z[i]]), ...fin], 10), pts = []; for (let i = 0; i < V.n; i += 2) pts.push(R.merc(V.X[i], V.Z[i])); pts.push(R.merc(V.X[V.n - 1], V.Z[V.n - 1])); const voies = []; let nom = null; for (let i = 0; i + 1 < N.length; i++) { const e = R.adj[N[i]].find(q => q[0] === N[i + 1]), r = e && R.d.r[e[2]]; if (r && r !== nom) { nom = r; voies.push({ nom: r, s: V.pres(R.X[N[i]], R.Z[N[i]], voies.length ? voies[voies.length - 1].s : 0)[0] }); } } return { v: V, voies, pts, noms: R.noms(N), arrets: R.arretsDe(N).map(h => { const [hx, hy] = R.merc(h.X, h.Z), r = R.A.rw[h.rw]; return { nom: h.ref || '', rwy: r.le + '/' + r.he, x: hx, y: hy }; }) };
   }
 }
