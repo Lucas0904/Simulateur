@@ -1,11 +1,18 @@
 // Missions, météo et check-lists.
+// hauteurs au-dessus du terrain et visibilités en mètres, vents en nœuds ; wa : vent à 10 000 ft ; c2, b2 : couche moyenne ; ci : voile d'altitude
 export const WX = {
   beau: { n: 'Beau temps', cover: .12, base: 1500, top: 2300, vis: 60000, w: [250, 6], turb: .15, dT: 4, qnh: 1021 },
-  nuages: { n: 'Nuageux', cover: .55, base: 1100, top: 2300, vis: 30000, w: [240, 12], turb: .5, dT: 0, qnh: 1015 },
-  couvert: { n: 'Couvert et pluie', cover: .97, base: 420, top: 2600, vis: 7000, w: [220, 18], turb: .9, dT: -3, qnh: 1002, rain: 1 },
+  nuages: { n: 'Nuageux', cover: .55, base: 1100, top: 2300, vis: 30000, w: [240, 12], gust: 4, turb: .5, dT: 0, qnh: 1015, c2: .2, b2: 3600, ci: .3 },
+  voile: { n: 'Ciel voilé', cover: .05, base: 1800, top: 2300, vis: 40000, w: [160, 7], turb: .1, dT: 5, qnh: 1012, c2: .5, b2: 4200, ci: .9 },
+  couvert: { n: 'Couvert et pluie', cover: .97, base: 420, top: 2600, vis: 7000, w: [220, 18], gust: 6, turb: .9, dT: -3, qnh: 1002, rain: .55 },
   brouillard: { n: 'Brouillard', cover: .1, base: 1900, top: 2500, vis: 14000, w: [40, 3], turb: 0, dT: -5, qnh: 1028, fog: { vis: 380, h: 95, patch: .35, wave: 26 } },
+  epais: { n: 'Brouillard épais', cover: 0, base: 1900, top: 2500, vis: 12000, w: [0, 1], turb: 0, dT: -8, qnh: 1031, fog: { vis: 90, h: 130, patch: .1, wave: 20 } },
   bancs: { n: 'Bancs de brume', cover: .2, base: 1700, top: 2400, vis: 22000, w: [60, 2], turb: 0, dT: -2, qnh: 1026, fog: { vis: 260, h: 32, patch: 1, wave: 22 } },
-  tempete: { n: 'Tempête', cover: .85, base: 600, top: 3200, vis: 12000, w: [280, 34], turb: 2.1, dT: -2, qnh: 985, rain: 1 },
+  tempete: { n: 'Tempête', cover: .85, base: 600, top: 3200, vis: 12000, w: [280, 34], gust: 18, wa: [290, 75], turb: 2.1, dT: -2, qnh: 985, rain: .7 },
+  orage: { n: 'Orage', cover: .82, base: 850, top: 8200, vis: 14000, w: [230, 14], gust: 18, wa: [240, 40], shear: 2, turb: 1.7, dT: 11, qnh: 1006, rain: .9, storm: 2, ci: .6 },
+  neige: { n: 'Neige', cover: .97, base: 380, top: 2400, vis: 5000, w: [30, 10], gust: 5, turb: .4, dT: -17, qnh: 1009, snow: .6 },
+  verglas: { n: 'Froid et verglas', cover: .9, base: 300, top: 1500, vis: 5000, w: [60, 6], turb: .2, dT: -16, qnh: 1024, rain: .2, rwy: 5 },
+  chaleur: { n: 'Canicule', cover: .06, base: 2600, top: 3600, vis: 24000, w: [140, 5], turb: 1.1, dT: 23, qnh: 1015 },
 };
 export const MISSIONS = [
   { t: 'Premier tour de piste', p: 'dr400', from: 'LFPN', to: 'LFPN', start: 'rwy', wx: 'beau', h: 10, d: "Décolle de Toussus-le-Noble, fais le tour et repose-toi sur la même piste. 130 km/h en montée initiale, 125 km/h en finale.", lv: 1 },

@@ -2,7 +2,7 @@ html{--T:0px;--B:0px;--G:0px}
 :root{--bg:#0d1c29;--p:rgba(11,24,36,.86);--l:rgba(170,200,225,.22);--ink:#eef4f8;--dim:#a3b7c6;--ac:#ff5a3c;--ok:#4fd18b;--sel:#e9f1f7;--f:"Avenir Next","Helvetica Neue",system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 [hidden]{display:none!important}
-html,body{margin:0;height:var(--H,100%);overflow:hidden;background:var(--bg);color:var(--ink);font:500 15px/1.4 var(--f);-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+html,body{margin:0;height:var(--H,100%);position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:500 15px/1.4 var(--f);-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
 button{font:600 15px var(--f);color:var(--ink);background:var(--p);border:1px solid var(--l);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
 button:active{transform:scale(.97)}button.on{background:var(--sel);color:#0d1c29;border-color:var(--sel)}button.warn{background:var(--ac);border-color:var(--ac);color:#fff}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
@@ -67,9 +67,10 @@ html:not(.tel) #fly:has(#brev:not([hidden])) #trim{bottom:calc(228px + var(--b))
 #rot div{max-width:300px;text-align:center;padding:20px}#rot p{margin:0 0 8px;font-size:22px;font-weight:700}#rot small{font-size:15px;color:var(--dim)}
 .tel #fly #bami{left:calc(var(--sl) + 71px);top:calc(86px + var(--T));width:115px;min-height:42px;font-size:14px}.tel #home nav button{font-size:13px}
 /* Bandeau uni sous l'heure et la batterie : iOS 26 floute le haut des applis installées tant qu'aucun élément fixe, opaque et large ne touche ce bord */
-#bord{display:none;position:fixed;top:0;left:0;right:0;height:max(12px,var(--G,0px));z-index:2147483647;pointer-events:none;background-color:#0c1a26;border-radius:0 0 1px 1px}.app #bord{display:block}.app.nob #bord{-webkit-background-clip:text;background-clip:text}
+#bord{display:none;position:fixed;top:0;left:0;right:0;height:max(12px,var(--G,0px));z-index:2147483647;pointer-events:none;background-color:#0c1a26;}.app #bord{display:block}.app.nob #bord{-webkit-background-clip:text;background-clip:text}
 
 /* contenu jusqu'en bas de l'écran quand iPadOS annonce une page trop courte */
-html.gap,html.gap body{overflow:visible}
+html.app{min-height:100lvh}html.app,html.app body{overflow:visible}
+#net{position:fixed;z-index:70;left:calc(50% + 250px);top:44%;transform:translate(-50%,-50%);width:min(430px,92vw);background:var(--bg);border:1px solid var(--l);border-radius:16px;padding:16px;box-shadow:0 8px 40px rgba(0,0,0,.5)}#net p{margin:0 0 12px}#net div{display:flex;gap:8px}#net button{flex:1}
 #maj{position:fixed;z-index:60;right:calc(16px + env(safe-area-inset-right,0px));top:calc(10px + var(--T));background:var(--ac);border-color:var(--ac);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #vmaj{text-decoration:underline;cursor:pointer;padding:6px 0}
