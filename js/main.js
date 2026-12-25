@@ -10,7 +10,8 @@ import { Sky, sunDir } from './sky.js';
 import { AircraftModel } from './aircraft3d.js';
 import { Cockpit } from './cockpit.js';
 import { CabineTBM } from './cabine-tbm.js';
-const CABINES = { tbm930: CabineTBM }; // cabines refaites, les autres restent dans cockpit.js
+import { CabineFalcon } from './cabine-falcon.js';
+const CABINES = { tbm930: CabineTBM, falcon8x: CabineFalcon }; // cabines refaites, les autres restent dans cockpit.js
 import { loadFG, FG, FGAircraft } from './fgmodel.js';
 import { Grass } from './scenery.js';
 import { Buildings } from './buildings.js';

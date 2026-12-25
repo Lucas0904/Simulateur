@@ -33,7 +33,8 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Certificat EASA** : trois PW307D de 29,91 kN ; 24,46 × 26,28 m ; 70,7 m² ; 33 112 kg au décollage, 28 304 kg à l'atterrissage ; 15 940 kg de carburant ; 51 000 ft.
 - **Presse spécialisée** : MMO 0,90, approche vers 107 kt.
 - **Repris du Falcon 7X**, très proche : vitesses des becs, des volets et du train, lois de pilotage.
-- **À confirmer** : VMO 370 kt, écrite de mémoire.
+- **Confirmé par l'essai en vol de Business & Commercial Aviation** (code7700, 2022) : VMO 370 kt, MMO 0,90 ; volets 200, 190 et 180 kt ; train 200 kt.
+- **Cabine** : entièrement dessinée pour le simulateur (`js/cabine-falcon.js`). Quatre écrans de 14,1 pouces en T, panneau de guidage, plafonnier et claviers placés d'après des planches du Falcon 7X, dont le 8X reprend le poste. Pylône, consoles, planche basse et teintes : reconstitués. Contenu des écrans EASy et symbologie de la tête haute : simplifiés. Les commandes suivent l'état de l'avion mais ne se touchent pas encore.
 
 ## Dassault Rafale C
 - **Page Dassault** : 10,90 × 15,30 m ; 10 t à vide ; 4,7 t de carburant interne ; 2 × 7,5 t de poussée ; de −3,2 à +9 g ; Mach 1,8 et 750 kt ; approche sous 120 kt ; atterrissage en 450 m ; 50 000 ft.

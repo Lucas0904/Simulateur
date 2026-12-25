@@ -43,7 +43,7 @@ export class CabineTBM {
     const K = this.K, M = this.M, C = this.C0, lg = (z, y) => { const [, cy, w, h, n] = C.sec(z); return w * Math.max(0, 1 - Math.abs((y - cy) / h) ** n) ** (1 / n); }, U = Array.from({ length: 41 }, (_, i) => i / 20 - 1);
     // casquette gainée, bord roulé et couture
     const prof = [[.83, .728], [.79, .729], [.762, .733], [.749, .741], [.748, .752], [.758, .762], [.785, .767], [.86, .764], [.98, .749], [1.1, .723], [1.2, .69]]; K.put(nappe(prof.map(([z, y]) => U.map(u => { const w = Math.max(.2, lg(z, Math.min(y, .74))) * .995; return [u * w, y - .012 * u * u + (Math.abs(u) < .34 && z < .84 ? .012 * Math.cos(u / .34 * Math.PI / 2) : 0), z]; })).reverse()), M.noir);
-    const pt = bloc(.0062, .0016, .0016, .0005, 1); for (let i = -58; i <= 58; i++) { const x = i * .0092, u = x / .59; K.put(pt, M.fil, [x, .7675 - .012 * u * u + (Math.abs(u) < .34 ? .012 * Math.cos(u / .34 * Math.PI / 2) : 0), .778]); }
+    const pt = bloc(.0062, .0016, .0016, .0005, 1); for (let i = -55; i <= 55; i++) { const x = i * .0092, u = x / .59; K.put(pt, M.fil, [x, .7675 - .012 * u * u + (Math.abs(u) < .34 ? .012 * Math.cos(u / .34 * Math.PI / 2) : 0), .778]); }
     // tôle de planche : haut vertical, bas incliné vers le pilote
     const rang = [[.75, .802], [.6, .806], [.452, .8], [.445, .797], [.33, .757], [.322, .765], [.318, .95]]; K.put(nappe(rang.map(([y, z]) => U.map(u => [u * Math.min(.592, lg(Math.min(z, .9), y) * .99), y, z]))), M.pl);
     // écrans : cadre, dalle, douze touches

@@ -33,7 +33,7 @@ export class Kit {
     M.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = 'uniform mat4 uCI; varying vec3 vCk; varying vec3 vCn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vCk = (uCI * modelMatrix * vec4(transformed, 1.)).xyz; vCn = mat3(uCI) * mat3(modelMatrix) * objectNormal;');
       s.fragmentShader = 'uniform vec4 uAO; varying vec3 vCk; varying vec3 vCn;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `
         { vec3 n = normalize(vCn) * faceDirection; float h = smoothstep(uAO.x, uAO.y, vCk.y), a = mix(.6, 1., h * h); // la lumière vient des vitres
-          float sous = smoothstep(uAO.z - .5, uAO.z + .05, vCk.z) * (1. - smoothstep(uAO.w - .06, uAO.w, vCk.y)); a *= mix(1., .72, sous * (1. - h * .6)) * mix(.6, 1., n.y * .5 + .5);
+          float sous = smoothstep(uAO.z - .5, uAO.z + .05, vCk.z) * (1. - smoothstep(uAO.w - .06, uAO.w, vCk.y)); a *= mix(1., .72, sous * (1. - h * .6)) * mix(.78, 1., n.y * .5 + .5);
           reflectedLight.indirectDiffuse *= a * 4.6; reflectedLight.indirectSpecular *= a * 1.6; }`); }; M.customProgramCacheKey = () => 'cabine'; return M;
   }
   // Ajoute une pièce fixe : géométrie, matière, place, rotation (rx, ry, rz). ry = PI tourne la face vers le pilote.
@@ -80,10 +80,15 @@ export class Kit {
   }
   // Bouton poussoir éclairé ; allume() rend 0 ou 1.
   bouton(K, x, y, w, h, t, allume, o = {}) {
-    const [X, Y] = K.L(x, y), D = 7, N = 1024, A = this.at || (this.at = { cv: canvas(N, N), x: 0, y: 0, h: 0 }), W = Math.ceil(w * D), H = Math.ceil(h * D), c = A.cv.getContext('2d'); if (!A.m) { A.t = new THREE.CanvasTexture(A.cv); A.t.colorSpace = THREE.SRGBColorSpace; A.t.anisotropy = 4; A.m = this.mat(0xffffff, .5, .02, { map: A.t, emissive: 0xffffff, emissiveMap: A.t, emissiveIntensity: 0 }); this.glow.push(A.m); }
+    const [X, Y] = K.L(x, y), D = o.D || this.D || 7, N = this.N || 1024, A = this.at || (this.at = { cv: canvas(N, N), x: 0, y: 0, h: 0 }), W = Math.ceil(w * D), H = Math.ceil(h * D), c = A.cv.getContext('2d'); if (!A.m) { A.t = new THREE.CanvasTexture(A.cv); A.t.colorSpace = THREE.SRGBColorSpace; A.t.anisotropy = 4; A.m = this.mat(0xffffff, .5, .02, { map: A.t, emissive: 0xffffff, emissiveMap: A.t, emissiveIntensity: 0 }); this.glow.push(A.m); }
     if (A.x + W + 4 > N) { A.x = 0; A.y += A.h + 4; A.h = 0; } const ax = A.x, ay = A.y; A.x += W + 4; A.h = Math.max(A.h, H); c.save(); c.translate(ax, ay); c.scale(D, D); c.fillStyle = o.c || '#34383c'; c.fillRect(0, 0, w, h); c.fillStyle = o.tc || '#eef1f3'; c.textAlign = 'center'; c.textBaseline = 'middle'; const L = [].concat(t); L.forEach((s, i) => { let q = o.q || Math.min(2.6, h * .42); c.font = `700 ${q}px ${SANS}`; const z = c.measureText(s).width; if (z > w - .8) c.font = `700 ${q * (w - .8) / z}px ${SANS}`; c.fillText(s, w / 2, h * (i + .5) / L.length + (allume ? h * .1 : 0)); });
     c.restore(); const pg = new THREE.PlaneGeometry((w - .5) / 1000, (h - .5) / 1000), uv = pg.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (ax + 1 + uv.getX(i) * (W - 2)) / N, 1 - (ay + 1 + (1 - uv.getY(i)) * (H - 2)) / N); this.mesh(bloc(w / 1000, h / 1000, .003, .0007), this.touche || (this.touche = this.mat(0x34383c, .55)), [X, Y, .0014], null, K.G); this.mesh(pg, A.m, [X, Y, .00305], null, K.G);
     if (allume) { const l = new THREE.MeshBasicMaterial({ color: o.l || 0x39ff5a, toneMapped: false }), b = this.mesh(new THREE.PlaneGeometry(w * .4 / 1000, .0009), l, [X, Y + h * .34 / 1000, .0032], null, K.G); this.anim.push((f, S) => { b.visible = !!allume(f, S); }); }
+  }
+  // Afficheur à chiffres, redessiné seulement quand le texte change.
+  afficheur(K, x, y, w, h, texte, col = '#ffb347') {
+    const [X, Y] = K.L(x, y), cv = canvas(w * 8, h * 8), c = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; let v = null; this.mesh(new THREE.PlaneGeometry(w / 1000, h / 1000), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), [X, Y, .0006], null, K.G);
+    this.anim.push((f, S) => { const s = texte(f, S); if (s === v) return; v = s; c.fillStyle = '#050607'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = col; c.font = `600 ${h * 6}px Menlo, Consolas, monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, cv.width / 2, cv.height / 2 + 2, cv.width - 8); t.needsUpdate = true; });
   }
   // Bouton rotatif moleté ; tour() rend l'angle en degrés.
   rotatif(K, x, y, r, tour, o = {}) {
