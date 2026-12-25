@@ -27,6 +27,9 @@ export const FG = {
       [[.0254, 2.8804, -30.2627], [.1117, 2.8804, -30.2627], [.0254, 2.8597, -30.2584], lcd(S => [['ALT', Math.round(S.ap.alt / 100) * 100], ['V/S', S.ap.ver === 'VS' ? (S.ap.vs < 0 ? '-' : '+') + Math.abs(Math.round(S.ap.vs / 100) * 100) : '-----']]), 384],
       ...[-.2921, .261].map(x => [[x, 2.8804, -30.2627], [x + .0311, 2.8804, -30.2627], [x, 2.8597, -30.2584], lcd(S => [['', S.std ? 'STD' : Math.round(S.qnh || 1013)]]), 96]),
     ] },
+  // Rafale : extérieur seulement, la cabine reste celle de js/cockpit.js
+  rafale: { url: 'assets/rafale/', ext: true, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
+    lights: { nav: [[-5.2, .2, 3, 'r'], [5.2, .2, 3, 'g'], [0, 3.1, 6.2, 'w']], land: [[0, -.7, -3.9]], k: 1.2 } },
 };
 const cache = {};
 export const loadFG = (id, tick) => cache[id] || (cache[id] = new Promise(async (ok, ko) => {
@@ -46,14 +49,14 @@ const test = (q, P) => { switch (q[0]) { case 'p': return P[q[1]] ?? 0; case 'v'
 
 export class FGAircraft {
   constructor(spec, D) {
-    this.s = spec; this.d = FG[spec.id]; this.fg = true; this.root = new THREE.Group(); this.body = new THREE.Group(); this.body.position.set(...this.d.off); this.root.add(this.body); this.dyn = new Map(); this.P = {}; this.acc = {}; this.em = []; this.size = Math.max(spec.b, spec.L) * 1.15;
+    this.s = spec; this.d = FG[spec.id]; this.fg = true; this.root = new THREE.Group(); this.body = new THREE.Group(); this.body.position.set(...this.d.off); this.body.scale.setScalar(this.d.scale || 1); this.root.add(this.body); this.dyn = new Map(); this.P = {}; this.acc = {}; this.em = []; this.size = Math.max(spec.b, spec.L) * 1.15;
     this.eye = new THREE.Vector3(...this.d.eye); this.pitch0 = this.d.pitch * RAD; this.fov = this.d.fov; this.glass = []; this.night = 0; this.scr = []; this.inn = []; this.out = [];
     for (const p of D.j.parts) {
       const g = new THREE.BufferGeometry(), at = (T, o, n, s, norm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(D.bin, o, n * s), s), s === 4 ? 3 : 2, 0, norm);
       g.setAttribute('position', at(Uint16Array, p.op, p.n, 4, true)); g.setAttribute('normal', at(Int8Array, p.on, p.n, 4, true)); g.setAttribute('uv', at(Float32Array, p.ou, p.n, 2, false)); g.setIndex(new THREE.BufferAttribute(new (p.w === 4 ? Uint32Array : Uint16Array)(D.bin, p.oi, p.i), 1));
-      const c = p.m, glass = /window|vitre|Adjust|glass/i.test(p.name.join()) && c[10] > .3, info = p.tex ? D.j.tex[p.tex] : null; let map = p.tex ? D.tex[p.tex] : null; const mv = (p.ops || []).some(o => o.t.startsWith('tex')); if (map && mv) { map = map.clone(); map.matrixAutoUpdate = false; map.needsUpdate = true; }
+      const c = p.m, glass = /window|vitre|Adjust|glass|canopy$/i.test(p.name.join()) && c[10] > .3, info = p.tex ? D.j.tex[p.tex] : null; let map = p.tex ? D.tex[p.tex] : null; const mv = (p.ops || []).some(o => o.t.startsWith('tex')); if (map && mv) { map = map.clone(); map.matrixAutoUpdate = false; map.needsUpdate = true; }
       const gl = this.d.gloss.test(p.tex || ''), m = glass
-        ? new THREE.MeshStandardMaterial({ color: 0x9fb4bd, roughness: .04, metalness: 0, transparent: true, opacity: /int/.test(p.name[0]) ? .035 : .1, depthWrite: false, envMapIntensity: 1.6 })
+        ? new THREE.MeshStandardMaterial({ color: this.d.glassC || 0x9fb4bd, roughness: .04, metalness: 0, transparent: true, opacity: this.d.glassO || (/int/.test(p.name[0]) ? .035 : .1), depthWrite: false, envMapIntensity: 1.6 })
         : new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace).multiplyScalar((this.d.tint || {})[p.tex] || 1), map, roughness: gl ? .28 : /screw|chrome/.test((p.tex || '') + p.name) ? .35 : .74, metalness: /screw|chrome/.test((p.tex || '') + p.name) ? .75 : .03, side: p.two ? THREE.DoubleSide : THREE.FrontSide, transparent: info && info.a === 2 || c[10] > .02, opacity: 1 - (glass ? 0 : c[10]), alphaTest: info && info.a === 1 ? .5 : 0 });
       const o = new THREE.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = !glass; o.name = p.name.join(); o.frustumCulled = false; if (glass) { o.renderOrder = 20; this.glass.push(o); }
       // positions quantifiées : échelle et décalage dans la matrice
@@ -71,6 +74,8 @@ export class FGAircraft {
     }
     this.txt = (D.j.texts || []).map(x => { // afficheurs à segments
       const cv = document.createElement('canvas'); cv.width = 192; cv.height = 40; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const h = x.s * 1.45, w = h * 4.8, V = a => new THREE.Vector3(...a), u = V(x.u), v = V(x.v), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })), n = u.clone().cross(v); m.matrixAutoUpdate = false; m.matrix.makeBasis(u, v, n).setPosition(V(x.o).addScaledVector(n, .0012).addScaledVector(u, x.al === 'right' ? -w / 2 : x.al === 'left' ? w / 2 : 0)); this.body.add(m); this.inn.push(m); return { n: x.name, al: x.al, c: cv.getContext('2d'), t, m, v: null }; });
+    this.ab = (this.d.ab || []).map(p => { // flammes de postcombustion : cœur clair et enveloppe orangée
+      const g = new THREE.Group(); for (const [r, l, c, o] of [[.3, 4.2, 0xff6a20, .28], [.21, 2.8, 0xffb070, .32], [.12, 1.7, 0xcfe0ff, .4]]) { const q = new THREE.CylinderGeometry(.05, r, l, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), z = q.attributes.position; q.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: z.count * 3 }, (_, i) => (1 - z.getZ(i / 3 | 0) / l) ** 1.6), 3)); const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); g.add(m); } g.position.set(...p); g.visible = false; this.root.add(g); return g; });
     const T = glow(), Q = this.d.lights; this.L = {}; const C = { r: 0xff2a1a, g: 0x1cff5a, w: 0xffffff }; for (const n in Q) if (n !== 'k') this.L[n] = Q[n].map(p => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, color: C[p[3]] || 0xfff4dc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p[0], p[1], p[2]); m.scale.setScalar((n === 'land' ? .7 : n === 'strobe' ? .9 : .35) * Q.k); this.root.add(m); return m; });
   }
   screen(o, draw, w = 512, h = 512) { // écran de bord : l'image d'origine laisse la place à un dessin vivant
@@ -92,6 +97,7 @@ export class FGAircraft {
     for (const { m, e } of this.em) { const k = e.q && !test(e.q, P) ? 0 : +(P[e.p] ?? 0); m.emissive.setRGB(...e.e).multiplyScalar(Math.min(1.2, k)); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } }
     if (this.props) { const r = P['engines/engine[0]/rpm'] || 0; for (const m of this.props) if (/running/.test(m.name)) { m.material.opacity = this.isIn ? .13 : .42; m.material.depthWrite = false; } else m.visible = r < 500; }
     for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 ? 1 : 0;
+    for (const g of this.ab) { const k = f.eng.some(e => e.on) ? f.ab || 0 : 0; g.visible = k > .02; g.scale.set(1, 1, k * (.92 + .12 * Math.sin(t * 61) + .06 * Math.sin(t * 97))); }
     if (this.isIn && this.d.texts) this.texts(S);
     if (this.isIn && this.scr.length) for (let n = this.d.quads ? 1 : this.scr.length > 4 ? 2 : (this.sk = (this.sk || 0) + 1) % 10 ? 0 : 1; n--;) { let s; if (this.d.quads) { this.sk = (this.sk || 0) + 1; const L = this.sk % 8 ? this.big || (this.big = this.scr.filter(q => q.cv.width > 400)) : this.small || (this.small = this.scr.filter(q => q.cv.width < 400)), k = this.sk % 8 ? 'kb' : 'ks'; s = L[this[k] = ((this[k] || 0) + 1) % L.length]; } else s = this.scr[this.k = ((this.k || 0) + 1) % this.scr.length]; s.c.save(); s.draw(s.c, s.cv.width, s.cv.height, S); s.c.restore(); s.m.material.color.setScalar(lerp(1, .72, night)); s.t.needsUpdate = true; }
   }
@@ -131,4 +137,8 @@ function a350Props(P, f, S, dt) {
   const w = gd ? d.gs * 1.36 : 0; P[G + '[5]'] = w * 1.23; P[G + '[6]'] = P[G + '[7]'] = w; P[G + '[3]'] = f.spoilPos * (gd ? 1 : .6);
   const n = f.flapPos, i = Math.min(3, Math.floor(n)), F = [0, .29, .596, .645, 1]; P['surface-positions/flap-pos-norm'] = lerp(F[i], F[i + 1], n - i); P['surface-positions/left-aileron-pos-norm'] = clamp(f.sf.a, -1, 1); P['surface-positions/rudder-pos-norm'] = clamp(f.sf.r, -1, 1);
   P[c + 'flight/elevator'] = -clamp(f.sf.e, -1, 1); P[c + 'flight/aileron'] = clamp(f.in.roll || 0, -1, 1); P[c + 'flight/rudder'] = clamp(f.sf.r, -1, 1); slew(P, c + 'flight/flaps', F[f.flap] ?? 1, dt * 5); slew(P, c + 'flight/speedbrake-lever', f.armed ? 0 : 1 + f.spoil, dt * 5); slew(P, c + 'gear/gear-down', f.gear ? 1 : 0, dt * 5); P[c + 'gear/brake-parking'] = f.park ? 1 : 0; P[c + 'gear/brake-left'] = P[c + 'gear/brake-right'] = f.in.brake || 0; P['engines/apu/serviceable'] = 0;
+}
+function rafaleProps(P, f, S, dt) {
+  const q = 'surface-positions/', e = -clamp(f.sf.e, -1, 1), a = clamp(f.sf.a, -1, 1); for (const i of [0, 1, 2]) { P[`gear/gear[${i}]/position-norm`] = f.gearPos; slew(P, `gear/gear[${i}]/compression-norm`, f.onGround ? .3 : 0, dt * 6); }
+  P[q + 'elevator-pos-norm'] = e; P[q + 'left-aileron-pos-norm'] = a; P[q + 'right-aileron-pos-norm'] = -a; P[q + 'rudder-pos-norm'] = clamp(f.sf.r, -1, 1); P[q + 'flap-pos-norm'] = f.flapPos;
 }

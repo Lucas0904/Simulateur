@@ -301,6 +301,16 @@ for p in parts:
     P = (np.c_[p['P'], np.ones(len(p['P']))] @ M.T)[:, :3]; N = p['N'] @ M[:3, :3].T
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     # Les ops étant toutes appliquées de l'extérieur vers l'intérieur en repère final, l'ordre reste celui de la chaîne.
+    for r in cfg.get('drop', []): # triangles à retirer au-delà d'une limite vers l'arrière
+        if re.search(r['name'], p['name']):
+            m = np.repeat(P[:, 2].reshape(-1, 3).mean(1) < r['z'], 3); P, N, p['U'] = P[m], N[m], p['U'][m]
+    if not len(P): continue
+    for r in cfg.get('split', []): # partie arrière d'une pièce passée dans une autre matière
+        if p['name'] == r['name'] and not p.get('done'):
+            m = np.repeat(P[:, 2].reshape(-1, 3).mean(1) > r['z'], 3)
+            if m.any():
+                k = json.dumps([r, p['two']]); g = groups.setdefault(k, dict(tex=None, mat=r['mat'], two=p['two'], ops=[], em=None, inn=False, names=[r['as']], P=[], N=[], U=[])); g['P'].append(P[m]); g['N'].append(N[m]); g['U'].append(p['U'][m]); P, N, p['U'] = P[~m], N[~m], p['U'][~m]
+    if not len(P): continue
     tn = None
     if p['tex']:
         if p['tex'] not in texs:

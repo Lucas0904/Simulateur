@@ -48,7 +48,7 @@ export const PLANES = {
     Cma: -0.12, Cmq: -2.4, Cmde: 0.24, CLde: 0.1, Clp: -0.28, Clda: 0.05, Cnb: 0.13, Cnr: -0.25, Clb: -0.09,
     flaps: [{ n: 'AUTO', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 750 }, { n: 'APP', CL: 0.12, CLm: 0.1, CD: 0.02, Cm: 0, v: 250 }],
     engines: [-0.6, 0.6].map(x => ({ type: 'jet', T: 50000, ab: 25000, idle: 0.05, lapse: 0.72, kM: 0.15, kM2: 0.3, sfc: 0.022, sfcAb: 0.09, drag: 0.1, p: [x, 0, 6.5] })),
-    fbw: { gMax: 9, gMin: -3, aMax: 29, pMax: 240, bankMax: 180 }, gear: gearSet(0, -1.75, -4.6, 1.35, -1.75, 0.95, 7, 6, 45), maxSink: 6.5, gBreak: 13,
+    fbw: { gMax: 9, gMin: -3, aMax: 29, pMax: 240, bankMax: 180 }, gear: gearSet(0, -1.75, -3.95, 1.35, -1.75, 0.95, 7, 6, 45), maxSink: 6.5, gBreak: 13,
     hull: [[-5.3, 0, 3.4, 'w'], [5.3, 0, 3.4, 'w'], [0, -0.7, 7, 't'], [0, -0.7, -6], [0, 1.6, -1]],
     vr: 125, v2: 150, vref: 128, vy: 350, cruise: 420, mCruise: 0.9, vmo: 750, mmo: 1.8, vs0: 100, vs1: 110, ceil: 50000, toFlap: 0, cruiseAlt: 25000, glass: 'fighter', ils: true, autobrake: false,
   },

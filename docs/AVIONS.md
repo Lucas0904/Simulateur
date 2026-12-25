@@ -37,6 +37,7 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 ## Dassault Rafale C
 - **Page Dassault** : 10,90 × 15,30 m ; 10 t à vide ; 4,7 t de carburant interne ; 2 × 7,5 t de poussée ; de −3,2 à +9 g ; Mach 1,8 et 750 kt ; approche sous 120 kt ; atterrissage en 450 m ; 50 000 ft.
 - **Estimé** : tout le reste. Le manuel de vol n'est pas public : aérodynamique, poussée sans postcombustion, consommation, incidence maximale et symbologie de la visualisation tête haute sont des reconstitutions.
+- **Modèle 3D extérieur** : Rafale B de FlightGear transformé en monoplace. La cabine est une reconstitution.
 - Pas d'armement ni de radar de combat.
 
 ## Terrain et navigation

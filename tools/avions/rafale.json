@@ -1,0 +1,15 @@
+{
+"skip": ["Instruments/", "apu"],
+"skipobj": ["^bidon", "^scalp", "^mistral", "^paveway", "^afterburner", "^nav_light", "^cylinder", "^landing_lights", "^trappes$"],
+"inside": "Instruments",
+"maxtex": 2048,
+"gz": 1,
+"names": 1,
+"tex": {},
+"live": ["^gear/", "^surface-positions/"],
+"const": {"sim/current-view/view-number": 1},
+"texts": [],
+"drop": [{"name": "^pilots$", "z": -2.25}],
+"split": [{"name": "canopy", "z": -2.0, "as": "spine", "mat": [0.51, 0.51, 0.51, 0, 0, 0, 0, 0, 0, 0, 0]}],
+"replace": {}
+}
