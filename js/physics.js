@@ -177,7 +177,7 @@ export class Flight {
       this.gust[c] += -this.gust[c] * dt / tau + sigT * kk * (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
       this.gustW[c] += -this.gustW[c] * dt * 3 + sigT * Math.sqrt(dt) * (Math.random() - 0.5) * 0.12;
     }
-    _air.copy(this.vel).sub(_w).sub(this.gust);
+    _air.copy(this.vel).sub(_w).sub(this.gust); _air.y += this.gust.y * (1 - Math.min(1, Math.sqrt(agl / 60))); // le sol arrête l'air vertical : les tourbillons y sont petits et brefs
     _qi.copy(this.q).invert(); _air.applyQuaternion(_qi);
     const u = -_air.z, v = _air.x, wz = -_air.y, tas = Math.max(0.1, _air.length());
     const al = tas > 2 ? Math.atan2(wz, u) : 0, be = tas > 2 ? Math.asin(clamp(v / tas, -1, 1)) : 0;
@@ -202,7 +202,9 @@ export class Flight {
       const da = -(this.flapVal('CL') - cl0) / s.CLa;
       if (da) { if (this.hold !== null) this.hold += da * DEG; this.trim = clamp(this.trim - (s.Cma * da + this.flapVal('Cm') - cm0) / s.Cmde, -0.8, 0.8); }
     }
-    if (this.armed && this.wheels > 1 && this.in.thr < 0.12) this.spoil = 1;
+    // aérofreins sol : sortent au toucher ou au décollage interrompu (plus de 72 kt), rentrent dès que les gaz sont remis
+    if (this.armed && this.wheels > 1 && this.in.thr < 0.12 && d.gs > 37) { this.spoil = 1; this.spAuto = true; }
+    else if (this.wheels && this.spoil && this.in.thr > 0.5 && !this.reverse || this.spAuto && !this.wheels && this.in.thr > 0.3) { this.spoil = 0; this.spAuto = false; }
     this.spoilPos += clamp(this.spoil - this.spoilPos, -dt / 1.2, dt / 0.8);
     const c = this.coefs(al, M, agl);
     d.as = c.as * DEG; this.stall = tas > 12 && !this.onGround ? smooth(c.as - 0.07, c.as - 0.015, al) : 0;

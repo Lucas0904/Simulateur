@@ -63,7 +63,7 @@ export class Cameras {
     const up = e => {
       if (!pts.delete(e.pointerId)) return; stopHold(); if (tch) { tch = false; if (e.type === 'pointercancel') app.tch.lache(); else app.tch.fin(); return; } if (app.phase !== 'fly') return;
       if (e.timeStamp - (this.vt || 0) > 60 || multi) this.v.a = this.v.e = 0; if (!pts.size) multi = false;
-      if (!tap || e.type === 'pointercancel') return; const d = last && e.timeStamp - last.t < 380 && Math.hypot(tap.x - last.x, tap.y - last.y) < 60; tap.t = e.timeStamp;
+      if (!tap || e.type === 'pointercancel') return; if (this.view === 'cockpit' && !app.paused && !document.body.classList.contains('clean')) { const s = app.grand.sous(tap.x, tap.y); if (s) { tap = last = null; app.ui.closePanel(); app.grand.ouvre(s); return; } } const d = last && e.timeStamp - last.t < 380 && Math.hypot(tap.x - last.x, tap.y - last.y) < 60; tap.t = e.timeStamp;
       if (d) { last = null; this.reset(); app.ui.toast('Vue de départ', 0, 900); } else { last = tap; if (document.body.classList.contains('clean')) app.ui.photo(); else { app.ui.closePanel(); document.getElementById('cams').hidden = true; } } tap = null;
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);

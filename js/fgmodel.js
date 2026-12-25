@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp } from './geo.js';
 import * as I from './instruments.js';
+import { dalle } from './cabine-kit.js';
 
 const lcd = v => (c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }; // fenêtres du FCU
 const a350ND = I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot);
@@ -13,16 +14,16 @@ export const FG = {
     lights: { nav: [[-17.75, 1.2, 3.7, 'r'], [17.75, 1.2, 3.7, 'g'], [0, 1.6, 21.2, 'w']], strobe: [[-17.75, 1.2, 3.9, 'w'], [17.75, 1.2, 3.9, 'w']], beacon: [[0, 2.35, -1, 'r'], [0, -2.05, -1, 'r']], land: [[-3.2, -1.2, -4.6], [3.2, -1.2, -4.6], [0, -2.2, -11.3]], k: 2.4 },
     screens: { 'pfd1.screen': I.airbusPFD, 'pfd2.screen': I.airbusPFD, 'ND.screen': (c, w, h, S) => I.nd(c, w, h, S), 'ND_R.screen': (c, w, h, S) => I.nd(c, w, h, S, { rose: 1 }), 'uecam.screen': I.airbusEWD, 'lecam.screen': I.airbusSD, 'mcdu1.screen': I.mcdu, 'mcdu2.screen': I.mcdu, 'iesi.screen': (c, w, h, S) => I.widePFD(c, w, h, S, 'sfd') },
     texts: S => { const a = S.ap, u = S.utc || 0, z = (v, n) => String(Math.floor(v)).padStart(n, '0'), q = String(Math.round(S.qnh || 1013)), vs = a.ver === 'VS', et = S.f.time / 60; return { 'atc-code': '7000', 'clock_hh': z(u, 2), 'clock_mm': z(u % 1 * 60, 2), 'clock_sec': z(u * 60 % 1 * 60, 2), 'ET_clock_hh': z(et / 60, 2) + ':' + z(et % 60, 2), 'spd-text': z(Math.round(a.spd), 3), 'hdg-text': z(Math.round(a.hdg), 3), 'alt-text': z(Math.round(a.alt), 5), 'vs-text': vs ? (a.vs < 0 ? '-' : '+') + z(Math.abs(a.vs) / 100, 2) : '--', 'vs-text-last-2-digits': vs ? 'oo' : '--', 'qnh-hpa-left': S.std ? 'Std' : q, 'qnh-hpa-right': S.std ? 'Std' : q, 'rmp-active.cpt': '118.700', 'rmp-standby.cpt': '121.500', 'rmp-active.fo': '121.500', 'rmp-standby.fo': '126.500' }; }, font: 'assets/a320/seg.ttf' },
-  a350: { url: 'assets/a350/', off: [0, -1.056, 1.94], eye: [-.533, 1.964, -27.56], pitch: -12, fov: 62, gloss: /^(a350xwb|wings)$/, tint: { 'flightdeck-cockpit_seat': .42 }, props: a350Props, prop: [], hemi: 6.5, noOut: true,
+  a350: { url: 'assets/a350/', off: [0, -1.056, 1.94], eye: [-.533, 1.964, -27.56], pitch: -13, fov: 57, gloss: /^(a350xwb|wings)$/, tint: { 'flightdeck-cockpit_seat': .42 }, props: a350Props, prop: [], hemi: 6.5, noOut: true,
     lights: { nav: [[-30.2, 2.9, 11, 'r'], [30.2, 2.9, 11, 'g'], [0, 2.1, 36, 'w']], strobe: [[-30.2, 2.9, 11.2, 'w'], [30.2, 2.9, 11.2, 'w']], beacon: [[0, 4.35, -2, 'r'], [0, -2.75, -2, 'r']], land: [[-3.6, -1.6, -8], [3.6, -1.6, -8], [0, -3, -26]], k: 3.2 },
     // six écrans de 15 pouces : coins haut gauche, haut droit, bas gauche
     quads: [
-      [[-.9895, 2.6797, -30.3253], [-.6428, 2.6633, -30.4654], [-.9786, 2.4606, -30.2729], I.duo(I.ois, I.mfdPerf)],
-      [[-.6257, 2.6611, -30.4783], [-.2514, 2.6611, -30.4783], [-.6257, 2.4454, -30.4124], I.duo(I.port(I.airbusPFD, I.pfdFoot), a350ND)],
-      [[-.1867, 2.6611, -30.4783], [.1876, 2.6611, -30.4783], [-.1867, 2.4454, -30.4124], I.duo(I.port(I.airbusEWD, I.pfdFoot), I.port(I.airbusSD, I.ndFoot))],
-      [[.2523, 2.6611, -30.4783], [.6266, 2.6611, -30.4783], [.2523, 2.4454, -30.4124], I.duo(a350ND, I.port(I.airbusPFD, I.pfdFoot))],
-      [[.6436, 2.6634, -30.465], [.9903, 2.6797, -30.325], [.6327, 2.4443, -30.4126], I.duo(I.mfdPerf, I.ois)],
-      [[-.1867, 2.4263, -30.4004], [.1876, 2.4263, -30.4004], [-.1867, 2.2739, -30.2342], I.duo(I.mfdPlan, I.mfdPerf)],
+      [[-.9895, 2.6797, -30.3253], [-.6428, 2.6633, -30.4654], [-.9786, 2.4606, -30.2729], I.marge(I.duo(I.ois, I.mfdPerf), .022, .025)],
+      [[-.6257, 2.6611, -30.4783], [-.2514, 2.6611, -30.4783], [-.6257, 2.4454, -30.4124], I.marge(I.duo(I.port(I.airbusPFD, I.pfdFoot), a350ND), .022, .025)],
+      [[-.1867, 2.6611, -30.4783], [.1876, 2.6611, -30.4783], [-.1867, 2.4454, -30.4124], I.marge(I.duo(I.port(I.airbusEWD, I.pfdFoot), I.port(I.airbusSD, I.ndFoot)), .022, .025)],
+      [[.2523, 2.6611, -30.4783], [.6266, 2.6611, -30.4783], [.2523, 2.4454, -30.4124], I.marge(I.duo(a350ND, I.port(I.airbusPFD, I.pfdFoot)), .022, .025)],
+      [[.6436, 2.6634, -30.465], [.9903, 2.6797, -30.325], [.6327, 2.4443, -30.4126], I.marge(I.duo(I.mfdPerf, I.ois), .022, .025)],
+      [[-.1867, 2.4263, -30.4004], [.1876, 2.4263, -30.4004], [-.1867, 2.2739, -30.2342], I.marge(I.duo(I.mfdPlan, I.mfdPerf), .022, .025)],
       [[-.1117, 2.8804, -30.2627], [-.0259, 2.8804, -30.2627], [-.1117, 2.8597, -30.2584], lcd(S => [['SPD', Math.round(S.ap.spd)], ['HDG', String(Math.round(S.ap.hdg) % 360).padStart(3, '0')]]), 384],
       [[.0254, 2.8804, -30.2627], [.1117, 2.8804, -30.2627], [.0254, 2.8597, -30.2584], lcd(S => [['ALT', Math.round(S.ap.alt / 100) * 100], ['V/S', S.ap.ver === 'VS' ? (S.ap.vs < 0 ? '-' : '+') + Math.abs(Math.round(S.ap.vs / 100) * 100) : '-----']]), 384],
       ...[-.2921, .261].map(x => [[x, 2.8804, -30.2627], [x + .0311, 2.8804, -30.2627], [x, 2.8597, -30.2584], lcd(S => [['', S.std ? 'STD' : Math.round(S.qnh || 1013)]]), 96]),
@@ -80,7 +81,7 @@ export class FGAircraft {
     const T = glow(), Q = this.d.lights; this.L = {}; const C = { r: 0xff2a1a, g: 0x1cff5a, w: 0xffffff }; for (const n in Q) if (n !== 'k') this.L[n] = Q[n].map(p => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, color: C[p[3]] || 0xfff4dc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p[0], p[1], p[2]); m.scale.setScalar((n === 'land' ? .7 : n === 'strobe' ? .9 : .35) * Q.k); this.root.add(m); return m; });
   }
   screen(o, draw, w = 512, h = 512) { // écran de bord : l'image d'origine laisse la place à un dessin vivant
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; o.material = new THREE.MeshBasicMaterial({ map: t, toneMapped: false }); o.castShadow = o.receiveShadow = false; this.scr.push({ cv, c: cv.getContext('2d'), t, draw, m: o });
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; o.material = dalle(t, { side: o.material.side }); o.castShadow = o.receiveShadow = false; this.scr.push({ cv, c: cv.getContext('2d'), t, draw, m: o });
   }
   update(f, S, dt, t, night) {
     this.d.props(this.P, f, S, dt, this); const P = this.P, A = this.A || (this.A = new THREE.Matrix4()), M = this.M || (this.M = new THREE.Matrix4()), ax = this.ax || (this.ax = new THREE.Vector3()), T = this.T || (this.T = new THREE.Matrix4());
