@@ -59,7 +59,9 @@ class App {
     const R = document.documentElement.style, pr = this.probe || (this.probe = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top,0px)' })));
     const env = parseFloat(getComputedStyle(pr).paddingTop) || 0, w = innerWidth, ih = innerHeight, app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, sh = w > ih ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height), d = sh - ih, gap = app && d >= 14 && d <= 64 ? d : 0, bar = Math.max(env, gap);
     document.documentElement.classList.toggle('tel', this.tel = Math.min(w, ih) < 500); if (h0(w, ih) && this.phase === 'fly' && !this.paused && !this.over && this.ui) this.ui.pause();
-    const h = ih + gap; R.setProperty('--H', h + 'px'); R.setProperty('--B', gap + 'px'); R.setProperty('--T', (bar && this.set.top !== 'aucune' ? bar + 20 : 0) + 'px'); // 20 px de plus : iPadOS floute ce qui touche la barre d'état
+    const h = ih + gap; R.setProperty('--H', h + 'px'); R.setProperty('--B', gap + 'px'); const ios = navigator.standalone === true, G = Math.max(bar, ios && !this.tel ? 32 : 0), C = document.documentElement.classList; C.toggle('nob', !G); R.setProperty('--G', G + 'px');
+    // iOS 26 floute le haut des applis installées, sauf si un bandeau uni (#bord) touche ce bord : le menu se place juste dessous
+    const auto = this.tel ? bar : G; R.setProperty('--T', (this.set.top === 'aucune' ? 0 : auto + (this.set.top === 'bas' ? 26 : 0)) + 'px');
     this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); for (const c of [this.cam, this.cam2]) { c.aspect = w / h; c.updateProjectionMatrix(); }
   }
 

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
-<body>
+<body><div id="bord"></div><script>if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('app')</script>
 <canvas id="gl"></canvas>
 <div id="fly" hidden>
   <div id="amis" hidden></div>

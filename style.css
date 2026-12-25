@@ -1,4 +1,4 @@
-html{--T:0px;--B:0px}
+html{--T:0px;--B:0px;--G:0px}
 :root{--bg:#0d1c29;--p:rgba(11,24,36,.86);--l:rgba(170,200,225,.22);--ink:#eef4f8;--dim:#a3b7c6;--ac:#ff5a3c;--ok:#4fd18b;--sel:#e9f1f7;--f:"Avenir Next","Helvetica Neue",system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 [hidden]{display:none!important}
@@ -45,24 +45,26 @@ html:not(.tel) #fly:has(#brev:not([hidden])) #trim{bottom:calc(228px + var(--b))
 /* Téléphone : classe posée par resize() quand le petit côté fait moins de 500 points */
 #bzoom{display:none}
 .tel{--sr:max(10px,env(safe-area-inset-right,0px));--sl:max(10px,env(safe-area-inset-left,0px));--sb:max(8px,calc(env(safe-area-inset-bottom,0px) - 6px))}
-.tel #top{left:var(--sl);transform:none;top:6px;gap:5px}.tel #top button{padding:0 9px;font-size:13px;min-height:40px}
-.tel #info{left:var(--sl);transform:none;top:51px;font-size:12.5px;gap:10px;padding:3px 10px;max-width:calc(100vw - var(--sl) - var(--sr) - 122px);overflow:hidden}
-.tel #right{right:var(--sr);top:6px;gap:5px;width:106px}.tel #right button{min-height:40px;font-size:13px;padding:0 4px}
+.tel #top{left:var(--sl);transform:none;top:calc(6px + var(--T));gap:5px}.tel #top button{padding:0 9px;font-size:13px;min-height:40px}
+.tel #info{left:var(--sl);transform:none;top:calc(51px + var(--T));font-size:12.5px;gap:10px;padding:3px 10px;max-width:calc(100vw - var(--sl) - var(--sr) - 122px);overflow:hidden}
+.tel #right{right:var(--sr);top:calc(6px + var(--T));gap:5px;width:106px}.tel #right button{min-height:40px;font-size:13px;padding:0 4px}
 .tel #stick{right:var(--sr);bottom:var(--sb);width:138px;height:138px}.tel #stickK{width:54px;height:54px;margin:-27px}
 .tel #yaw{left:var(--sl);bottom:var(--sb);width:186px;height:46px}.tel #yaw span{padding-left:9px;font-size:10px}.tel #yawK{height:36px;top:4px}
-.tel #thr{left:var(--sl);width:64px;bottom:calc(var(--sb) + 53px);height:calc(var(--H,100vh) - var(--sb) - 53px - 86px)}.tel #thrT{inset:12px 29px}.tel #thrK{height:44px;font-size:15px}
+.tel #thr{left:var(--sl);width:64px;bottom:calc(var(--sb) + 53px);height:calc(var(--H,100vh) - var(--sb) - 53px - 86px - var(--T))}.tel #thrT{inset:12px 29px}.tel #thrK{height:44px;font-size:15px}
 .tel #left{left:calc(var(--sl) + 71px);bottom:calc(var(--sb) + 53px);gap:6px;width:115px}.tel #left button{padding:0 6px;font-size:14px;min-height:42px}.tel #bbrk{min-height:62px}.tel #bzoom{display:block}
 .tel #trim{left:calc(var(--sl) + 193px);bottom:var(--sb);width:58px;gap:4px}.tel #trim button{width:58px}
 .tel #inst{left:calc(50vw - 74px + (var(--sl) + 193px - var(--sr)) / 2);bottom:var(--sb);width:calc(100vw - var(--sl) - var(--sr) - 193px - 148px);max-width:440px}
 .tel #fly:has(#trim:not([hidden])) #inst{left:calc(50vw - 74px + (var(--sl) + 260px - var(--sr)) / 2);width:calc(100vw - var(--sl) - var(--sr) - 260px - 148px)}
 .tel #cal{right:calc(var(--sr) + 30px);bottom:calc(var(--sb) + 146px)}
 .tel #palert{padding:10px 18px}.tel #palert b{font-size:19px}.tel #palert span{font-size:14px}
-.tel #cams{top:51px;left:calc(var(--sl) + 71px);transform:none;max-width:calc(100vw - var(--sl) - var(--sr) - 186px);max-height:calc(var(--H,100vh) - 60px);overflow:auto;touch-action:pan-y;padding:8px 10px}.tel #cams div{margin-bottom:5px;gap:5px}.tel #cams button{min-height:40px;font-size:13px;padding:0 9px}.tel #cams p{display:none}
-.tel #panel{top:51px;left:calc(var(--sl) + 71px);transform:none;width:calc(100vw - var(--sl) - var(--sr) - 186px);max-width:620px;max-height:calc(var(--H,100vh) - 60px);padding:12px}.tel #panel h2{font-size:18px;margin-bottom:8px}.tel .st{padding:5px}.tel .st b{font-size:20px}.tel .g2,.tel .g4{gap:7px;margin-bottom:8px}
+.tel #cams{top:calc(51px + var(--T));left:calc(var(--sl) + 71px);transform:none;max-width:calc(100vw - var(--sl) - var(--sr) - 186px);max-height:calc(var(--H,100vh) - 60px - var(--T));overflow:auto;touch-action:pan-y;padding:8px 10px}.tel #cams div{margin-bottom:5px;gap:5px}.tel #cams button{min-height:40px;font-size:13px;padding:0 9px}.tel #cams p{display:none}
+.tel #panel{top:calc(51px + var(--T));left:calc(var(--sl) + 71px);transform:none;width:calc(100vw - var(--sl) - var(--sr) - 186px);max-width:620px;max-height:calc(var(--H,100vh) - 60px - var(--T));padding:12px}.tel #panel h2{font-size:18px;margin-bottom:8px}.tel .st{padding:5px}.tel .st b{font-size:20px}.tel .g2,.tel .g4{gap:7px;margin-bottom:8px}
 .tel #rep{bottom:var(--sb);width:calc(100vw - var(--sl) - var(--sr))}.tel #rep button{padding:0 8px;font-size:13px}.tel.replay #inst,.tel .replay #inst{bottom:calc(var(--sb) + 66px);left:50vw;width:360px}
-.tel #toast{top:78px;padding:7px 14px;font-size:14px;max-width:calc(100vw - var(--sl) - var(--sr) - 240px)}
-.tel #home{grid-template-columns:min(560px,62vw) 1fr}.tel #home aside{padding:10px 12px var(--sb) var(--sl)}.tel #home h1{display:none}.tel #home nav{margin-bottom:8px}.tel #home nav button{min-height:42px}.tel #go{min-height:46px;margin-top:8px;font-size:17px}.tel .pl{grid-template-columns:1fr 1fr 1fr;gap:6px}.tel .pl button{padding:7px 10px}.tel .pl small{font-size:12px}.tel #home h2{font-size:15px;margin:12px 0 6px}
-.tel #mapb{top:8px;right:var(--sr)}.tel #mapi{left:var(--sl);bottom:var(--sb);padding:10px 12px;max-height:calc(var(--H,100vh) - 70px);overflow:auto}
+.tel #toast{top:calc(78px + var(--T));padding:7px 14px;font-size:14px;max-width:calc(100vw - var(--sl) - var(--sr) - 240px)}
+.tel #home{grid-template-columns:min(560px,62vw) 1fr}.tel #home aside{padding:calc(10px + var(--T)) 12px var(--sb) var(--sl)}.tel #home h1{display:none}.tel #home nav{margin-bottom:8px}.tel #home nav button{min-height:42px}.tel #go{min-height:46px;margin-top:8px;font-size:17px}.tel .pl{grid-template-columns:1fr 1fr 1fr;gap:6px}.tel .pl button{padding:7px 10px}.tel .pl small{font-size:12px}.tel #home h2{font-size:15px;margin:12px 0 6px}
+.tel #mapb{top:calc(8px + var(--T));right:var(--sr)}.tel #mapi{left:var(--sl);bottom:var(--sb);padding:10px 12px;max-height:calc(var(--H,100vh) - 70px);overflow:auto}
 .tel #load h1{font-size:32px}
 #rot div{max-width:300px;text-align:center;padding:20px}#rot p{margin:0 0 8px;font-size:22px;font-weight:700}#rot small{font-size:15px;color:var(--dim)}
-.tel #fly #bami{left:calc(var(--sl) + 71px);top:86px;width:115px;min-height:42px;font-size:14px}.tel #home nav button{font-size:13px}
+.tel #fly #bami{left:calc(var(--sl) + 71px);top:calc(86px + var(--T));width:115px;min-height:42px;font-size:14px}.tel #home nav button{font-size:13px}
+/* Bandeau uni sous l'heure et la batterie : iOS 26 floute le haut des applis installées tant qu'aucun élément fixe, opaque et large ne touche ce bord */
+#bord{display:none;position:fixed;top:0;left:0;right:0;height:max(12px,var(--G,0px));z-index:2147483647;pointer-events:none;background-color:#0c1a26;border-radius:0 0 1px 1px}.app #bord{display:block}.app.nob #bord{-webkit-background-clip:text;background-clip:text}
