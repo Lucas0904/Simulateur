@@ -91,7 +91,7 @@ export class Cameras {
   cabin(c, o) {
     const app = this.app, f = app.f, s = this.c, K = app.cock, e = K.eye.clone(), sk = f.onGround ? clamp(f.d.gs / 70, 0, 1) * .0035 : f.stall * .006 + Math.min(.006, app.env.turb * .0012 * Math.min(1, f.d.tas / 80)), m = app.paused ? 0 : sk;
     e.x += s.x + (Math.random() - .5) * m; e.y += s.y + (Math.random() - .5) * m * 1.6 - clamp((f.gLoad || 1) - 1, -1, 4) * .006;
-    c.position.copy(e.applyQuaternion(f.q)).add(o); c.quaternion.copy(f.q).multiply(quat(clamp(K.pitch0 + s.e, -1.45, 1.45), s.a)); return clamp((K.fov || 66) / s.z, 14, 95);
+    c.position.copy(e.applyQuaternion(f.q)).add(o); c.quaternion.copy(f.q).multiply(quat(clamp(K.pitch0 + s.e, -1.45, 1.45), s.a)); return clamp((K.fov || 66) * (app.tel ? .84 : 1) / s.z, 14, 95);
   }
   size() { // encombrement réel du modèle, pour poser les caméras fixées à la cellule
     const m = this.app.model; if (this.box && this.box.m === m) return this.box; const r = m.root, p = r.parent, vis = r.visible; r.visible = true; if (p) p.remove(r); r.updateMatrixWorld(true);
@@ -110,7 +110,7 @@ export class Cameras {
     if (this.base === undefined) this.base = head; else if (v !== 'libre') this.base += wrapPi(head - this.base) * Math.min(1, dt * 2.2); // la vue libre garde son cap
     const d = (Math.max(L, f.s.b) * 1.25 + 4) * (dist || 1) / s.z, a = this.base + (ang ? ang[0] : v === 'libre' ? .7 : 0) + s.a, e = clamp((ang ? ang[1] : .2) + s.e, -.5, 1.5);
     const p = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(d), sc = scaleAt(f.y); c.position.copy(o).add(p);
-    c.position.y = Math.max(c.position.y, app.terrain.height(f.x + p.x / sc, f.y - p.z / sc) + 1.5); c.lookAt(o.x, o.y + L * .04, o.z); c.translateX(s.x * d); c.translateY(s.y * d); return 55;
+    c.position.y = Math.max(c.position.y, app.terrain.height(f.x + p.x / sc, f.y - p.z / sc) + 1.5); c.lookAt(o.x, o.y + L * .04, o.z); if (app.tel && app.set.inst === 'ecrans' && !app.rep.on && !document.body.classList.contains('clean')) c.translateY(-d * .17); c.translateX(s.x * d); c.translateY(s.y * d); return 55;
   }
   ground(v, c, o) { // au bord de la piste ou sous la trajectoire
     const app = this.app, f = app.f, sc = scaleAt(f.y), A = app.cur && app.cur.A;
