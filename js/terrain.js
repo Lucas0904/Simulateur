@@ -34,10 +34,10 @@ class Loader {
 
 const VERT = `
 attribute vec3 nrm; attribute float raw;
-uniform vec4 uvT; uniform float uCurve;
-varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
+uniform vec4 uvT, mkT; uniform float uCurve;
+varying vec2 vUv, vMk; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 void main(){
-  vUv = uv * uvT.xy + uvT.zw; vRaw = raw; vH = position.y;
+  vUv = uv * uvT.xy + uvT.zw; vMk = uv * mkT.xy + mkT.zw; vRaw = raw; vH = position.y;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vN = normalize(vec3(nrm.x, nrm.y, nrm.z));
   vec2 d = w.xz - cameraPosition.xz; w.y -= dot(d, d) * uCurve;
@@ -45,8 +45,8 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe; uniform float hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet;
-varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
+uniform sampler2D map, herbe, mk; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet;
+varying vec2 vUv, vMk; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 #include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -64,8 +64,14 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   proc *= .82 + .3 * n2;
   vec3 c = proc;
   float ph = 0.; // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
-  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb; ph = 1. - smoothstep(.975, .995, min(a.r, min(a.g, a.b))); c = mix(proc, pow(texture2D(map, vUv).rgb, vec3(1.05)) * 1.04, ph); }
-  float near = 1. - smoothstep(60., 420., d);
+  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); ph = 1. - smoothstep(.975, .995, min(a.r, min(a.g, a.b))); c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
+  // matières relevées par l'IGN : routes, voies d'aérodrome, eau
+  float road = 0., taxi = 0., eau = 0., fr0 = 1. - smoothstep(900., 2600., d);
+  if (hasMk > .5) { vec3 k = texture2D(mk, vMk).rgb; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
+    road = smoothstep(.16, .34, k.r + e1 * .5) * fr0; taxi = smoothstep(.16, .34, k.g) * fr0; float nr = 1. - smoothstep(40., 260., d), g1 = ns(gl * .31), g2 = ns(gl * 7.) * .6 + ns(gl * 23.) * .4;
+    if (road > 0.) { vec3 as = mix(vec3(.115,.118,.122), vec3(lu), .42) * (.86 + .2 * g1) * (1. + nr * .5 * (g2 - .5)); c = mix(c, as, road * .85); c = mix(c, vec3(.62), smoothstep(.62, .84, k.r) * road * (.35 + .4 * (1. - smoothstep(100., 900., d)))); }
+    if (taxi > 0.) { float cl = smoothstep(.17, .24, lu); vec2 sl = abs(fract(gl / 7.5) - .5) * 7.5; float jw = max(.05, fwidth(gl.x) + fwidth(gl.y)), jt = (1. - smoothstep(.02, .03 + jw, 3.75 - max(sl.x, sl.y))) * (1. - smoothstep(.15, 1.1, jw)); vec3 su = mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl); su = mix(su, c, .45) * (.86 + .22 * g1) * (1. + nr * .45 * (g2 - .5)) * (.93 + .1 * h21(floor(gl / 7.5)) * cl); su *= 1. - jt * mix(.12, .42, cl); c = mix(c, su, taxi * .9); } }
+  float near = 1. - smoothstep(60., 420., d); near *= 1. - max(road, taxi);
   if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
     float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, mix(vec3(dot(c, vec3(.3,.6,.1))), c, .8) * vec3(1.05, 1.0, .86), green * near * .6);
@@ -76,6 +82,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   float sea = smoothstep(-.3, -2.5, vRaw);
   if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));
   if (ph > .5 && vRaw < .6) sea = max(sea, smoothstep(.0, .05, c.b - c.r) * (1. - smoothstep(.22, .34, lum)) * step(vH, 1.5));
+  sea = max(sea, eau * step(.3, vRaw));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
   vec3 col = c * (uAmb + sC * mix(dl, dl / flatL * flatL, .5));
@@ -185,8 +192,8 @@ export class Terrain {
     if (!n.mesh) {
       const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('uv', this.uv);
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('nrm', new THREE.BufferAttribute(nr, 3)); g.setAttribute('raw', new THREE.BufferAttribute(raw, 1));
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
-      n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; this.group.add(n.mesh); this.applyTex(n);
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
+      n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; this.group.add(n.mesh); this.applyTex(n); this.applyMk(n);
     } else for (const a of ['position', 'nrm', 'raw']) n.mesh.geometry.attributes[a].needsUpdate = true;
     return true;
   }
@@ -200,6 +207,10 @@ export class Terrain {
       n.tex = t; n.img = 2; this.photoSeen = true; for (const m of this.nodes.values()) if (m.mesh && m.z >= n.z) { const s = 2 ** (m.z - n.z); if (Math.floor(m.x / s) === n.x && Math.floor(m.y / s) === n.y) this.applyTex(m); }
     });
   }
+  applyMk(n) { // carte des matières, commune aux tuiles de niveau 15 et plus fines
+    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : 0; u.mk.value = m ? m.tex : this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
+  }
+  remask(k) { for (const n of this.nodes.values()) if (n.mesh && n.z >= 15) { const s = 2 ** (n.z - 15); if (Math.floor(n.x / s) + '/' + Math.floor(n.y / s) === k) this.applyMk(n); } }
   applyTex(n) {
     const u = n.mesh.material.uniforms;
     for (let z = n.z; z >= 6; z--) { const s = 2 ** (n.z - z), p = this.nodes.get(key(z, Math.floor(n.x / s), Math.floor(n.y / s))); if (p && p.tex) { u.map.value = p.tex; u.hasMap.value = 1; u.uvT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); return; } }
