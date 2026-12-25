@@ -1,0 +1,42 @@
+# Fiches des avions : ce qui est publié, ce qui est estimé
+
+Règle suivie : quand un manuel, un certificat de type ou une page du constructeur donne un chiffre, le simulateur le reprend.
+Le reste est estimé, puis réglé pour retrouver des performances plausibles (`node tests/flight.mjs`).
+
+**Estimé pour les six avions** : coefficients aérodynamiques, inerties, réponse des gouvernes, loi de poussée avec l'altitude, dessin 3D et disposition détaillée des cabines.
+Aucun constructeur ne publie ces données. Certaines plages de contrôle des essais sont elles aussi des estimations.
+
+## Robin DR400/180
+- **Manuel de vol** : VNE 308 km/h, VNO 260, VFE 170 ; décrochage 105, 99 et 95 km/h (volets 0°, 15° et 60°) ; masse maximale 1 100 kg ; surface 14,2 m² ; 8,72 × 6,96 m ; moteur O-360-A3A de 180 ch à 2 700 tr/min ; 190 L ; roulage au décollage 315 m ; montée 4,2 m/s ; rotation 100 km/h, approche 125 km/h ; finesse 9,5 à 150 km/h.
+- **Écart mesuré** : le roulage simulé est d'environ 360 m, contre 315 m dans le manuel.
+
+## Daher TBM 930
+- **Manuel d'information du pilote** : VMO 266 kt ; volets 178 puis 122 kt ; train 178 kt ; 850 shp ; masse maximale 7 394 lb ; 292 USG ; plafond 31 000 ft.
+- **Estimé** : décrochages, distances et taux de montée (tableaux non trouvés).
+
+## Airbus A320neo
+- **Sources** : VMO 350 kt et MMO 0,82 (document de limitations) ; moteur LEAP-1A26 (certificat EASA A.064) ; procédures d'une documentation pilote.
+- **À confirmer** : vitesses maximales des volets, poussée de 120,6 kN et dimensions, écrites de mémoire.
+- **Estimé** : V1, VR et VREF, calculées pour la masse simulée.
+
+## Airbus A350-900
+- **Certificat EASA A.151 et page Airbus** : 66,8 × 64,75 m ; masses 283 t au décollage et 207 t à l'atterrissage ; plafond 43 100 ft.
+- **Source secondaire** (fiches d'élève pilote) : VMO 340 kt, MMO 0,89, vitesses des volets.
+- **À confirmer** : poussée de 374,5 kN et surface alaire, écrites de mémoire.
+
+## Dassault Falcon 8X
+- **Certificat EASA** : trois PW307D de 29,91 kN ; 24,46 × 26,28 m ; 70,7 m² ; 33 112 kg au décollage, 28 304 kg à l'atterrissage ; 15 940 kg de carburant ; 51 000 ft.
+- **Presse spécialisée** : MMO 0,90, approche vers 107 kt.
+- **Repris du Falcon 7X**, très proche : vitesses des becs, des volets et du train, lois de pilotage.
+- **À confirmer** : VMO 370 kt, écrite de mémoire.
+
+## Dassault Rafale C
+- **Page Dassault** : 10,90 × 15,30 m ; 10 t à vide ; 4,7 t de carburant interne ; 2 × 7,5 t de poussée ; de −3,2 à +9 g ; Mach 1,8 et 750 kt ; approche sous 120 kt ; atterrissage en 450 m ; 50 000 ft.
+- **Estimé** : tout le reste. Le manuel est classifié : aérodynamique, poussée sans postcombustion, consommation, incidence maximale et symbologie de la visualisation tête haute sont des reconstitutions.
+- Pas d'armement ni de radar de combat.
+
+## Terrain et navigation
+- Pistes : positions, longueurs et altitudes d'OurAirports. Taxiways et bâtiments d'aérogare ne sont pas modélisés à part (ils apparaissent sur la photo aérienne et dans les bâtiments de l'IGN).
+- Les ILS sont **générés** dans l'axe des pistes. Ce ne sont pas les fréquences ni les approches publiées.
+- La déclinaison magnétique est ignorée : les caps sont vrais.
+- Ne pas utiliser pour la navigation réelle ni pour la formation.

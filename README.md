@@ -1,1 +1,24 @@
-# Simulateur
+# Simulateur France
+
+Simulateur de vol pour iPad : la France en relief réel, avec photos aériennes et bâtiments 3D de l'IGN, 897 aérodromes, six avions et dix missions.
+
+**Jouer** : https://lucas0904.github.io/Simulateur/
+
+## Installer sur l'iPad
+1. Ouvrir l'adresse dans Safari.
+2. Toucher Partager, puis « Sur l'écran d'accueil ».
+3. Lancer « Simu France » depuis l'écran d'accueil, iPad à l'horizontale.
+
+Une connexion est nécessaire pour charger de nouvelles zones. Les zones déjà survolées restent disponibles hors ligne, dans la limite du cache.
+
+## Avions
+DR400/180, TBM 930, A320neo, A350-900, Falcon 8X et Rafale C. Sources et parts estimées : [docs/AVIONS.md](docs/AVIONS.md).
+
+## Développer
+Aucune compilation : servir le dossier (`python3 -m http.server 8080`), puis ouvrir `http://localhost:8080`.
+Essais en vol automatiques : `node tests/flight.mjs [avion]`.
+Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
+
+## Données
+Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan et bâtiments : IGN Géoplateforme. Pistes : OurAirports. Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT).
+Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.

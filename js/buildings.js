@@ -1,6 +1,6 @@
 // Bâtiments 3D réels : tuiles vectorielles BD TOPO de l'IGN (hauteurs relevées), décodées ici sans dépendance.
 import * as THREE from '../vendor/three.module.min.js';
-import { WORLD, scaleAt } from './geo.js';
+import { WORLD, scaleAt, yToLat } from './geo.js';
 const URL_ = (z, x, y) => `https://data.geopf.fr/tms/1.0.0/BDTOPO/${z}/${x}/${y}.pbf`, Z = 15;
 
 class PB { constructor(b) { this.b = b; this.p = 0; this.e = b.length; }
@@ -41,8 +41,9 @@ export class Buildings {
   build(t, polys) {
     const S = WORLD / 2 ** Z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S, sc = t.sc = scaleAt(y0 - S / 2), P = [], N = [], C = [], W = [], L = S * sc, lim = this.R > 2 ? 2600 : 1400;
     if (polys.length > lim) { polys.forEach(p => p.a = Math.abs(area(p.G[0] || []))); polys.sort((a, b) => b.a - a.a); polys.length = lim; }
+    const lo = (x0 + S / 2) / WORLD * 360, la = yToLat(y0 - S / 2); this.zinc = Math.hypot((lo - 2.342) * .66, la - 48.859) < .055; // toits en zinc de Paris
     for (const { P: pr, G } of polys) { const o = G[0]; if (!o || o.length < 6) continue; let h = +pr.hauteur || 0; if (!h) h = pr.nombre_d_etages ? pr.nombre_d_etages * 3 : 5; if (h > 330) continue; const ccw = area(o) > 0, n = o.length / 2, cx = o[0], cy = o[1]; if (cx < 0 || cx >= 1 || cy < 0 || cy >= 1) continue;
-      let base = 1e9; for (let i = 0; i < n; i += Math.max(1, n >> 2)) base = Math.min(base, this.t.height(x0 + o[i * 2] * S, y0 - o[i * 2 + 1] * S)); const r = Math.abs(Math.sin(cx * 991.7 + cy * 577.3) * 43758.5) % 1, big = Math.abs(area(o)) * L * L > 1500, wc = big ? [.72 + r * .1, .73 + r * .1, .74 + r * .1] : [.80 + r * .12, .75 + r * .12, .66 + r * .13], rc = big ? [.55 + r * .15, .56 + r * .15, .57 + r * .15] : r < .7 ? [.60 + r * .1, .33 + r * .1, .23 + r * .06] : [.33, .35, .39];
+      let base = 1e9; for (let i = 0; i < n; i += Math.max(1, n >> 2)) base = Math.min(base, this.t.height(x0 + o[i * 2] * S, y0 - o[i * 2 + 1] * S)); const r = Math.abs(Math.sin(cx * 991.7 + cy * 577.3) * 43758.5) % 1, big = Math.abs(area(o)) * L * L > 1500, wc = big ? [.72 + r * .1, .73 + r * .1, .74 + r * .1] : [.80 + r * .12, .75 + r * .12, .66 + r * .13], rc = big ? [.55 + r * .15, .56 + r * .15, .57 + r * .15] : r < (this.zinc ? .12 : .7) ? [.60 + r * .1, .33 + r * .1, .23 + r * .06] : [.33, .35, .39];
       const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(o[i * 2] * L, o[i * 2 + 1] * L)); let run = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz); if (l < .05) continue; const nx = (ccw ? dz : -dz) / l, nz = (ccw ? -dx : dx) / l; for (const [q, y, u, v] of [[a, base - 2, run, 0], [b, base - 2, run + l, 0], [b, base + h, run + l, h], [a, base - 2, run, 0], [b, base + h, run + l, h], [a, base + h, run, h]]) { P.push(q.x, y, q.y); N.push(nx, 0, nz); C.push(...wc); W.push(u, v); } run += l; }
       let tri; try { tri = THREE.ShapeUtils.triangulateShape(pts, []); } catch (e) { continue; } for (const f of tri) for (const i of f) { P.push(pts[i].x, base + h, pts[i].y); N.push(0, 1, 0); C.push(...rc); W.push(0, -1); } }
     if (!P.length || !this.tiles.has(t.x + '/' + t.y)) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('wall', new THREE.Float32BufferAttribute(W, 2)); t.m = new THREE.Mesh(g, this.mat); t.m.frustumCulled = false; this.g.add(t.m);

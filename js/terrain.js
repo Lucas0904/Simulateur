@@ -60,27 +60,31 @@ void main(){
   proc = mix(proc, vec3(.45,.43,.40), smoothstep(.22, .42, sl)); proc = mix(proc, vec3(.93,.95,.98), smoothstep(2500., 3000., vH + 400. * n2) * (1. - smoothstep(.3,.5,sl)));
   proc *= .82 + .3 * n2;
   vec3 c = proc;
-  if (hasMap > .5) { c = texture2D(map, vUv).rgb; c = pow(c, vec3(1.05)) * 1.04; }
+  float ph = 0.; // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
+  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb; ph = 1. - smoothstep(.975, .995, min(a.r, min(a.g, a.b))); c = mix(proc, pow(texture2D(map, vUv).rgb, vec3(1.05)) * 1.04, ph); }
   float near = 1. - smoothstep(15., 220., d);
   if (near > 0.) c *= 1. + near * .28 * (ns(g * 2.3) * .5 + ns(g * 9.) * .5 - .5);
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
   c = mix(c, vec3(.92,.94,.98), snowl * .92);
-  float sea = smoothstep(-.3, -2.5, vRaw);
   float lum = dot(c, vec3(.3,.6,.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+  float sea = smoothstep(-.3, -2.5, vRaw);
+  if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));
+  if (ph > .5 && vRaw < .6) sea = max(sea, smoothstep(.0, .05, c.b - c.r) * (1. - smoothstep(.22, .34, lum)) * step(vH, 1.5));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   vec3 col = c * (uAmb + uSunC * mix(dl, dl / flatL * flatL, .5));
   if (sea > 0.) {
     vec2 w = g * .02; float t = uTime * .35;
     vec3 wn = normalize(vec3(ns(w*1.7 + t) - ns(w*1.7 - t + 9.), 7. + d * .002, ns(w*1.9 - t + 4.) - ns(w*1.9 + t + 17.)));
-    vec3 r = reflect(V, wn); float fr = .03 + .75 * pow(1. - max(-V.y, 0.), 5.);
+    float fd = 1. - smoothstep(300., 5000., d); vec2 w2 = g * .11, w3 = g * .47; wn = normalize(wn + fd * .16 * vec3(ns(w2 + t * 2.) - ns(w2 + 31. - t * 1.6) + .6 * (ns(w3 - t * 3.) - ns(w3 + 11. + t * 2.6)), 0., ns(w2 + 57. - t * 1.8) - ns(w2 + 83. + t * 2.) + .6 * (ns(w3 + 23. + t * 3.) - ns(w3 + 71. - t * 2.4))));
+    vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
     vec3 deep = mix(vec3(.02,.12,.19), vec3(.07,.28,.34), smoothstep(-25., -1., vRaw)) * (uAmb + uSunC * .7);
-    if (hasMap > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8);
-    vec3 wcol = mix(deep, uFogC, fr) + uSunC * pow(max(dot(r, uSun), 0.), 220.) * 1.6;
+    if (ph > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8);
+    vec3 wcol = mix(deep, uFogC, fr) + uSunC * pow(max(dot(r, uSun), 0.), 110.) * .75;
     col = mix(col, wcol, sea);
   }
   if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
-    float urb = smoothstep(.30,.52, lum) * (1. - smoothstep(.05,.13, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
-    if (hasMap < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
+    float urb = smoothstep(.09,.24, lum) * (1. - smoothstep(.025,.075, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
+    if (ph < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
     float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
   }
@@ -94,7 +98,7 @@ export class Terrain {
   constructor(scene, quality = 1) {
     this.group = new THREE.Group(); scene.add(this.group);
     this.heights = new Map(); this.nodes = new Map(); this.flat = null;
-    this.hl = new Loader(8); this.il = new Loader(10);
+    this.hl = new Loader(8); this.il = new Loader(16);
     this.detail = 2.0 * quality; this.maxZ = 18; this.quality = quality;
     this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
