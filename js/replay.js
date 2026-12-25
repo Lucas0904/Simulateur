@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './geo.js';
 const N = 3000, STEP = .1, A = new THREE.Quaternion(), B = new THREE.Quaternion();
-const KEEP = ['flapPos', 'gearPos', 'spoilPos', 'stall', 'fuel', 'ab', 'time', 'g'], HOLD = ['flap', 'gear', 'spoil', 'park', 'reverse', 'armed', 'onGround', 'stalled', 'overspeed', 'crashed'];
+const KEEP = ['flapPos', 'flapF', 'gearPos', 'spoilPos', 'stall', 'fuel', 'ab', 'time', 'g'], HOLD = ['flap', 'gear', 'spoil', 'park', 'reverse', 'armed', 'onGround', 'stalled', 'overspeed', 'crashed'];
 
 export class Replay {
   constructor(app) { this.app = app; this.on = false; this.clear(); }

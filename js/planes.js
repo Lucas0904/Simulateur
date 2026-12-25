@@ -2,7 +2,7 @@
 // Sources des chiffres publiés et part estimée : docs/AVIONS.md
 // Unités SI, sauf vitesses en nœuds. Positions : [droite, haut, arrière] depuis le centre de gravité.
 const inertia = (m, b, L, rx = 0.25, ry = 0.38, rz = 0.39) => [m * (b * rx / 2) ** 2, m * (L * ry / 2) ** 2, m * ((b + L) / 2 * rz / 2) ** 2];
-const base = { cgY: 0, stallK: 45, servo: 4, wingDrop: 0.035, torque: 0, pfactor: 0, groundPitch: 0, spoilCD: 0, flapT: 2.5, gBreak: 6.5, maxSink: 5 };
+const base = { cgY: 0, stallK: 45, servo: 4, wingDrop: 0.035, torque: 0, pfactor: 0, groundPitch: 0, spoilCD: 0, flapT: 2.5, gBreak: 6.5, maxSink: 5, gearT: [8, 8] }; // gearT : sortie et rentrée du train (s)
 const light = { CLde: 0.25, Cma: -0.95, Cmq: -14, Cmde: 0.5, CYb: -0.4, CYdr: 0.12, Clb: -0.075, Clp: -0.48, Clr: 0.22, Clda: 0.075, Cldr: 0.004, Cnb: 0.075, Cnr: -0.12, Cnda: 0.012, Cndr: 0.045, Cnp: -0.04 };
 const liner = { CLde: 0.2, Cma: -1.15, Cmq: -24, Cmde: 0.62, CYb: -0.75, CYdr: 0.16, Clb: -0.13, Clp: -0.45, Clr: 0.2, Clda: 0.055, Cldr: 0.008, Cnb: 0.13, Cnr: -0.22, Cnda: 0.006, Cndr: 0.07, Cnp: -0.03 };
 const gearSet = (nx, ny, nz, mx, my, mz, k, c, steer) => {
@@ -24,7 +24,7 @@ export const PLANES = {
   tbm930: {
     ...base, ...light, id: 'tbm930', name: 'Daher TBM 930', short: 'TBM 930', cat: 'Turbopropulseur', from: "Monoturbine d'affaires très rapide, construit à Tarbes.",
     empty: 2100, payload: 350, fuel: 887, Imass: 2900, I: inertia(2900, 12.83, 10.74, 0.25, 0.38, 0.4),
-    S: 18, b: 12.83, c: 1.51, L: 10.74, CL0: 0.3, CLa: 5.1, CLmax: 1.55, CD0: 0.0215, k: 0.046, Cm0: 0.05, Mcr: 0.56, gearCD: 0.022,
+    S: 18, b: 12.83, c: 1.51, L: 10.74, CL0: 0.3, CLa: 5.1, CLmax: 1.55, CD0: 0.0215, k: 0.046, Cm0: 0.05, Mcr: 0.56, gearCD: 0.022, vlo: [178, 150], vle: 178,
     flaps: [{ n: 'UP', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 266 }, { n: 'T/O', CL: 0.3, CLm: 0.3, CD: 0.015, Cm: -0.03, v: 178 }, { n: 'LDG', CL: 0.8, CLm: 0.95, CD: 0.06, Cm: -0.07, v: 122 }],
     engines: [{ type: 'turboprop', P: 634e3, Ts: 13500, eta: 0.84, flat: 2.15, rpm: 2000, sfc: 0.000088, windmill: 0.6, drag: 0.3, p: [0, 0, -3.6] }], torque: 0.25, pfactor: 0.3,
     Cma: -1.05, Cmq: -18, gear: gearSet(0, -1.45, -2.4, 1.95, -1.45, 0.5, 8, 6, 25), maxSink: 4.5, gBreak: 6,
@@ -34,8 +34,9 @@ export const PLANES = {
   a320: {
     ...base, ...liner, id: 'a320', name: 'Airbus A320neo', short: 'A320neo', cat: 'Avion de ligne', from: 'Biréacteur moyen-courrier assemblé à Toulouse. Commandes de vol électriques.',
     empty: 44300, payload: 14500, fuel: 18600, Imass: 66000, I: inertia(66000, 35.8, 37.57),
-    S: 124, b: 35.8, c: 4.19, L: 37.57, CL0: 0.24, CLa: 5.3, CLmax: 1.45, CD0: 0.0195, k: 0.041, Cm0: 0.05, Mcr: 0.765, gearCD: 0.017, spoilCD: 0.05, flapT: 5, servo: 2.6,
-    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 350 }, { n: '1+F', CL: 0.22, CLm: 0.65, CD: 0.012, Cm: -0.03, v: 215 }, { n: '2', CL: 0.4, CLm: 0.95, CD: 0.024, Cm: -0.05, v: 200 }, { n: '3', CL: 0.58, CLm: 1.12, CD: 0.036, Cm: -0.07, v: 185 }, { n: 'FULL', CL: 0.8, CLm: 1.3, CD: 0.062, Cm: -0.09, v: 177 }],
+    S: 124, b: 35.8, c: 4.19, L: 37.57, CL0: 0.24, CLa: 5.3, CLmax: 1.45, CD0: 0.0195, k: 0.041, Cm0: 0.05, Mcr: 0.765, gearCD: 0.03, gearT: [16, 11], vlo: [250, 220], vle: 280, spoilCD: 0.05, flapT: 5, servo: 2.6,
+    slat1: { CL: 0.02, CLm: 0.5, CD: 0.006, Cm: -0.01, v: 230, ret: 210 },
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 350 }, { n: '1+F', CL: 0.22, CLm: 0.65, CD: 0.01, Cm: -0.03, v: 215 }, { n: '2', CL: 0.4, CLm: 0.95, CD: 0.018, Cm: -0.05, v: 200 }, { n: '3', CL: 0.58, CLm: 1.12, CD: 0.026, Cm: -0.07, v: 185 }, { n: 'FULL', CL: 0.8, CLm: 1.3, CD: 0.044, Cm: -0.09, v: 177 }],
     engines: [-5.75, 5.75].map(x => ({ type: 'jet', T: 120600, idle: 0.045, lapse: 0.82, kM: 0.74, kM2: 0.36, sfc: 0.0139, drag: 0.35, p: [x, -1.6, -3.2] })), cgY: -0.4,
     fbw: { gMax: 2.5, gMin: -1, aMax: 15, pMax: 15, bankMax: 67 }, gear: gearSet(0, -3.35, -11.2, 3.79, -3.35, 1.44, 5.5, 4.5, 70), maxSink: 4.3, gBreak: 4.5,
     hull: [[-17.6, 1.1, 4, 'w'], [17.6, 1.1, 4, 'w'], [0, -0.6, 14.5, 't'], [0, -1.9, -12], [-5.75, -2.75, -3, 'w'], [5.75, -2.75, -3, 'w'], [0, -2, 2]],
@@ -44,7 +45,7 @@ export const PLANES = {
   rafale: {
     ...base, ...light, id: 'rafale', name: 'Dassault Rafale C', short: 'Rafale', cat: 'Avion de chasse', from: 'Chasseur biréacteur delta-canard, assemblé à Mérignac. Postcombustion et vol supersonique.',
     empty: 10000, payload: 600, fuel: 4700, Imass: 13500, I: inertia(13500, 10.9, 15.27, 0.22, 0.38, 0.4),
-    S: 45.7, b: 10.9, c: 5.3, L: 15.27, CL0: 0.03, CLa: 3.0, CLmax: 1.5, CD0: 0.0185, k: 0.155, Cm0: 0.0, Mcr: 0.9, supersonic: true, wave: 0.037, gearCD: 0.02, spoilCD: 0.06, flapT: 1.5, servo: 6, stallK: 25, wingDrop: 0.01,
+    S: 45.7, b: 10.9, c: 5.3, L: 15.27, CL0: 0.03, CLa: 3.0, CLmax: 1.5, CD0: 0.0185, k: 0.155, Cm0: 0.0, Mcr: 0.9, supersonic: true, wave: 0.037, gearCD: 0.02, gearT: [6, 6], vlo: [250, 300], vle: 300, spoilCD: 0.06, flapT: 1.5, servo: 6, stallK: 25, wingDrop: 0.01,
     Cma: -0.12, Cmq: -2.4, Cmde: 0.24, CLde: 0.1, Clp: -0.28, Clda: 0.05, Cnb: 0.13, Cnr: -0.25, Clb: -0.09,
     flaps: [{ n: 'AUTO', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 750 }, { n: 'APP', CL: 0.12, CLm: 0.1, CD: 0.02, Cm: 0, v: 250 }],
     engines: [-0.6, 0.6].map(x => ({ type: 'jet', T: 50000, ab: 25000, idle: 0.05, lapse: 0.72, kM: 0.15, kM2: 0.3, sfc: 0.022, sfcAb: 0.09, drag: 0.1, p: [x, 0, 6.5] })),
@@ -55,7 +56,7 @@ export const PLANES = {
   falcon8x: {
     ...base, ...liner, id: 'falcon8x', name: 'Dassault Falcon 8X', short: 'Falcon 8X', cat: "Jet d'affaires", from: "Triréacteur d'affaires à long rayon d'action, assemblé à Mérignac. Commandes de vol numériques au minimanche.",
     empty: 16400, payload: 600, fuel: 15940, fuel0: 0.3, Imass: 22000, I: inertia(22000, 26.28, 24.46, 0.24, 0.36, 0.38),
-    S: 70.7, b: 26.28, c: 3.1, L: 24.46, CL0: 0.18, CLa: 5.0, CLmax: 1.35, CD0: 0.0178, k: 0.042, Cm0: 0.05, Mcr: 0.84, gearCD: 0.019, spoilCD: 0.05, flapT: 5, servo: 3,
+    S: 70.7, b: 26.28, c: 3.1, L: 24.46, CL0: 0.18, CLa: 5.0, CLmax: 1.35, CD0: 0.0178, k: 0.042, Cm0: 0.05, Mcr: 0.84, gearCD: 0.019, vlo: [200, 200], vle: 245, spoilCD: 0.05, flapT: 5, servo: 3,
     flaps: [{ n: 'SF0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 370 }, { n: 'SF1', CL: 0.2, CLm: 0.4, CD: 0.012, Cm: -0.03, v: 200 }, { n: 'SF2', CL: 0.38, CLm: 0.6, CD: 0.024, Cm: -0.05, v: 190 }, { n: 'SF3', CL: 0.65, CLm: 0.8, CD: 0.058, Cm: -0.08, v: 180 }],
     engines: [[-1.95, 0.75, 6.2], [0, 1.6, 8.8], [1.95, 0.75, 6.2]].map((p, i) => ({ type: 'jet', T: 29910, idle: 0.045, lapse: 0.8, kM: 0.6, kM2: 0.33, sfc: 0.0175, drag: 0.12, p, norev: i !== 1 })), cgY: 0.3,
     fbw: { gMax: 2.5, gMin: -1, aMax: 17, pMax: 40, bankMax: 68 }, gear: gearSet(0, -2.35, -9.6, 2.1, -2.35, 1.25, 6, 5, 60), maxSink: 4.3, gBreak: 5,
@@ -65,8 +66,9 @@ export const PLANES = {
   a350: {
     ...base, ...liner, id: 'a350', name: 'Airbus A350-900', short: 'A350-900', cat: 'Avion de ligne long-courrier', from: 'Gros-porteur en matériaux composites, assemblé à Toulouse. Deux Trent XWB de 374 kN.',
     empty: 142400, payload: 28000, fuel: 110523, fuel0: 0.22, Imass: 200000, I: inertia(200000, 64.75, 66.8),
-    S: 443, b: 64.75, c: 8.35, L: 66.8, CL0: 0.24, CLa: 5.5, CLmax: 1.42, CD0: 0.0158, k: 0.0375, Cm0: 0.05, Mcr: 0.83, gearCD: 0.014, spoilCD: 0.045, flapT: 7, servo: 2.2,
-    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 340 }, { n: '1+F', CL: 0.24, CLm: 0.55, CD: 0.011, Cm: -0.03, v: 220 }, { n: '2', CL: 0.42, CLm: 0.8, CD: 0.022, Cm: -0.05, v: 212 }, { n: '3', CL: 0.56, CLm: 0.95, CD: 0.032, Cm: -0.07, v: 195 }, { n: 'FULL', CL: 0.76, CLm: 1.02, CD: 0.056, Cm: -0.09, v: 186 }],
+    S: 443, b: 64.75, c: 8.35, L: 66.8, CL0: 0.24, CLa: 5.5, CLmax: 1.42, CD0: 0.0158, k: 0.0375, Cm0: 0.05, Mcr: 0.83, gearCD: 0.019, gearT: [18, 13], vlo: [250, 250], vle: 250, spoilCD: 0.045, flapT: 7, servo: 2.2,
+    slat1: { CL: 0.02, CLm: 0.42, CD: 0.005, Cm: -0.01, v: 255, ret: 210, ext: 203 },
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 340 }, { n: '1+F', CL: 0.2, CLm: 0.55, CD: 0.009, Cm: -0.03, v: 220 }, { n: '2', CL: 0.34, CLm: 0.8, CD: 0.017, Cm: -0.05, v: 212 }, { n: '3', CL: 0.45, CLm: 0.95, CD: 0.024, Cm: -0.07, v: 195 }, { n: 'FULL', CL: 0.64, CLm: 1.02, CD: 0.042, Cm: -0.09, v: 186 }],
     engines: [-10.5, 10.5].map(x => ({ type: 'jet', T: 374500, idle: 0.04, lapse: 0.72, kM: 0.86, kM2: 0.46, sfc: 0.0134, drag: 0.35, p: [x, -2.3, -6.5] })), cgY: -0.6,
     fbw: { gMax: 2.5, gMin: -1, aMax: 14, pMax: 15, bankMax: 66 }, gear: gearSet(0, -5.1, -26.07, 5.3, -5.1, 2.6, 4, 3.6, 70), maxSink: 4.3, gBreak: 4.5,
     hull: [[-32, 2.5, 9, 'w'], [32, 2.5, 9, 'w'], [0, -0.3, 27, 't'], [0, -2.4, -26], [-10.5, -4.1, -6, 'w'], [10.5, -4.1, -6, 'w'], [0, -2.8, 2]],
