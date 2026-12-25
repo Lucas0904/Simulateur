@@ -57,6 +57,7 @@ export class Autopilot {
     if (trkT !== null) bankC = clamp(wrap180(trkT - d.trk) * 1.3, -25, 25);
     else bankC = clamp(wrap180(this.hdg - d.hdg) * 1.2, -25, 25);
     if (d.cas < s.vs1 * 1.15) bankC = clamp(bankC, -15, 15);
+    this.bankCmd = bankC;
     // --- vertical
     let vsC;
     if (this.app && !this.gsCap && this.lat === 'LOC' && dv && Math.abs(dv.gs) < 0.12) { this.gsCap = true; }

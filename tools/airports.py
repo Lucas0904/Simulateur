@@ -17,7 +17,7 @@ for r in csv.DictReader(open(T+'w.csv')):
     a=r['airport_ident']
     if a not in A or r['closed']!='0': continue
     s=surf(r['surface']); L=f(r['length_ft'])
-    if s is None or r['le_ident'].startswith('H'): continue
+    if s is None or r['le_ident'].startswith('H') or r['le_ident'].endswith('H'): continue
     la,lo,ha,ho=[f(r[k]) for k in('le_latitude_deg','le_longitude_deg','he_latitude_deg','he_longitude_deg')]
     m=re.match(r'(\d+)',r['le_ident']); hd=f(r['le_heading_degT']) or (int(m[1])*10+1 if m else None)
     if None in(la,lo,ha,ho):
