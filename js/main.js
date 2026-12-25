@@ -20,6 +20,7 @@ import { Replay } from './replay.js';
 import { Controls } from './controls.js';
 import { WX } from './content.js';
 import { UI } from './ui.js';
+import { Online } from './online.js';
 
 const $ = i => document.getElementById(i), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('sf-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('sf-' + k, JSON.stringify(v)); } catch (e) { } } };
 
@@ -41,7 +42,7 @@ class App {
   }
   async init() {
     this.prog('Chargement des aérodromes…', 20); const rows = await (await fetch('data/airports.json')).json(); this.aps = parseAirports(rows); this.byId = new Map(this.aps.map(a => [a.id, a]));
-    this.flat = new Flattener(this.aps, this.terrain); this.terrain.flat = this.flat; this.bld.flat = this.flat; this.terrain.onHeight = t => this.flat.resolve(t); this.apv = new AirportView(this.world, this.aps, this.terrain, this.flat); this.resize(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 400); }); for (const ms of [600, 1500, 4000]) setTimeout(() => this.resize(), ms); this.ui = new UI(this); this.bind();
+    this.flat = new Flattener(this.aps, this.terrain); this.terrain.flat = this.flat; this.bld.flat = this.flat; this.terrain.onHeight = t => this.flat.resolve(t); this.apv = new AirportView(this.world, this.aps, this.terrain, this.flat); this.resize(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 400); }); for (const ms of [600, 1500, 4000]) setTimeout(() => this.resize(), ms); this.ui = new UI(this); this.online = this.ui.mv.online = new Online(this); if (this.online.link) this.ui.tab = 'ami'; this.bind();
     const L = store.get('last', {}); this.plan = Object.assign({ plane: 'a320', from: 'LFPG', rw: null, to: 'LFMN', start: 'rwy', wx: 'beau', hour: 11, day: Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5) }, L); if (this.plan.to !== this.plan.from) this.plan.to = null; if (!PLANES[this.plan.plane] || !this.byId.has(this.plan.from)) Object.assign(this.plan, { plane: 'a320', from: 'LFPG' });
     this.preview(); this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); this.ui.home(); await this.wait(9000); $('load').classList.add('off');
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
@@ -49,7 +50,7 @@ class App {
   }
   prog(t, p) { $('loadT').textContent = t; $('loadB').style.width = p + '%'; }
   async newer() { // une version plus récente est en ligne : on recharge, sauf pendant un vol
-    if (location.protocol !== 'https:' || this.phase === 'fly') return; try { const v = (await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json()).v; if (v && v !== VERSION && sessionStorage.getItem('maj') !== v && this.phase !== 'fly') { sessionStorage.setItem('maj', v); location.reload(); } } catch (e) { }
+    if (location.protocol !== 'https:' || this.phase === 'fly' || this.online.on) return; try { const v = (await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json()).v; if (v && v !== VERSION && sessionStorage.getItem('maj') !== v && this.phase !== 'fly') { sessionStorage.setItem('maj', v); location.reload(); } } catch (e) { }
   }
   resize() {
     // Appli installée sur iPad : la page commence sous la barre d'état, mais sa hauteur annoncée s'arrête d'autant trop tôt,
@@ -80,7 +81,7 @@ class App {
     if (p.start === 'rwy') { const t = threshold(q.r, q.e); [x, y] = offset(t.sx, t.sy, t.hdg, Math.min(60, q.r.len * .06) + s.L / 2); this.pending = { x, y, hdg: t.hdg }; f.x = x; f.y = y; f.pos.y = A.elev + 5; f.d.gnd = A.elev; f.setAttitude(t.hdg, 0, 0); f.freeze = true; f.derive(); f.d.gnd = A.elev; ap.hdg = Math.round(t.hdg); ap.alt = Math.round((A.elev / FT + Math.min(5000, s.cruiseAlt)) / 100) * 100; ap.spd = s.vy; this.arrival(p.to && p.to !== p.from ? p.to : A.id, p.rwTo, p.to && p.to !== p.from); }
     else if (p.start === 'air') { const alt = (p.alt || Math.min(s.cruiseAlt, 9000)) * FT; f.placeInAir(A.x, A.y, Math.max(alt, A.elev + 900), 0, s.cruise * .92); ap.hdg = 0; ap.alt = Math.round(f.pos.y / FT / 100) * 100; ap.spd = Math.round(s.cruise * .92); if (p.to) this.arrival(p.to, p.rwTo, true); if (p.fail) { f.eng.forEach(e => { e.on = false; e.n = 0; }); f.in.thr = 0; } this.pending = { air: 1 }; f.freeze = true; }
     else { const t = threshold(q.r, q.e), D = (+p.start.slice(1) || 10) * NM; [x, y] = offset(t.x, t.y, t.hdg + 180, D); const st = s.id === 'dr400' && t.elev > 900 ? 4.5 : 3, alt = t.elev + (D + 300) * Math.tan(st * RAD), close = D < 6 * NM, fl = close ? s.flaps.length - 1 : Math.min(2, s.flaps.length - 1); const cas = close ? s.vref + 5 : Math.min(s.vref + 30, s.flaps[fl].v - 10); f.placeInAir(x, y, alt, t.hdg, cas, close ? -st : -st * .4, fl, 1); if (s.id === 'dr400') f.fuel *= .5; f.armed = !!s.autobrake; this.arrival(A.id, t.name, false); ap.hdg = Math.round(t.hdg); ap.alt = Math.round(alt / FT / 100) * 100; ap.spd = s.vref + 5; this.ab = s.autobrake ? 2 : 0; this.pending = { air: 1 }; f.freeze = true; }
-    f.derive(); this.thr = f.in.thr; this.view = 'cockpit'; this.cams.start(); this.rep.clear(); this.S.f = f; this.S.s = s; this.S.ap = ap; this.S.d = f.d; this.envT = 0;
+    if (this.phase === 'fly') this.online.spot(p); f.derive(); this.thr = f.in.thr; this.view = 'cockpit'; this.cams.start(); this.rep.clear(); this.S.f = f; this.S.s = s; this.S.ap = ap; this.S.d = f.d; this.envT = 0;
   }
   arrival(id, rw, nav) { // prépare approche et plan de vol vers un aérodrome
     const A = this.byId.get(id); if (!A) return; const q = this.bestEnd(A, rw), t = threshold(q.r, q.e), ap = this.ap; this.arr = { A, t }; ap.ils = q.r.len > 750 || q.r.surf === 'H' ? { ...t } : null; ap.plan = []; ap.wp = 0; const P = (d, n) => { const [x, y] = offset(t.x, t.y, t.hdg + 180, d * NM); return { x, y, id: n }; }, far = between(this.f.x, this.f.y, A.x, A.y).d; if (nav && far > 25 * NM) ap.plan.push(P(this.f.s.fbw ? 18 : 10, 'IAF' + t.name)); if (far > 12 * NM) ap.plan.push(P(this.f.s.fbw ? 9 : 5, 'FAF' + t.name)); ap.plan.push({ x: t.x, y: t.y, id: A.id }); ap.lat = nav && ap.on ? 'NAV' : ap.lat; ap.app = false; ap.gsCap = false;
@@ -94,7 +95,7 @@ class App {
   }
   async fly(p, mission) {
     this.snd.start(); this.mission = mission || null; if (this.set.ctl === 'tilt') { const e = await this.ctl.enableTilt(); if (e) { this.ui.toast(e, 1); this.ctl.mode = 'stick'; } } else this.ctl.mode = 'stick'; if (!mission) { store.set('last', this.plan); }
-    $('load').classList.remove('off'); this.prog('Préparation du vol…', 20); if (FG[p.plane]) await Promise.race([this.need3D(p.plane), new Promise(r => setTimeout(r, 25000))]); if (p.wx === 'reelle') { p = { ...p, wxd: await this.realWx(this.byId.get(p.start === 'rwy' ? p.from : p.to || p.from)) }; if (!p.wxd) { p.wx = 'beau'; this.ui.toast('Météo réelle indisponible : beau temps utilisé', 1); } } this.args = p; this.place(p); this.phase = 'fly'; this.paused = false; this.ui.fly(); await this.wait(9000); $('load').classList.add('off'); this.ctl.calibrate();
+    $('load').classList.remove('off'); this.prog('Préparation du vol…', 20); if (FG[p.plane]) await Promise.race([this.need3D(p.plane), new Promise(r => setTimeout(r, 25000))]); if (p.wx === 'reelle') { p = { ...p, wxd: await this.realWx(this.byId.get(p.start === 'rwy' ? p.from : p.to || p.from)) }; if (!p.wxd) { p.wx = 'beau'; this.ui.toast('Météo réelle indisponible : beau temps utilisé', 1); } } this.args = p; this.phase = 'fly'; this.place(p); this.paused = false; this.ui.fly(); await this.wait(9000); $('load').classList.add('off'); this.ctl.calibrate();
     const n = PLANES[p.plane]; this.ui.toast(mission ? mission.d : p.start === 'rwy' ? `${n.short} sur la piste ${this.cur.q.e ? this.cur.q.r.he : this.cur.q.r.le} de ${this.cur.A.name}. Desserre le frein de parc, puis mets les gaz. Rotation à ${n.vr} kt.` : 'À toi les commandes.', 0, 9000);
   }
   async realWx(a) {
@@ -136,7 +137,7 @@ class App {
     if (f.freeze || !fly || this.rep.on) f.derive(); this.state(); if (this.fr % 90 === 5 && this.view === 'cockpit') this.terrMap(); this.snd.update(f, this.view, !fly || this.paused && !this.rep.on || this.rep.on && !this.rep.go, this);
     this.cams.update(dt); const sc = scaleAt(f.y), c = this.cam, alt = c.position.y; sunDir(this.day, this.hour, f.lat, f.lon, this.sd = this.sd || new THREE.Vector3()); this.sky.setTime(this.sd, this.wx, alt); this.terrain.uni.uTime.value = this.t; this.terrain.uni.uSnow.value = this.day < 100 || this.day > 330 ? 1500 : this.day < 140 || this.day > 300 ? 2100 : 2900;
     const agl = Math.max(1, alt - f.d.gnd); c.near = clamp(agl * .12, .8, 60); c.updateProjectionMatrix(); this.terrain.update(f.x, f.y, c, alt); this.apv.update(f.x, f.y, c.position); this.apv.uni.uPx.value = this.r.domElement.height / 2 / Math.tan(c.fov * RAD / 2); this.apv.uni.uLight.value = Math.max(this.sky.night, this.wx.vis < 9000 ? .75 : 0, this.wx.cover > .9 ? .45 : 0); if (this.set.buildings) this.bld.update(f.x, f.y, f.d.agl, c); this.bld.trees.uni.uWinter.value = this.day < 100 || this.day > 325 ? 1 : 0; this.grass.update(f.x, f.y, agl, this.flat); if (this.S.wind) this.apv.wind(this.S.wind.d, this.S.wind.v, this.t); this.sky.updateClouds(f.x, f.y, sc, this.wx, c.position, run ? dt : 0);
-    this.near2(dt, fly); this.shadow();
+    this.near2(dt, fly); this.shadow(); this.online.frame(dt);
     const r = this.r; r.clear(); r.render(this.world, c); r.clearDepth(); r.toneMapping = this.model.fg ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 1.05; r.render(this.near, this.cam2); r.toneMapping = THREE.NoToneMapping;
     if (fly && this.fr % 3 === 0) this.ui.tick(); this.adapt(raw);
   }
