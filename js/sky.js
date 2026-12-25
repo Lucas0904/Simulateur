@@ -1,6 +1,7 @@
 // Ciel, soleil, étoiles, nuages et couleurs de lumière selon l'heure.
 import * as THREE from '../vendor/three.module.min.js';
 import './grade.js';
+import { BR, fogUni } from './brume.js';
 import { RAD, DEG, clamp, lerp, smooth } from './geo.js';
 
 // Position du soleil : jour de l'année, heure UTC, latitude, longitude.
@@ -12,7 +13,8 @@ export function sunDir(day, utc, lat, lon, out) {
   return out.set(e, y, -n).normalize();
 }
 const SV = `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }`;
-const SF = `varying vec3 vD; uniform vec3 uZen, uHor, uSunC, uGlow, uSun, uFogC; uniform float uNight, uHaze, uOver;
+const SF = `varying vec3 vD; uniform vec3 uZen, uHor, uSunC, uGlow, uSun, uFogC, uFogS; uniform float uNight, uHaze, uOver, uFog;
+#include <brume>
 float h(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d, uSun), 0.);
  vec3 c = mix(uHor, uZen, pow(smoothstep(0., .85, y), .55));
@@ -22,6 +24,7 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d
  if (uNight > .01) { vec3 q = floor(d * 190.); float r = h(q); vec3 f = fract(d * 190.) - .5; c += uNight * step(.9965, r) * smoothstep(.35, 0., length(f)) * (.4 + .8 * h(q + 3.)) * smoothstep(.02, .3, y) * (1. - uOver);
    vec3 m = normalize(vec3(-.4, .62, -.5)); float md = dot(d, m); c += uNight * vec3(.9,.92,1.) * (smoothstep(.99994, .99996, md) + pow(max(md, 0.), 700.) * .12) * (1. - uOver); }
  if (d.y < 0.) c = uFogC;
+ { vec4 b = brumeD(vec3(0., uBrG.w, 0.), d, 60000., 0.); c = mix(c, b.rgb, b.a); }
  gl_FragColor = vec4(c, 1.);
  #include <photo>
  #include <colorspace_fragment>
@@ -39,14 +42,16 @@ export function palette(el) {
   const t = clamp((el - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), m = k => K[i][k].map((v, n) => lerp(v, K[i + 1][k][n], t));
   return { zen: m(1), hor: m(2), sun: m(3), amb: m(4), fog: m(5) };
 }
-const CV = `attribute vec4 inst; attribute vec4 info; uniform float uCurve, uFog; uniform vec3 uSun; varying vec2 vU, vQ; varying vec4 vI; varying float vF, vS; varying vec3 vP, vSn;
+const CV = `attribute vec4 inst; attribute vec4 info; uniform float uCurve, uFog; uniform vec3 uSun, uFogC, uFogS; varying vec2 vU, vQ; varying vec4 vI; varying float vF, vS; varying vec3 vP, vSn; varying vec4 vB;
+#include <brume>
 void main(){ vec4 c = modelMatrix * vec4(inst.xyz, 1.); vec2 q = c.xz - cameraPosition.xz; float d2 = dot(q,q); c.y -= d2 * uCurve; vec4 v = viewMatrix * c; float fx = info.x > 8. ? -1. : 1., k = mod(info.x, 8.); vec2 p = position.xy;
- v.xy += p * inst.w * vec2(1., .8); vQ = vec2(p.x * fx, p.y); vU = vec2((mod(k, 4.) + uv.x) * .25, (floor(k / 4.) + uv.y) * .5); if (fx < 0.) vU.x = (mod(k, 4.) + 1. - uv.x) * .25; vI = info; float d = length(v.xyz); vF = d; vS = p.y * .5 + .5; vP = normalize(c.xyz - cameraPosition); vec3 s = mat3(viewMatrix) * uSun; vSn = vec3(s.x * fx, s.yz); gl_Position = projectionMatrix * v; }`;
-const CF = `uniform sampler2D map; uniform vec3 uSunC, uAmb, uFogC, uSun; uniform float uFog, uDark; varying vec2 vU, vQ; varying vec4 vI; varying float vF, vS; varying vec3 vP, vSn;
+ v.xy += p * inst.w * vec2(1., .8); vQ = vec2(p.x * fx, p.y); vU = vec2((mod(k, 4.) + uv.x) * .25, (floor(k / 4.) + uv.y) * .5); if (fx < 0.) vU.x = (mod(k, 4.) + 1. - uv.x) * .25; vI = info; float d = length(v.xyz); vF = d; vS = p.y * .5 + .5; vP = normalize(c.xyz - cameraPosition); vec3 s = mat3(viewMatrix) * uSun; vSn = vec3(s.x * fx, s.yz); { vec3 D = vec3(inst.xyz) + modelMatrix[3].xyz - cameraPosition; float L = max(length(D), 1.); D /= L; vec2 o = brOD(cameraPosition, D, L); o.y *= smoothstep(uNu.y - 30., uNu.y + 60., cameraPosition.y) * mix(1., .22, smoothstep(uNu.z - 60., uNu.z + 60., cameraPosition.y)); float ah = 1. - exp(-d * uFog * .8), an = 1. - exp(-o.x - o.y); vec3 cn = o.x + o.y > .001 ? brNappe(cameraPosition, D, o.x > o.y ? uBr.y : uNu.z, max(o.x > o.y ? uBr.x : uNu.x, 1e-4)) : uFogC; vB = vec4(mix(uFogC, cn, an), 1. - (1. - ah) * (1. - an)); float un = uNu.x > 0. ? 1. - smoothstep(uNu.y - 40., uNu.y + 40., cameraPosition.y) : 0.; vB = vec4(mix(vB.rgb, uBrL, un), max(vB.a, un * .72)); vI.y *= 1. - .45 * un; }
+ gl_Position = projectionMatrix * v; }`;
+const CF = `uniform sampler2D map; uniform vec3 uSunC, uAmb, uFogC, uSun; uniform float uDark; varying vec4 vB; varying vec2 vU, vQ; varying vec4 vI; varying float vF, vS; varying vec3 vP, vSn;
 void main(){ vec4 t = texture2D(map, vU); float a = t.a * vI.y * smoothstep(60., 700., vF) * (1. - smoothstep(38000., 52000., vF)); if (a < .012) discard;
  vec3 n = normalize(vec3(t.rg * 2. - 1. + vQ * .35, .75)); float l = clamp(dot(n, vSn) * .55 + .45, 0., 1.), hh = clamp(vI.z * .8 + vS * .45, 0., 1.), cav = t.b; // relief, hauteur dans le nuage, creux
  vec3 sh = uAmb * mix(.78, 1.35, hh) * uDark * mix(.8, 1.1, cav); vec3 c = sh + uSunC * (.12 + .88 * l) * mix(.30, .95, hh) * mix(.62, 1.08, cav); float fw = pow(max(dot(vP, uSun), 0.), 8.); c += uSunC * fw * .55 * (1. - t.a) ;
- float f = 1. - exp(-vF * uFog * .8); c = mix(c, uFogC, f); gl_FragColor = vec4(c, a);
+ c = mix(c, vB.rgb, vB.a); gl_FragColor = vec4(c, a);
  #include <photo>
  #include <colorspace_fragment>
 }`;
@@ -65,27 +70,28 @@ function puffs() {
 export class Sky {
   constructor(scene, terrain) {
     this.scene = scene; this.sun = new THREE.Vector3(0, 1, 0); this.t = terrain;
-    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: this.sun }, uFogC: { value: new THREE.Color() }, uNight: { value: 0 }, uHaze: { value: .2 }, uOver: { value: 0 } };
+    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: this.sun }, uFogC: { value: new THREE.Color() }, uNight: { value: 0 }, uHaze: { value: .2 }, uOver: { value: 0 }, ...fogUni(terrain.uni) }; this.u.uSun.value = this.sun;
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ vertexShader: SV, fragmentShader: SF, uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthTest: false })); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
     this.light = new THREE.DirectionalLight(0xffffff, 1); this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f70, 1); scene.add(this.light, this.light.target, this.hemi);
     // nuages
     const tex = puffs(); this.max = 2600;
     const g = new THREE.InstancedBufferGeometry(); const b = new THREE.PlaneGeometry(2, 2); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('uv', b.attributes.uv);
     this.inst = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.info = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); g.setAttribute('inst', this.inst); g.setAttribute('info', this.info);
-    this.cu = { map: { value: tex }, uSunC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uFogC: this.u.uFogC, uSun: this.u.uSun, uFog: { value: 1e-5 }, uCurve: terrain.uni.uCurve, uDark: { value: 1 } };
+    this.cu = { ...fogUni(terrain.uni), map: { value: tex }, uSunC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uFogC: this.u.uFogC, uSun: this.u.uSun, uFog: { value: 1e-5 }, uCurve: terrain.uni.uCurve, uDark: { value: 1 } };
     this.clouds = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: CV, fragmentShader: CF, uniforms: this.cu, transparent: true, depthWrite: false })); this.clouds.frustumCulled = false; this.clouds.renderOrder = 10; scene.add(this.clouds);
     this.cell = null; this.off = 0;
   }
   // cover 0..1, base et sommet en m, vis en m
   setTime(dir, wx, camAlt) {
-    this.sun.copy(dir); const el = Math.asin(dir.y) * DEG, p = palette(el), ov = smooth(.6, .95, wx.cover) * (camAlt < wx.base ? 1 : 0), u = this.u;
+    this.sun.copy(dir); const el = Math.asin(dir.y) * DEG, p = palette(el), ov = smooth(.6, .95, wx.cover) * (1 - smooth(wx.base + (wx.top - wx.base) * .4, wx.top + 20, camAlt)), u = this.u;
     this.el = el; this.night = 1 - smooth(-9, 1, el);
     const gray = (c, k, f = 1) => { const l = (c[0] * .3 + c[1] * .55 + c[2] * .15) * f; return c.map(v => lerp(v, l, k)); };
     const zen = gray(p.zen, ov * .9, 1.7), hor = gray(p.hor, ov * .9), fog = gray(p.fog, ov * .8), sun = p.sun.map(v => v * lerp(1, .16, ov)), amb = gray(p.amb, ov * .6).map(v => v * lerp(1, 1.15, ov));
     u.uZen.value.setRGB(...zen); u.uHor.value.setRGB(...hor); u.uSunC.value.setRGB(...sun); u.uGlow.value.setRGB(...p.sun.map((v, i) => v * [1, .75, .5][i] * smooth(25, 2, el) * (1 - ov))); u.uFogC.value.setRGB(...fog); u.uNight.value = 1 - smooth(-12, -3, el); u.uOver.value = ov; u.uHaze.value = 1 - smooth(4000, 40000, wx.vis);
     const T = this.t.uni; T.uSun.value.copy(dir); T.uSunC.value.setRGB(...sun); T.uAmb.value.setRGB(...amb); T.uFogC.value.setRGB(...fog); T.uFogS.value.setRGB(...fog.map((v, i) => v + p.sun[i] * .22 * (1 - ov))); T.uNight.value = this.night;
     const H = 1600, avg = camAlt < 30 ? 1 : H / camAlt * (1 - Math.exp(-camAlt / H)); let dens = 3 / wx.vis * lerp(avg, 1, .08);
-    this.inCloud = 0; if (wx.cover > .85 && camAlt > wx.base - 40 && camAlt < wx.top + 40) { this.inCloud = Math.min(1, (Math.min(camAlt - wx.base, wx.top - camAlt) + 40) / 90); dens = lerp(dens, 3 / 140, this.inCloud); }
+    if (this.puff > .001) dens = lerp(dens, 3 / 70, this.puff ** 2); // traversée d'un cumulus
+    this.t.brume.colors(amb, sun, el, ov, this.night); for (const c of [T.uFogC.value, T.uFogS.value, u.uFogC.value]) c.lerp(BR.uBrL.value, ov * .82); this.inCloud = Math.max(this.puff || 0, clamp(this.t.brume.local(camAlt) * 90, 0, 1));
     T.uFog.value = dens; this.cu.uFog.value = dens; this.cu.uSunC.value.setRGB(...p.sun); this.cu.uAmb.value.setRGB(...amb); this.cu.uDark.value = lerp(1, .62, wx.cover);
     this.light.color.setRGB(...sun); this.light.intensity = 3.1; this.light.position.copy(dir).multiplyScalar(100); this.hemi.color.setRGB(...amb); this.hemi.groundColor.setRGB(...amb.map((v, i) => v * [.62, .62, .5][i])); this.hemi.intensity = 3.1;
   }
@@ -102,7 +108,7 @@ export class Sky {
           const h = dk ? r() : r() ** 1.5, a2 = r() * 6.283, rr = Math.sqrt(r()) * (1 - h * .72) * (dk ? 2300 : 980) * big, z = (dk ? 900 + r() * 700 : (250 + r() * 260) * (1 - h * .3)) * big / Math.sqrt(keep); this.list.push([cx + Math.cos(a2) * rr * 1.25, wx.base + z * .5 + h * th, cz + Math.sin(a2) * rr, z, Math.floor(r() * 8) + (r() > .5 ? 8.01 : .01), .86 + r() * .14, h]); }
       }
     }
-    const L = this.list, cx = cam.x, cy = cam.y, cz = cam.z; for (const c of L) { const X = c[0] - ex, Z = c[2] - ez; c[7] = (X - cx) ** 2 + (c[1] - cy) ** 2 + (Z - cz) ** 2; }
+    const L = this.list, cx = cam.x, cy = cam.y, cz = cam.z; let near = 0; for (const c of L) { const X = c[0] - ex, Z = c[2] - ez; c[7] = (X - cx) ** 2 + (c[1] - cy) ** 2 + (Z - cz) ** 2; const R = c[3] * .72; if (wx.cover <= .85 && c[7] < R * R) near += 1 - c[7] / (R * R); } this.puff = lerp(this.puff || 0, clamp(near * .9, 0, 1), Math.min(1, dt * 2.5));
     if (!this.n || ++this.n % 6 === 1) { L.sort((a, b) => b[7] - a[7]); this.n = this.n || 1; }
     const A = this.inst.array, B = this.info.array; L.forEach((c, i) => { A[i * 4] = c[0] - ex; A[i * 4 + 1] = c[1]; A[i * 4 + 2] = c[2] - ez; A[i * 4 + 3] = c[3]; B[i * 4] = c[4]; B[i * 4 + 1] = c[5]; B[i * 4 + 2] = c[6]; });
     this.clouds.geometry.instanceCount = L.length; this.inst.needsUpdate = this.info.needsUpdate = true;

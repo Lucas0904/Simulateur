@@ -1,5 +1,6 @@
 // Terrain réel en continu : quadtree Web Mercator, relief Terrarium, orthophotos IGN.
 import * as THREE from '../vendor/three.module.min.js';
+import { Brume } from './brume.js';
 import './grade.js';
 import { WORLD, clamp, smooth, scaleAt } from './geo.js';
 
@@ -44,11 +45,12 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe; uniform float hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff;
+uniform sampler2D map, herbe; uniform float hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet;
 varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
+#include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
-void main(){
+void main(){ vec3 sC = uSunC * brSol(vW);
   vec3 V = vW - cameraPosition; float d = length(V); V /= d;
   vec3 n = normalize(vN); vec2 g = vW.xz + uOff;
   float sl = 1.0 - n.y;
@@ -75,15 +77,16 @@ void main(){
   if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));
   if (ph > .5 && vRaw < .6) sea = max(sea, smoothstep(.0, .05, c.b - c.r) * (1. - smoothstep(.22, .34, lum)) * step(vH, 1.5));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
-  vec3 col = c * (uAmb + uSunC * mix(dl, dl / flatL * flatL, .5));
+  c *= 1. - .30 * uWet * step(.5, vRaw);
+  vec3 col = c * (uAmb + sC * mix(dl, dl / flatL * flatL, .5));
   if (sea > 0.) {
     vec2 w = g * .02; float t = uTime * .35;
     vec3 wn = normalize(vec3(ns(w*1.7 + t) - ns(w*1.7 - t + 9.), 7. + d * .002, ns(w*1.9 - t + 4.) - ns(w*1.9 + t + 17.)));
     float fd = 1. - smoothstep(300., 5000., d); vec2 w2 = g * .11, w3 = g * .47; wn = normalize(wn + fd * .16 * vec3(ns(w2 + t * 2.) - ns(w2 + 31. - t * 1.6) + .6 * (ns(w3 - t * 3.) - ns(w3 + 11. + t * 2.6)), 0., ns(w2 + 57. - t * 1.8) - ns(w2 + 83. + t * 2.) + .6 * (ns(w3 + 23. + t * 3.) - ns(w3 + 71. - t * 2.4))));
     vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
-    vec3 deep = mix(vec3(.02,.12,.19), vec3(.07,.28,.34), smoothstep(-25., -1., vRaw)) * (uAmb + uSunC * .7);
+    vec3 deep = mix(vec3(.02,.12,.19), vec3(.07,.28,.34), smoothstep(-25., -1., vRaw)) * (uAmb + sC * .7);
     if (ph > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8);
-    vec3 wcol = mix(deep, uFogC, fr) + uSunC * pow(max(dot(r, uSun), 0.), 110.) * .75;
+    vec3 wcol = mix(deep, uFogC, fr) + sC * pow(max(dot(r, uSun), 0.), 110.) * .75;
     col = mix(col, wcol, sea);
   }
   if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
@@ -92,8 +95,7 @@ void main(){
     float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
   }
-  float f = 1. - exp(-d * uFog); float s = pow(max(dot(V, uSun), 0.), 8.);
-  col = mix(col, mix(uFogC, uFogS, s), f);
+  vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
   #include <photo>
   #include <colorspace_fragment>
@@ -107,7 +109,7 @@ export class Terrain {
     this.detail = 2.0 * quality; this.maxZ = quality > .7 ? 19 : 18; this.quality = quality;
     this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
-    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, herbe: { value: null } };
+    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
     if (typeof document !== 'undefined') { const h = new THREE.TextureLoader().load('assets/sol/herbe.webp'); h.wrapS = h.wrapT = THREE.RepeatWrapping; h.colorSpace = THREE.SRGBColorSpace; h.anisotropy = 8; this.uni.herbe.value = h; }
     this.frame = 0; this.frustum = new THREE.Frustum(); this.blank = new THREE.DataTexture(new Uint8Array([90, 110, 70, 255]), 1, 1); this.blank.needsUpdate = true;
     // indices partagés, jupe comprise

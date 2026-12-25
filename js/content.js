@@ -3,7 +3,8 @@ export const WX = {
   beau: { n: 'Beau temps', cover: .12, base: 1500, top: 2300, vis: 60000, w: [250, 6], turb: .15, dT: 4, qnh: 1021 },
   nuages: { n: 'Nuageux', cover: .55, base: 1100, top: 2300, vis: 30000, w: [240, 12], turb: .5, dT: 0, qnh: 1015 },
   couvert: { n: 'Couvert et pluie', cover: .97, base: 420, top: 2600, vis: 7000, w: [220, 18], turb: .9, dT: -3, qnh: 1002, rain: 1 },
-  brouillard: { n: 'Brouillard', cover: .97, base: 35, top: 260, vis: 500, w: [0, 1], turb: 0, dT: -5, qnh: 1028 },
+  brouillard: { n: 'Brouillard', cover: .1, base: 1900, top: 2500, vis: 14000, w: [40, 3], turb: 0, dT: -5, qnh: 1028, fog: { vis: 380, h: 95, patch: .35, wave: 26 } },
+  bancs: { n: 'Bancs de brume', cover: .2, base: 1700, top: 2400, vis: 22000, w: [60, 2], turb: 0, dT: -2, qnh: 1026, fog: { vis: 260, h: 32, patch: 1, wave: 22 } },
   tempete: { n: 'Tempête', cover: .85, base: 600, top: 3200, vis: 12000, w: [280, 34], turb: 2.1, dT: -2, qnh: 985, rain: 1 },
 };
 export const MISSIONS = [
@@ -11,7 +12,7 @@ export const MISSIONS = [
   { t: 'Coucher de soleil sur Nice', p: 'a320', to: 'LFMN', rw: '04L', start: 'f10', wx: 'beau', day: 172, h: 20.6, d: "Finale au-dessus de la baie des Anges, train sorti et volets FULL. Coupe le pilote automatique et pose-toi à la main.", lv: 2 },
   { t: 'Altiport de Courchevel', p: 'dr400', to: 'LFLJ', rw: '22', start: 'f3', wx: 'beau', h: 11, d: "Piste en pente de 537 m au milieu des montagnes. Aucune remise de gaz possible en courte finale.", lv: 3 },
   { t: 'Vent de travers à Brest', p: 'a320', to: 'LFRB', rw: '25L', start: 'f10', wx: 'tempete', wind: [330, 27], h: 15, d: "27 nœuds de travers et rafales. Garde l'axe en crabe puis décrabe à l'arrondi.", lv: 3 },
-  { t: 'Autoland dans le brouillard', p: 'a350', to: 'LFPG', rw: '27R', start: 'f10', wx: 'brouillard', h: 7.5, d: "500 m de visibilité à Roissy. Arme l'approche, surveille les annonces et laisse l'A350 se poser seul.", lv: 2 },
+  { t: 'Autoland dans le brouillard', p: 'a350', to: 'LFPG', rw: '27R', start: 'f10', wx: 'brouillard', h: 7.5, d: "380 m de visibilité à Roissy. Arme l'approche, surveille les annonces et laisse l'A350 se poser seul.", lv: 2 },
   { t: 'Bordeaux vers Le Bourget', p: 'falcon8x', from: 'LFBD', to: 'LFPB', start: 'rwy', wx: 'nuages', h: 9, d: "Convoyage d'affaires en Falcon 8X depuis son usine de Mérignac. Vol complet avec navigation automatique.", lv: 2 },
   { t: 'Vallées des Alpes en Rafale', p: 'rafale', from: 'LFMO', to: 'LFLP', start: 'rwy', wx: 'beau', h: 8.5, d: "Décolle d'Orange avec postcombustion, traverse les Alpes et pose-toi à Annecy.", lv: 3 },
   { t: "Ravitailler l'île d'Ouessant", p: 'tbm930', from: 'LFRB', to: 'LFEC', start: 'rwy', wx: 'nuages', h: 14, d: "Saut de puce en TBM vers une piste courte cernée par l'océan.", lv: 3 },

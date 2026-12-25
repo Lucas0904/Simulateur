@@ -5,9 +5,9 @@ import { WORLD, scaleAt } from './geo.js';
 import { PHOTO } from './terrain.js';
 
 const tex = (u, srgb = true) => { const t = new THREE.TextureLoader().load(u); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-const FOG = `float s_ = pow(max(dot(V,uSun),0.), 8.); col = mix(col, mix(uFogC,uFogS,s_), 1. - exp(-d * uFog));`;
+const FOG = `vec4 br = brume(vW); col = mix(col, br.rgb, br.a);`;
 
-export const SHADE = { transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }, SHADEF = `uniform vec3 uSun, uSunC; varying float vD; void main(){ float a = .46 * smoothstep(.03, .22, uSun.y) * smoothstep(.15, .7, uSunC.g) * (1. - smoothstep(2000., 3200., vD)); if (a < .01) discard; gl_FragColor = vec4(.01, .015, .03, a); }`;
+export const SHADE = { transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }, SHADEF = `uniform vec3 uSun, uSunC; uniform vec4 uBr; uniform float uShF; varying float vD; void main(){ float a = .46 * uShF * exp(-vD * uBr.x) * smoothstep(.03, .22, uSun.y) * smoothstep(.15, .7, uSunC.g) * (1. - smoothstep(2000., 3200., vD)); if (a < .01) discard; gl_FragColor = vec4(.01, .015, .03, a); }`;
 
 export class Trees {
   constructor(scene, terrain, quality) {
@@ -17,7 +17,8 @@ export class Trees {
       void main(){ vec4 w = modelMatrix * vec4(tr.xyz, 1.); vec3 to = cameraPosition - w.xyz; float dh = length(to.xz), d = length(to); vec2 dd = w.xz - cameraPosition.xz; w.y -= dot(dd,dd) * uCurve; vec3 r = vec3(to.z, 0., -to.x) / max(dh, .01); vec3 up = normalize(vec3(0.,1.,0.) - to / d * clamp(to.y / d, 0., .9) * .75); vR = r;
         float H = tr.w * (1. - smoothstep(4200., 5200., d)); w.xyz += r * q.x * H * .72 + up * q.y * H; float col = kd.x, row = kd.y > .5 ? 2. : step(.5, uWinter); float fx = kd.w > .5 ? -q.x : q.x; vU = vec2((col + .5 + fx * .97) / 8., 1. - (row + 1. - q.y * .99) / 3.); vQ = q; vW = w.xyz; vT = mix(vec3(.86,.92,.78), vec3(1.12,1.06,.92), kd.z); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `precision highp float; uniform sampler2D map; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform float uFog; varying vec2 vU, vQ; varying vec3 vW, vT, vR;
-      void main(){ vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec4 t = texture2D(map, vU, -.7); float lod = clamp(d / 900., 0., 1.); float a = t.a * (1. + lod * .8); a = clamp((a - .42) / max(fwidth(a), .12) + .5, 0., 1.); if (a < .3) discard;
+      #include <brume>
+void main(){ vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec4 t = texture2D(map, vU, -.7); float lod = clamp(d / 900., 0., 1.); float a = t.a * (1. + lod * .8); a = clamp((a - .42) / max(fwidth(a), .12) + .5, 0., 1.); if (a < .3) discard;
         vec3 n = normalize(vR * vQ.x * 1.7 - V * .55 + vec3(0., vQ.y * 1.3 - .25, 0.)); float l = clamp(dot(n, uSun) * .65 + .35, 0., 1.), ao = mix(.5, 1.08, smoothstep(0., .75, vQ.y)); vec3 tc = mix(vec3(dot(t.rgb, vec3(.3,.6,.1))), t.rgb, .68) * vec3(1.06, .98, .92); vec3 col = tc * vT * 1.4 * ao * (uAmb * .95 + uSunC * l * .85); ${FOG} gl_FragColor = vec4(col, a);
         #include <photo>
         #include <colorspace_fragment>

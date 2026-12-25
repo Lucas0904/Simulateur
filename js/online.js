@@ -62,7 +62,7 @@ class Friend {
     const me = app.f, sc = scaleAt(me.y), X = (p.x - me.x) * sc, Z = -(p.y - me.y) * sc, cam = app.cam, T = app.terrain; let Y = p.h;
     const agl = p.h - p.gnd; if (agl < 80 && Math.hypot(X, Z) < 12000) { const g = T.height(p.x, p.y) - p.gnd; if (Math.abs(g) < 25) { this.gy = lerp(this.gy ?? g, g, Math.min(1, dt * 4)); Y += this.gy * clamp((80 - agl) / 50, 0, 1); } } // son relief et le mien peuvent différer un peu
     const cx = X - cam.position.x, cz = Z - cam.position.z, C = T.uni.uCurve ? T.uni.uCurve.value : 0; Y -= (cx * cx + cz * cz) * C; W.set(X, Y, Z); const dc = W.distanceTo(cam.position), size = this.size; this.d = Math.hypot(X, Z, p.h - me.pos.y); this.brg = between(me.x, me.y, p.x, p.y).brg;
-    const F = T.uni.uFog ? T.uni.uFog.value : 0, clear = Math.exp(-dc * F), vis = dc < Math.min(size * 700, 24000) && clear > .02;
+    const F = (T.uni.uFog ? T.uni.uFog.value : 0) + (T.brume ? T.brume.local(Math.max(Y, cam.position.y)) : 0), clear = Math.exp(-dc * F), vis = dc < Math.min(size * 700, 24000) && clear > .02;
     if (vis) this.build(app); this.show(vis); if (vis) {
       if (this.env !== app.near.environment) { this.env = app.near.environment; for (const m of this.mats) m.envMap = this.env; }
       if (dc < size * 45) this.detail(app); const fine = this.fine && dc < size * 50, M = fine ? this.fine : this.far; this.far.root.visible = !fine; if (this.fine) this.fine.root.visible = !!fine;
