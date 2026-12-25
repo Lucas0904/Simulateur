@@ -2,7 +2,7 @@
 import { RAD, KT, FT, NM, clamp, lerp, wrap180, between, scaleAt } from './geo.js';
 import { widePFD, F, T, Ln, Bx, Pg, p3, G, CY, MG, AM, RD, WH, YL, horizon, tape, drum, hm } from './instruments.js';
 
-const AR = 'Arial, Helvetica, sans-serif', com = v => (v || 121500) / 1000, fr = v => com(v).toFixed(3), GR = '#8a949d';
+const AR = 'Arial, Helvetica, sans-serif', com = v => (v || 121500) / 1000, fr = v => com(v).toFixed(3), GR = '#c3ccd4';
 export const moteur = S => { const e = S.f.eng[0], on = e.on && S.f.fuel > 0; return { on, trq: on ? e.n * 100 : 0, np: on ? 1000 + Math.min(1, e.n * 6) * 1000 : Math.max(Math.min(300, S.tas * 2), 1000 * e.r ** 2), ng: on ? 66 + e.n * 35 : 66 * e.r ** .7, itt: on ? 520 + e.n * 285 : 40 + e.r * (e.dem ? 640 : 420), op: on ? 112 + e.n * 12 : 0, ot: on ? 78 + e.n * 9 : 15 }; };
 
 // Carte mobile, cap en haut : relief, terrains, plan de vol, échelle.
@@ -19,9 +19,9 @@ const touches = (c, W, H, y, L, on = []) => { c.fillStyle = '#05070a'; c.fillRec
 
 function primaire(c, w, h, S, cop) {
   const k = h / 536, W = w / k; widePFD(c, w, 512 * k, S); c.save(); c.scale(k, k);
-  const L = (x, y, W2, t, v, col = WH) => { Bx(c, x, y, W2, 19, 'rgba(6,10,15,.82)', '#3b454e', 1); F(c, 12, 600, AR); T(c, t, x + 6, y + 10.5, GR, 'left'); F(c, 14, 700, AR); T(c, v, x + W2 - 6, y + 10.5, col, 'right'); };
-  L(6, 6, 146, 'COM1', fr(S.com), G); L(6, 27, 146, 'STBY', fr(S.comStby), WH); L(6, 48, 146, 'NAV1', S.ils ? (S.ils.f || 110.3).toFixed(2) : '110.30', S.ils ? G : WH); L(6, 69, 146, 'XPDR', (S.sqk || '7000') + (S.onG ? ' GND' : ' ALT'), G);
-  const wp = S.ap.plan[S.ap.wp]; if (wp) { const b = between(S.f.x, S.f.y, wp.x, wp.y); L(W - 152, 27, 146, 'WPT', wp.id, MG); L(W - 152, 6, 146, 'DIST', (b.d / NM).toFixed(1) + ' NM', MG); }
+  const L = (x, y, W2, t, v, col = WH) => { Bx(c, x, y, W2, 25, 'rgba(4,8,14,.86)', '#5d6974', 1); F(c, 16, 700, AR); T(c, t, x + 5, y + 13.5, WH, 'left'); F(c, 20, 700, AR); T(c, v, x + W2 - 5, y + 13.5, col, 'right'); };
+  L(6, 6, 146, 'COM1', fr(S.com), G); L(6, 32, 146, 'STBY', fr(S.comStby), WH); L(6, 58, 146, 'NAV1', S.ils ? (S.ils.f || 110.3).toFixed(2) : '110.30', S.ils ? G : WH); L(6, 84, 146, 'XPDR', (S.sqk || '7000') + (S.onG ? ' G' : ' A'), G);
+  const wp = S.ap.plan[S.ap.wp]; if (wp) { const b = between(S.f.x, S.f.y, wp.x, wp.y); L(W - 152, 32, 146, 'WPT', wp.id, MG); L(W - 152, 6, 146, 'DIST', (b.d / NM).toFixed(1) + ' NM', MG); }
   Bx(c, W - 158, 388, 152, 120, '#000', '#7a848d', 1.5); carte(c, W - 157, 389, 150, 118, S, { rg: Math.min(10, S.ndRange || 10), fs: 11, cy: .6, R: .55, av: 9 });
   if (S.f.stall > .25 && !S.stalled) { F(c, 18, 700, AR); T(c, 'AOA', 168, 300, AM); } touches(c, W, 536, 513, cop ? ['', 'Attitude', 'PFD Map', 'Traffic', 'PFD Opt', 'Overlays', 'OBS', 'Active NAV', 'Sensors', '', 'WX Radar', 'TFC Map'] : ['Map Range -', 'Map Range +', 'PFD Map', 'Traffic', 'PFD Opt', 'Overlays', 'OBS', 'Active NAV', 'Sensors', '', 'WX Radar', 'TFC Map'].map(t => t.replace('Map Range', 'RNG')), [2]); c.restore();
 }
