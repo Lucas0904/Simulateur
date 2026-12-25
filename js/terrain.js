@@ -92,7 +92,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     float fd = 1. - smoothstep(300., 5000., d); vec2 w2 = g * .11, w3 = g * .47; wn = normalize(wn + fd * .16 * vec3(ns(w2 + t * 2.) - ns(w2 + 31. - t * 1.6) + .6 * (ns(w3 - t * 3.) - ns(w3 + 11. + t * 2.6)), 0., ns(w2 + 57. - t * 1.8) - ns(w2 + 83. + t * 2.) + .6 * (ns(w3 + 23. + t * 3.) - ns(w3 + 71. - t * 2.4))));
     vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
     vec3 deep = mix(vec3(.02,.12,.19), vec3(.07,.28,.34), smoothstep(-25., -1., vRaw)) * (uAmb + sC * .7);
-    if (ph > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8);
+    deep = mix(deep, mix(vec3(.055,.075,.06), c, .35) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
+    if (ph > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8 * (1. - eau));
     vec3 wcol = mix(deep, uFogC, fr) + sC * pow(max(dot(r, uSun), 0.), 110.) * .75;
     col = mix(col, wcol, sea);
   }
