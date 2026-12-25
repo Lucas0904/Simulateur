@@ -85,7 +85,8 @@ class App {
   arrival(id, rw, nav) { // prépare approche et plan de vol vers un aérodrome
     const A = this.byId.get(id); if (!A) return; const q = this.bestEnd(A, rw), t = threshold(q.r, q.e), ap = this.ap; this.arr = { A, t }; ap.ils = q.r.len > 750 || q.r.surf === 'H' ? { ...t } : null; ap.plan = []; ap.wp = 0; const P = (d, n) => { const [x, y] = offset(t.x, t.y, t.hdg + 180, d * NM); return { x, y, id: n }; }, far = between(this.f.x, this.f.y, A.x, A.y).d; if (nav && far > 25 * NM) ap.plan.push(P(this.f.s.fbw ? 18 : 10, 'IAF' + t.name)); if (far > 12 * NM) ap.plan.push(P(this.f.s.fbw ? 9 : 5, 'FAF' + t.name)); ap.plan.push({ x: t.x, y: t.y, id: A.id }); ap.lat = nav && ap.on ? 'NAV' : ap.lat; ap.app = false; ap.gsCap = false;
   }
-  async wait(ms) { const t0 = performance.now(); while (this.pending && performance.now() - t0 < ms + 4000) { this.prog('Chargement du relief…', 30 + Math.min(65, (performance.now() - t0) / ms * 65)); await new Promise(r => setTimeout(r, 120)); } }
+  async wait(ms) { const t0 = performance.now(); while (this.pending && performance.now() - t0 < ms + 4000) { this.prog('Chargement du relief…', 30 + Math.min(65, (performance.now() - t0) / ms * 65)); await new Promise(r => setTimeout(r, 120)); }
+    const t1 = performance.now(); while (!this.pending && !this.terrain.sharp() && performance.now() - t1 < 6000) { this.prog('Mise au point du paysage…', 95 + Math.min(4, (performance.now() - t1) / 1500)); await new Promise(r => setTimeout(r, 120)); } }
   settle() { // attend le relief réel avant de poser l'avion
     const p = this.pending, f = this.f; if (!p) return; this.pt0 = this.pt0 || performance.now(); const rw = this.cur.q.r, late = performance.now() - this.pt0 > 11000; if (!(this.terrain.ready(f.x, f.y) && (rw.ok || p.air)) && !late) return;
     if (late && !rw.ok) { rw.ok = true; this.flat.changed = rw; if (!this.terrain.ready(f.x, f.y)) this.ui.toast('Relief non chargé : vérifie la connexion Internet', 1); }

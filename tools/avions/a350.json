@@ -1,0 +1,16 @@
+{
+"skip": ["Effects/", "Services/", "Pushback", "Goldhofert", "Lights/", "Chokes", "tyresmoke", "wet-runway", "Instruments/PFD", "Instruments/ND", "Instruments/Upper-ECAM", "Instruments/Bottom-ECAM", "EICAS/"],
+"skipobj": ["^fuel_pipe", "^choke"],
+"keep": [],
+"inside": "flightdeck|Instruments",
+"maxtex": 2048,
+"knob": 1,
+"heirs": 1,
+"gz": 1,
+"tex": {},
+"live": ["^gear/", "^sim/multiplay/generic/float", "^engines/", "reverser", "^surface-positions/", "^controls/flight/", "^controls/gear/", "throttle"],
+"const": {},
+"texts": [],
+"replace": {"a350xwb": "tools/avions/a350-peinture.png"},
+"lift": {"flightdeck-cockpit": 38, "flightdeck-cockpit_2": 24}
+}

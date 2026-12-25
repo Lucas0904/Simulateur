@@ -159,6 +159,10 @@ export class Terrain {
   }
   ready(mx, my) { const t = this.heights.get(key(HMAX, Math.floor(tx(HMAX, mx)), Math.floor(ty(HMAX, my)))); return !!(t && (t.d || t.fail)); }
 
+  sharp() { // sol proche déjà fin, en relief et en photo : on peut lever le rideau
+    let n = 0; for (const q of this.nodes.values()) if (q.mesh && q.mesh.visible && q.dist < 250) { n++; if (q.z < 16 || q.img === 1 && q.mesh.material.uniforms.uvT.value.x < .2 || !q.mesh.material.uniforms.hasMap.value && q.img === 1) return false; } return n > 0 || this.count > 0 && this.il.q.length < 12;
+  }
+
   // --- maillage d'une tuile
   build(n) {
     const S = WORLD / 2 ** n.z, x0 = n.x * S - WORLD / 2, y0 = WORLD / 2 - n.y * S, hz = this.hzFor(n.z);

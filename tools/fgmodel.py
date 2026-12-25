@@ -245,12 +245,14 @@ def model(path, chain, over={}):
         chain = chain + [offsets(e.find('offsets'))]
     mats, objs = load_ac(ac) if ac and ac.endswith('.ac') else ([], [])
     A = anims(e, {ob['name']: ob['v'] for ob in objs}); every = [o for n, o in A if not n and o['t'] != 'mat']
+    if cfg.get('heirs') and A: chain = chain + [{'t': 'heir', 'A': A}] # animations d'un modèle parent visant un objet d'un sous-modèle
     own = lambda name, groups=(): [o for n, o in A if name in n or any(g in n for g in groups)] 
     if ac and ac.endswith('.ac'):
         seen = set()
         for ob in objs:
             if id(ob) in seen: continue
             seen.add(id(ob)); ch = chain + every + own(ob['name'], ob.get('groups', ()))
+            ch = [y for x in ch for y in ([o for n, o in x['A'] if ob['name'] in n and x['A'] is not A] if isinstance(x, dict) and x['t'] == 'heir' else [x])]
             if any(isinstance(x, dict) and x['t'] == 'select' and x['q'] is False for x in ch): continue
             if ob['name'] in cfg.get('screens', []): screens.append((ob['name'], ch, ob['v'])); continue
             if any(x.search(ob['name']) for x in skipobj): continue
@@ -336,6 +338,8 @@ for p, n in texs.items():
     if im.mode == 'RGBA':
         h = np.array(im)[..., 3]; a = 0 if h.min() > 250 else 1 if ((h > 12) & (h < 243)).mean() < .04 else 2
         if not a: im = im.convert('RGB')
+    if n in cfg.get('lift', {}): # relève les teintes très sombres sans toucher aux claires
+        g = cfg['lift'][n]; lut = [min(255, round(v + g * v / 43 * 2.718281828 ** (1 - v / 43))) for v in range(256)]; im = im.point(lut * 3 + (list(range(256)) if im.mode == 'RGBA' else []))
     if k < 1: im = im.resize(size, Image.LANCZOS)
     im.save(f'{out}/{n}.webp', quality=cfg.get('q', 86), method=6); T[n] = dict(a=a, s=size)
 open(f'{out}/model.bin', 'wb').write(bin_) if not cfg.get('gz') else open(f'{out}/model.bin.gz', 'wb').write(gzip.compress(bytes(bin_), 9, mtime=0)); json.dump(dict(parts=J, tex=T, screens=SC, **({'texts': texts} if texts else {}), **({'gz': 1} if cfg.get('gz') else {})), open(f'{out}/model.json', 'w'), separators=(',', ':'))

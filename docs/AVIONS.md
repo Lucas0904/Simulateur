@@ -26,6 +26,7 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Certificat EASA A.151 et page Airbus** : 66,8 × 64,75 m ; masses 283 t au décollage et 207 t à l'atterrissage ; plafond 43 100 ft.
 - **Source secondaire** (fiches d'élève pilote) : VMO 340 kt, MMO 0,89, vitesses des volets.
 - **À confirmer** : poussée de 374,5 kN et surface alaire, écrites de mémoire.
+- **Modèle 3D et cabine** : A350XWB de FlightGear. Répartition des six écrans (pilotage et navigation côté pilote, moteurs et systèmes au centre, gestion du vol en bas) d'après l'avion réel ; le contenu des pages est une version simplifiée. Les boutons du plafond et du pupitre ne sont pas actionnables.
 
 ## Dassault Falcon 8X
 - **Certificat EASA** : trois PW307D de 29,91 kN ; 24,46 × 26,28 m ; 70,7 m² ; 33 112 kg au décollage, 28 304 kg à l'atterrissage ; 15 940 kg de carburant ; 51 000 ft.
