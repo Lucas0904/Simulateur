@@ -111,7 +111,7 @@ export class Flight {
   coefs(al, M, hAgl) {
     const s = this.s, b = 1 / Math.sqrt(Math.max(0.28, Math.abs(1 - Math.min(M, 0.85) ** 2)));
     const CLa = s.CLa * (M < 0.85 ? b : b * lerp(1, 0.62, smooth(0.95, 1.6, M)));
-    const CL0 = s.CL0 + this.flapVal('CL'), CLm = (s.CLmax + this.flapVal('CLm')) * (1 - 0.35 * smooth(0.45, 0.95, M));
+    const CL0 = s.CL0 + this.flapVal('CL'), CLm = (s.CLmax + this.flapVal('CLm')) * (1 - 0.32 * (this.ice || 0)) * (1 - 0.35 * smooth(0.45, 0.95, M));
     const as = (CLm - CL0) / CLa + 0.02, an = -(0.75 * s.CLmax + CL0) / CLa;
     const k1 = 1 / (1 + Math.exp(-(al - as - 0.06) * s.stallK)), k2 = 1 / (1 + Math.exp((al - an) * s.stallK));
     const sg = clamp(k1 + k2, 0, 1), sa = Math.sin(al), ca = Math.cos(al);
@@ -122,8 +122,8 @@ export class Flight {
     // effet de sol : traînée induite réduite près du sol
     const hb = Math.max(0.05, hAgl / s.b), ge = hAgl < s.b && hAgl > 0 ? (16 * hb) ** 2 / (1 + (16 * hb) ** 2) : 1;
     const wave = M < s.Mcr ? 0 : s.supersonic ? s.wave * smooth(s.Mcr, 1.1, M) * (M > 1.1 ? Math.pow(1.1 / M, 0.6) : 1) : 14 * (M - s.Mcr) ** 2 + 60 * (M - s.Mcr) ** 3;
-    const gCD = this.gearDrag(), CD = s.CD0 + s.k * CL * CL * lerp(0.35, 1, ge) + this.flapVal('CD') + gCD + s.spoilCD * this.spoilPos + wave + sg * 1.6 * sa * sa;
-    return { CL, CD, sg, dCm: this.flapVal('Cm') + 0.04 * this.spoilPos - gCD * 0.7 * Math.abs(s.gear[1].p[1]) / s.c, as, CLa };
+    const gCD = this.gearDrag(), CD = s.CD0 * (1 + 0.9 * (this.ice || 0)) + s.k * CL * CL * lerp(0.35, 1, ge) + this.flapVal('CD') + gCD + s.spoilCD * this.spoilPos + wave + sg * 1.6 * sa * sa;
+    return { CL, CD, sg, dCm: this.flapVal('Cm') + 0.04 * this.spoilPos, as, CLa };
   }
 
   // Poussée (N) du moteur k, commande n (0..1), vitesse vraie, Mach, atmosphère.
@@ -330,7 +330,7 @@ export class Flight {
       _sd.crossVectors(_fw, _n);
       const vf = _v.dot(_fw), vs = _v.dot(_sd), hard = w.surface ? w.surface(gx, gy) : 1;
       const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake + (inp.brake ? 0 : 0) + gr.p[0] / Math.abs(gr.p[0] || 1) * 0, 0, 1)) : 0;
-      const mu = (hard ? 0.75 : 0.45) * (w.wet ? 0.65 : 1), roll = (hard ? 0.016 : 0.055) + br * mu * 0.62;
+      const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * 0.62;
       const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
       const Fy = -N * mu * clamp(slip / 0.14, -1, 1);
       const cap = Math.min(1, mu * N / (Math.hypot(Fx, Fy) + 1));

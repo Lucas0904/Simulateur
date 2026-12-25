@@ -123,7 +123,7 @@ export class Online {
     if (f.lead && f.plan && !this.lead) this.follow(f.plan); this.redraw();
   }
   follow(p) { // l'invité prend le terrain, la météo et l'heure du créateur ; il garde son avion
-    const k = JSON.stringify(p), a = this.app; if (k === this.got || a.phase === 'fly' || !a.byId.has(p.from)) return; this.got = k; const same = a.plan.from === p.from; Object.assign(a.plan, { from: p.from, wx: p.wx, hour: p.hour, day: p.day }); if (!same) { a.plan.rw = null; a.plan.to = null; a.plan.start = 'rwy'; a.preview(); } else { a.applyWx(a.plan); a.wx.base += Math.max(a.f.d.gnd, 0); a.wx.top += Math.max(a.f.d.gnd, 0); a.envT = 0; } if (a.ui.tab === 'vol') a.ui.home();
+    const k = JSON.stringify(p), a = this.app; if (k === this.got || a.phase === 'fly' || !a.byId.has(p.from)) return; this.got = k; const same = a.plan.from === p.from; Object.assign(a.plan, { from: p.from, wx: p.wx, hour: p.hour, day: p.day }); if (!same) { a.plan.rw = null; a.plan.to = null; a.plan.start = 'rwy'; a.preview(); } else { a.applyWx(a.plan); } if (a.ui.tab === 'vol') a.ui.home();
   }
   error(c) {
     if (c === 'room-full' && !this.F.size) { this.quit(); this.note = `Cette partie est complète : ${MAX} joueurs au maximum.`; this.redraw(1); }
