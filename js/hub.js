@@ -26,7 +26,7 @@ export class Hub {
   }
   async prepare(p) { // charge le terrain avant de placer l'avion ; rend faux si aucun poste ne convient
     const A = this.a.byId.get(p.from); let R = A && await this.a.trafic.donnees(A); for (let i = 0; R === null && i < 40; i++) { await new Promise(r => setTimeout(r, 100)); R = await this.a.trafic.donnees(A); }
-    this.R = R || null; return !!(R && this.pour(R, p.plane).length);
+    this.R = R || null; if (R) this.a.flat.poseAire(R); return !!(R && this.pour(R, p.plane).length);
   }
   place(p, A) { // poste demandé, sinon un poste au hasard
     const R = this.R, L = this.pour(R, p.plane), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, q = L.find(s => s.nom === p.stand) || H[Math.floor(Math.random() * H.length)], [x, y] = R.merc(q.X, q.Z); return { nom: q.nom, x, y, hdg: q.h, p: q, A };

@@ -187,7 +187,7 @@ export class Trafic {
     a.haut = vol ? a.alt - this.R.elev : 0;
   }
   update(dt, run) {
-    const a = this.a; this.on = a.set.trafic !== false; if (!this.on) { if (this.R) { this.vide(); this.dessine(); } return; } this.t += dt; if ((this.fr = (this.fr || 0) + 1) % 40 === 1) { const A = this.terrain(); if (A && A !== this.sans && (!this.R || this.R.A !== A)) this.ouvre(A); if (!A && this.R) { const f = a.f; if (Math.hypot(f.x - this.R.A.x, f.y - this.R.A.y) * scaleAt(f.y) > 19000 || f.d.agl > 5500) this.vide(); } }
+    const a = this.a; this.on = a.set.trafic !== false; if (a.flat && a.fr % 40 === 7) { const A = this.terrain(); if (A && (!a.flat.aire || a.flat.aire.R.A !== A) && this.aa !== A) { this.aa = A; this.donnees(A).then(R => { if (this.aa === A) { this.aa = null; if (R) a.flat.poseAire(R); else if (R === false) this.aa = A; } }); } } if (!this.on) { if (this.R) { this.vide(); this.dessine(); } return; } this.t += dt; if ((this.fr = (this.fr || 0) + 1) % 40 === 1) { const A = this.terrain(); if (A && A !== this.sans && (!this.R || this.R.A !== A)) this.ouvre(A); if (!A && this.R) { const f = a.f; if (Math.hypot(f.x - this.R.A.x, f.y - this.R.A.y) * scaleAt(f.y) > 19000 || f.d.agl > 5500) this.vide(); } }
     const R = this.R; if (R) { if (run) { const n = Math.max(1, Math.ceil(dt * (a.ts || 1) / .1)), h = dt * (a.ts || 1) / n; for (let i = 0; i < n; i++) for (const q of this.avions) this.etape(q, h); this.cadence(dt * (a.ts || 1)); if (this.avions.some(q => q.fini)) this.avions = this.avions.filter(q => !q.fini); } for (const q of this.avions) if (q.phase !== 'parking' || (this.fr + q.id.length) % 30 === 0 || !q.x) this.pose(q); }
     this.dessine();
   }

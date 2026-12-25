@@ -55,7 +55,15 @@ export class Flattener {
       for (const n of this.t.nodes.values()) if (n.mesh && n.z > 9) { const X = n.x * n.S - Math.PI * 6378137, Y = Math.PI * 6378137 - n.y * n.S; if (r.bx[0] < X + n.S && r.bx[2] > X && r.bx[1] < Y && r.bx[3] > Y - n.S) n.dirty = true; }
     }
   }
+  // Parkings et voies de l'aérodrome actif : surface lisse préparée hors ligne (tools/aires.py)
+  poseAire(R) {
+    const z = R && R.d.z; if (this.aire && this.aire.R === R || !z && !this.aire) return; const vieux = this.aire, zone = a => a && [a.X0, a.Y0 - a.nyc, a.X0 + a.nxc, a.Y0]; this.aire = null; if (z) { const [x0, z0, pas, nx, ny, base, v, w] = z, s = R.s, W = new Uint8Array(w.length); for (let i = 0; i < w.length; i++) W[i] = w.charCodeAt(i) - 48; this.aire = { R, X0: R.A.x + x0 / s, Y0: R.A.y - z0 / s, k: s / pas, nx, ny, nxc: (nx - 1) * pas / s, nyc: (ny - 1) * pas / s, base, v: Int16Array.from(v), W }; }
+    for (const b of [zone(vieux), zone(this.aire)]) if (b) for (const n of this.t.nodes.values()) if (n.mesh && n.z > 9) { const X = n.x * n.S - Math.PI * 6378137, Y = Math.PI * 6378137 - n.y * n.S; if (b[0] < X + n.S && b[2] > X && b[1] < Y && b[3] > Y - n.S) n.dirty = true; }
+  }
+  lisse(x, y, h) { const a = this.aire, u = (x - a.X0) * a.k, v = (a.Y0 - y) * a.k; if (!(u >= 0 && v >= 0 && u < a.nx - 1 && v < a.ny - 1)) return h; const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j; let W = 0, H = 0; for (const [p, q] of [[(1 - f) * (1 - g), j * a.nx + i], [f * (1 - g), j * a.nx + i + 1], [(1 - f) * g, (j + 1) * a.nx + i], [f * g, (j + 1) * a.nx + i + 1]]) { const w = a.W[q] * p; W += w; H += w * a.v[q]; } return W > .01 ? lerp(h, a.base + H / W / 10, Math.min(1, W / 9)) : h; }
+  touche(x0, y0, x1, y1) { const a = this.aire; return !!a && a.X0 < x1 && a.X0 + a.nxc > x0 && a.Y0 > y0 && a.Y0 - a.nyc < y1; }
   apply(x, y, h, list) {
+    if (this.aire) h = this.lisse(x, y, h);
     list = list || this.cell(x, y); let ws = 0, hs = 0, wm = 0;
     for (const r of list) {
       if (!r.ok || x < r.bx[0] || x > r.bx[2] || y < r.bx[1] || y > r.bx[3]) continue;
