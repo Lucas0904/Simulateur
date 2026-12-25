@@ -35,7 +35,7 @@ export function indicatif(cs, en, dit, court) {
 }
 export function dire(t, en, dit, cs, court) { // texte affiché, ou texte à prononcer
   const s = t.replace(/\{(\w)([^}]*)\}/g, (_, g, v) => g === 'i' ? indicatif(cs, en, dit, court) : (G[g] ? G[g][dit ? 1 : 0](v, en) : v));
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return s.replace(/^.|[.?!] \p{Ll}/gu, m => m.toUpperCase());
 }
 // Mauvais collationnement plausible : une seule valeur change.
 export function fausser(t, rnd = Math.random) {

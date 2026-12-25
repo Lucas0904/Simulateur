@@ -1,0 +1,31 @@
+# Contrôle aérien : ce qui est publié, ce qui est simplifié
+
+Le contrôle suit le vol du poste de stationnement au dégagement de piste : prévol, trafic, sol, tour, départ, centres en route, approche, tour, sol. Tout est calculé dans l'appli, sans serveur.
+Ne pas utiliser pour la navigation réelle.
+
+## Repris de documents publics
+- **Roissy** : fréquences, pistes extérieures pour les arrivées et intérieures pour les départs ([AIP France, LFPG AD 2](https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/FRANCE/AIRAC-2026-11-26/html/eAIP/FR-AD-2.LFPG-fr-FR.html)). Points de sortie par doublet, niveaux d'arrivée, altitudes d'interception de 5 000 et 4 000 ft, face à l'ouest préféré sous 4 kt de vent arrière ([fiche IVAO France](https://wiki.ivao.fr/books/manex-aeroports-civils/page/lfpg-paris-charles-de-gaulle)).
+- **Orly** : fréquences ([MIAC](https://www.dircam.dsae.defense.gouv.fr/images/Stories/Doc/MIAC1/miac1_paris_orly_lfpo.pdf), [fiche IVAO France](https://wiki.ivao.fr/books/manex-aeroports-civils/page/lfpo-paris-orly)). Face à l'ouest, décollage en 24 et atterrissage en 25 ; face à l'est, décollage en 07 et atterrissage en 06. Interceptions à 3 000 ou 4 000 ft ([dépliant du ministère](https://www.ecologie.gouv.fr/sites/default/files/documents/ORLY_EN.pdf)).
+- **Coordonnées des points** : [liste de l'ENR 4.4](https://www.dircam.dsae.defense.gouv.fr/images/Stories/Doc/MIAC1/z-coordonnees.pdf).
+- **Séparations de sillage** : catégories RECAT-EU ([note du STAC](https://www.aerovfr.com/wp-content/uploads/2020/12/TurbSillageSTAC.pdf)).
+- **Phraséologie** : [manuel de la DGAC repris par la FFPLUM](https://www.ffplum.fr/images/2022/Manuel_Phraseologie.pdf), [chapitre 9 du SIA](https://www.sia.aviation-civile.gouv.fr/pub/media/reglementation/file/p/h/phraseo_chap09_v12.pdf), [guidage radar, IVAO](https://storage.ivao.fr/so_public/01_Documentation/PHR/PHR_GUIDAGEAPP_V1.1.pdf).
+- **Autres terrains** : fréquences d'OurAirports (domaine public), parfois anciennes. `tools/frequences.py` recrée `data/frequences.json`.
+
+## Estimé
+- À Roissy, quelle fréquence de sol, de départ ou d'approche sert le nord ou le sud.
+- Les niveaux de montée initiale (niveau 80 à Roissy, niveau 70 à Orly).
+- Les fréquences des centres en route et leurs limites, réduites à quelques lignes droites.
+
+## Simplifié
+- Départs nommés par leur dernier point, sans numéro ni lettre de version.
+- Caps vrais et non magnétiques ; altimètre sans erreur de calage ; altitude de transition de 5 000 ft partout.
+- ILS supposé sur les grandes pistes éclairées, approche RNP sinon.
+- Pas de circuit d'attente ni de créneau de départ. Le contrôle ne voit que les avions simulés et les amis en ligne.
+- L'altitude minimale de guidage vient du relief du simulateur, pas de la carte publiée.
+- Tour de piste VFR standard, sans les consignes propres à chaque terrain.
+
+## Réglages
+Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. Le copilote peut aussi afficher les caps, niveaux et vitesses sur le pilote automatique. Français ou anglais.
+
+## Essais
+`node tests/atc.mjs [nom] [-v]` joue des vols entiers sans affichage et vérifie les organismes contactés, les autorisations et les écarts. `-v` écrit toute la radio.
