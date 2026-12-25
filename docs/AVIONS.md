@@ -15,6 +15,7 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 ## Daher TBM 930
 - **Manuel d'information du pilote** : VMO 266 kt ; volets 178 puis 122 kt ; train 178 kt ; 850 shp ; masse maximale 7 394 lb ; 292 USG ; plafond 31 000 ft.
 - **Estimé** : décrochages, distances et taux de montée (tableaux non trouvés).
+- **Cabine** : entièrement dessinée pour le simulateur (`js/cabine-tbm.js`). Place et ordre des commandes relevés sur l'avion : trois écrans, deux tablettes, commande du pilote automatique, plafonnier (feux, SOURCE, GENERATOR, barre de secours, IGNITION, STARTER, AUX BP, FUEL SEL), dégivrage, train, pressurisation, pylône. Limites moteur affichées d'après le manuel : couple 100 %, ITT 840 °C, NG 104,1 %, hélice 2 000 tr/min, huile 105 à 135 psi. Contenu des écrans simplifié d'après le guide Garmin 190-02047. Valeurs électriques, disjoncteurs et teintes : estimés. Les interrupteurs suivent l'état de l'avion mais ne se touchent pas encore.
 
 ## Airbus A320neo
 - **Modèle 3D** : A320-family de FlightGear (moteurs LEAP-1A), extérieur et cabine complète. Les écrans, les afficheurs du FCU, l'horloge, les manettes, les minimanches, les volets, les becs, les spoilers et le train suivent la simulation. Les boutons du plafonnier et les fréquences radio sont décoratifs. Livrée « France Sim » et immatriculation F-WSIM inventées.
