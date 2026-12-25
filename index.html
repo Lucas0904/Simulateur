@@ -15,7 +15,7 @@
 <body>
 <canvas id="gl"></canvas>
 <div id="fly" hidden>
-  <canvas id="mini" width="640" height="512"></canvas>
+  <canvas id="inst" aria-label="Instruments de bord"></canvas>
   <div id="top"><button data-a="pause" aria-label="Pause">Pause</button><button data-a="view" id="bview">Vue</button><button data-a="map">Carte</button><button data-a="ap" id="bap">Pilote auto</button><button data-a="atc">Radio</button><button data-a="check">Check-list</button></div>
   <div id="info"></div>
   <div id="thr"><div id="thrT"></div><div id="thrK"><b id="thrV">0</b></div></div>
@@ -25,6 +25,8 @@
   <button id="palert" data-a="park" hidden><b>Frein de parc serré</b><span>L'avion ne peut pas avancer. Touche ici pour le desserrer.</span></button>
   <div id="stick"><div id="stickK"></div></div>
   <div id="trim"><button data-a="trimu" class="rep" aria-label="Compensateur à cabrer">▲</button><span id="trimV">Trim</span><button data-a="trimd" class="rep" aria-label="Compensateur à piquer">▼</button></div>
+  <div id="cams" hidden></div>
+  <div id="rep" hidden></div>
   <button id="cal" data-a="cal" hidden>Recentrer</button>
 </div>
 <div id="panel" hidden></div>

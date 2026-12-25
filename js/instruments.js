@@ -164,3 +164,21 @@ export function gpsMap(c, w, h, S) { // GPS monochrome type GPSMAP 196
   const pl = S.ap.plan.slice(S.ap.wp); if (pl.length) { c.beginPath(); c.moveTo(0, 0); pl.forEach(p => c.lineTo(...P(p.x, p.y))); c.strokeStyle = k; c.lineWidth = 5; c.stroke(); } c.restore(); Pg(c, [cx, cy - 20, cx + 5, cy - 6, cx + 20, cy + 3, cx + 5, cy + 3, cx + 7, cy + 13, cx - 7, cy + 13, cx - 5, cy + 3, cx - 20, cy + 3, cx - 5, cy - 6], k);
   c.fillStyle = bg; c.fillRect(0, 0, w, 74); c.fillStyle = k; c.fillRect(0, 72, w, 3); const cell = (x, t, v) => { F(c, 15, 600, AR); T(c, t, x, 14, k); F(c, 34, 700, AR); T(c, v, x, 47, k); }; cell(w * .17, 'VITESSE kt', Math.round(S.gs)); cell(w * .5, 'ROUTE', p3(S.trk) + '°'); const n = pl[0]; cell(w * .83, n ? n.id : 'DIST NM', n ? (between(f.x, f.y, n.x, n.y).d / NM).toFixed(1) : '--'); F(c, 15, 600, AR); T(c, (S.ndRange || 20) + ' NM', w - 40, h - 16, k); }
 export function mcdu(c, w, h, S) { c.fillStyle = '#4a555d'; c.fillRect(0, 0, w, h); Bx(c, w * .1, h * .05, w * .8, h * .45, '#020403', '#111', 3, 4); F(c, w * .055, 600); const pl = S.ap.plan.slice(S.ap.wp, S.ap.wp + 5); T(c, 'F-PLN', w / 2, h * .09, WH); pl.forEach((p, i) => { const b = between(S.f.x, S.f.y, p.x, p.y); T(c, p.id, w * .14, h * (.16 + i * .065), i ? G : WH, 'left'); T(c, Math.round(b.d / NM) + ' NM', w * .86, h * (.16 + i * .065), G, 'right'); }); if (!pl.length) T(c, 'AUCUN PLAN', w / 2, h * .25, AM); for (let j = 0; j < 7; j++) for (let i = 0; i < 8; i++) Bx(c, w * (.1 + i * .102), h * (.54 + j * .062), w * .082, h * .046, '#1b1f23', '#0c0e10', 1, 2); }
+
+// ---------- instruments affichés sous les vues extérieures ----------
+const OUT = {
+  dr400: [[0, 1260, drPanel, 460 * 1260 / 1280]],
+  tbm930: [[0, 640, widePFD], [650, 640, tbmMFD]],
+  falcon8x: [[0, 520, (c, w, h, S) => widePFD(c, w, h, S, 'easy')], [530, 390, (c, w, h, S) => nd(c, w, h, S, { terrain: 1 })], [930, 360, easyENG]],
+  rafale: [[0, 420, airbusPFD], [435, 420, rafaleHLD], [870, 420, rafaleENG]],
+  a320: [[0, 420, airbusPFD], [435, 420, (c, w, h, S) => nd(c, w, h, S)], [870, 420, airbusEWD]],
+  a350: [[0, 420, airbusPFD], [435, 420, (c, w, h, S) => nd(c, w, h, S, { terrain: 1 })], [870, 420, airbusEWD]]
+};
+export const outside = id => OUT[id];
+export function strip(c, w, h, S) { // bandeau translucide, à la place des écrans
+  c.clearRect(0, 0, w, h); Bx(c, 0, 0, w, h, 'rgba(8,18,28,.5)', null, 0, 26); const f = S.f, m = h / 2, cell = (x, t, v, u, col = WH) => { F(c, 24, 500, AR); T(c, t, x, 34, 'rgba(215,228,238,.85)'); F(c, 54, 700, AR); T(c, v, x, 92, col); F(c, 22, 500, AR); T(c, u, x, 138, 'rgba(215,228,238,.85)'); }, vmin = S.stall > .3;
+  cell(100, 'Vitesse', Math.round(S.cas), 'kt', vmin || f.overspeed ? RD : WH); cell(290, 'Cap', p3(S.hdg), 'degrés'); c.save(); c.beginPath(); c.arc(480, m, 86, 0, 7); c.clip(); horizon(c, 480, m, 172, 172, 3.2, S, { arc: 60, fs: 1, ptr: WH }); c.restore(); Ln(c, [410, m, 450, m, 462, m + 12], AM, 6); Ln(c, [550, m, 510, m, 498, m + 12], AM, 6); Bx(c, 476, m - 4, 8, 8, AM);
+  cell(680, 'Altitude', Math.round(S.alt).toLocaleString('fr-FR'), S.ra < 2500 ? `ft, sol ${Math.max(0, Math.round(S.ra)).toLocaleString('fr-FR')}` : 'ft'); const vs = Math.round(S.vs / 50) * 50; cell(880, 'Vario', (vs > 0 ? '+' : '') + vs.toLocaleString('fr-FR'), 'ft/min', vs < -1800 ? AM : WH);
+  const e = f.eng.reduce((s, q) => s + (q.on ? q.n : 0), 0) / f.eng.length, L = [['Puissance', Math.round(e * 100) + ' %', WH], ['Volets', S.s.flaps[f.flap].n, f.flap ? G : WH]]; if (!S.s.fixedGear) L.push(['Train', f.gearPos > .98 ? 'Sorti' : f.gearPos < .02 ? 'Rentré' : 'En mouvement', f.gearPos > .98 ? G : f.gearPos < .02 ? WH : AM]); L.push(['Vent', `${p3(S.wind.d)}°, ${Math.round(S.wind.v)} kt`, WH]);
+  L.forEach(([t, v, col], i) => { const y = m + (i - (L.length - 1) / 2) * 42; F(c, 24, 500, AR); T(c, t, 990, y, 'rgba(215,228,238,.85)', 'left'); F(c, 26, 700, AR); T(c, v, 1220, y, col, 'right'); });
+}
