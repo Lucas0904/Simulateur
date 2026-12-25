@@ -34,7 +34,7 @@ export class Trees {
       for (let y = Math.max(0, Math.ceil(a / st) * st); y < Math.min(1, b); y += st) { const X = []; for (const r of p.G) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ya = r[j + 1], yb = r[i + 1]; if (ya > y !== yb > y) X.push(r[j] + (y - ya) / (yb - ya) * (r[i] - r[j])); } X.sort((q, w) => q - w); for (let i = 0; i + 1 < X.length; i += 2) for (let x = Math.max(0, X[i] + st * rnd()); x < Math.min(1, X[i + 1]); x += st * (.7 + rnd() * .6)) put(x, y + (rnd() - .5) * st * .8, rnd() < con ? 1 : 0, 9 + rnd() * 9); } }
     if (!T.length) return; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); g.setAttribute('q', new THREE.BufferAttribute(this.quad, 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('tr', new THREE.InstancedBufferAttribute(new Float32Array(T), 4)); g.instanceCount = T.length / 4;
     g.setAttribute('kd', new THREE.InstancedBufferAttribute(new Float32Array(K), 4));
-    const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; this.g.add(m); t.tr = m; if (this.max > 2500) { const w = new THREE.Mesh(g, this.shadeMat()); w.frustumCulled = false; w.renderOrder = 3; m.add(w); }
+    const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.visible = false; this.g.add(m); t.tr = m; if (this.max > 2500) { const w = new THREE.Mesh(g, this.shadeMat()); w.frustumCulled = false; w.renderOrder = 3; m.add(w); }
   }
 }
 

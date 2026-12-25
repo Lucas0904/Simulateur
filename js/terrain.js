@@ -154,6 +154,9 @@ export class Terrain {
     const s = scaleAt(my), e = 6 / s, a = this.height(mx + e, my) - this.height(mx - e, my), b = this.height(mx, my + e) - this.height(mx, my - e);
     return out.set(-a / 12, 1, b / 12).normalize();
   }
+  level(mx, my) { // finesse du relief connu ici ; HMAX quand il n'y aura rien de mieux
+    const t = this.need(HMAX, Math.floor(tx(HMAX, mx)), Math.floor(ty(HMAX, my))); if (t.d || t.fail) return HMAX; const b = this.best(HMAX, mx, my, false); return b ? b.z : 0;
+  }
   ready(mx, my) { const t = this.heights.get(key(HMAX, Math.floor(tx(HMAX, mx)), Math.floor(ty(HMAX, my)))); return !!(t && (t.d || t.fail)); }
 
   // --- maillage d'une tuile
