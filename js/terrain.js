@@ -86,7 +86,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (ph > .5 && vRaw < .6) sea = max(sea, smoothstep(.0, .05, c.b - c.r) * (1. - smoothstep(.22, .34, lum)) * step(vH, 1.5));
   if (ph > .5 && vRaw < .3 && vH < .6) sea = max(sea, smoothstep(.3, .05, vRaw) * (1. - smoothstep(.30, .42, dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.015, .055, flou.r - flou.b)) * (1. - smoothstep(.02, .06, flou.g - flou.b))); // eau sombre ou grise que sa couleur ne trahit pas
   if (hasMap > .5 && vRaw < .6 && vH < .6) sea = max(sea, 1. - smoothstep(.55, .98, bdp));
-  if (ph > .5 && vRaw >= .3 && vRaw < 5. && vH < 5.) sea = max(sea, smoothstep(.02, .04, flou.b - flou.r) * (1. - smoothstep(.13, .18, dot(flou, vec3(.3,.6,.1))))); // baies que le relief a comblées
+  if (ph > .5 && vRaw >= .3 && vRaw < 5. && vH < 5.) sea = max(sea, smoothstep(.02, .04, flou.b - flou.r) * (1. - smoothstep(.13, .18, dot(flou, vec3(.3,.6,.1)))) * (1. - max(taxi, road)) * smoothstep(.012, .03, texture2D(map, vUv, 7.).b - texture2D(map, vUv, 7.).r)); // baies que le relief a comblées
   sea = max(sea, eau * step(.3, vRaw));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
@@ -109,6 +109,13 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     urb *= 1. - taxi; if (hasMk > .5) urb *= smoothstep(.012, .06, texture2D(mk, vMk, 5.).r); else if (hasMk < -.5) urb = 0.; // pas de lampadaires loin de toute route
     float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
+    if (hasMk > .5) { // rues éclairées : la chaussée porte la lumière, qui déborde sur les trottoirs ; rien hors des villes
+      float dens = smoothstep(.022, .075, texture2D(mk, vMk, 6.).r) * (1. - taxi), rue = smoothstep(.10, .32, texture2D(mk, vMk).r), bordS = smoothstep(.03, .22, texture2D(mk, vMk, 2.2).r), pt = mix(ns(g * .075) * 1.35, .62, smoothstep(1200., 4500., d)); vec3 lc = mix(vec3(1.,.60,.24), vec3(1.,.86,.66), step(.45, h21(floor(g / 420.))));
+      col += uNight * dens * lc * (rue * (.10 + .55 * pt * pt) + bordS * .07); }
+    if (abs(hasMk) < .5 && ph > .5 && d < 60000.) { // au loin, sans le tracé des rues : un quadrillage plausible là où la photo montre une ville
+      vec3 q3 = texture2D(map, vUv, 3.).rgb; float l3 = dot(q3, vec3(.3,.6,.1)), s3 = max(q3.r, max(q3.g, q3.b)) - min(q3.r, min(q3.g, q3.b)), vil = smoothstep(.085, .17, l3) * (1. - smoothstep(.028, .075, s3)) * (1. - smoothstep(900., 1500., vH)) * (1. - snowl) * smoothstep(.25, .55, ns(g * .0011) * .6 + ns(g * .0043) * .4);
+      if (vil > .01) { vec2 ce = floor(g / 560. + (vec2(ns(g * .006), ns(g * .006 + 40.)) - .5) * .35); float an = h21(ce) * 1.57, ca = cos(an), sa = sin(an), pas = 62. + 50. * h21(ce + 7.); vec2 r = vec2(g.x * ca + g.y * sa, g.y * ca - g.x * sa) + (ns(g * .012) - .5) * 26., f2 = abs(fract(r / vec2(pas, pas * 1.7)) - .5) * vec2(pas, pas * 1.7); f2 = vec2(pas, pas * 1.7) * .5 - f2; float fp = min(length(fwidth(g)) * .5, 60.), dl = min(f2.x, f2.y), li = exp(-dl * dl / ((4.5 + fp) * (4.5 + fp))) * 4.5 / (4.5 + fp) * 1.6 + .03, pt = mix(ns(g * .075) * 1.3, .62, smoothstep(1200., 4500., d));
+        col += uNight * vil * li * (.12 + .75 * pt * pt) * mix(vec3(1.,.60,.24), vec3(1.,.86,.66), step(.45, h21(ce + 3.))); } }
     if (aire > 0.) { // parkings : nappes de lumière des mâts d'éclairage
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
       col += uNight * aire * c * (.10 + .62 * s) * vec3(1., .87, .66); }

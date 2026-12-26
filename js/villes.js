@@ -17,7 +17,7 @@ void main(){ vec3 N = normalize(vN), c = vC * vC; float lit = 0.;
   if (vQ.x > -500.) { vec2 g = vec2(3.1, 3.), f = fwidth(vQ.xy) / g, p = vQ.xy / g; float net = 1. - smoothstep(.25, .7, max(f.x, f.y)); vec2 u = fract(p); float w = step(.24, u.x) * step(u.x, .76) * step(.3, u.y) * step(u.y, .84); c = mix(c, vec3(.05, .065, .08) + uFogC * .16, mix(.27, w, net) * .8);
     vec2 l = max(vec2(1.), exp2(ceil(log2(max(f, vec2(.001)) * 1.3)))); float a = ha(floor(p / l) + floor(vQ.z * 77.)), n = l.x * l.y; lit = step(1. - min(.75, .3 * sqrt(n)), a) * mix(.27 / pow(n, .3), w, net) * step(.6, vQ.y); }
   c = neiger(c, vW.y, N.y, .92);
-  vec3 col = c * (uAmb * (.85 + .15 * abs(N.y)) + uSunC * brSol(vW) * max(dot(N, uSun), 0.) * .9) + uNight * lit * vec3(.95, .66, .34) * .8; vec4 b = brume(vW); gl_FragColor = vec4(mix(col, b.rgb, b.a), 1.);
+  vec3 col = c * (uAmb * (.85 + .15 * abs(N.y)) + uSunC * brSol(vW) * max(dot(N, uSun), 0.) * .9) + uNight * lit * vec3(.95, .66, .34) * .8 + (vQ.x > -500. ? uNight * c * vec3(1., .70, .40) * (.30 * exp(-vQ.y / 5.) + .035) : vec3(0.)); vec4 b = brume(vW); gl_FragColor = vec4(mix(col, b.rgb, b.a), 1.);
 #include <photo>
 #include <colorspace_fragment>
 }`;
