@@ -3,6 +3,8 @@
 import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleAt, atmosphere, tasFromCas } from './geo.js';
 
 const cap = (x0, y0, x1, y1) => Math.atan2(x1 - x0, y1 - y0) * DEG;
+const Z1 = 10000 * FT, PALIER = s => s.cruise > 250 ? (s.id === 'a350' ? 12 : 9) * NM : 0;
+const PENTE = s => Math.tan((s.cruise > 250 ? 2.6 : 3) * RAD); // pente de descente, tenable moteurs réduits
 export const rayon = (v, phi = 21) => v * v / (G * Math.tan(phi * RAD)); // rayon de virage (m) à la vitesse sol v (m/s)
 
 // Construit la courbe. o : { x, y, hdg, d0 } (départ, avec une ligne droite de d0 mètres), P : points, V : vitesse sol prévue à chaque point.
@@ -49,7 +51,7 @@ export class Trajet {
   // altitude (ft) et vitesse sol (m/s) prévues, a : mètres depuis le départ, b : mètres avant l'arrivée
   prevu(a, b, sol) {
     const f = this.ap.f, s = f.s, lent = s.id === 'dr400', C = this.ap.rfl || s.cruiseAlt, h0 = sol ? f.d.alt / FT : Math.max(f.d.alt / FT, 0), hb = (this.ap.ils ? this.ap.ils.elev : 0) / FT, pm = lent ? 260 : s.fbw ? 330 : 420;
-    const h = Math.max(0, Math.min(C, h0 + a / NM * pm, hb + b / NM * 318)); let v = Math.min(s.cruise, h < 10000 && !s.supersonic ? 250 : 1e3); if (b < 32 * NM) v = Math.min(v, Math.max(s.vref + 12, lerp(s.vref + 25, s.fbw || s.mmo ? 230 : s.cruise, clamp((b / NM - 9) / 20, 0, 1)))); if (sol && a < 6 * NM) v = Math.min(v, Math.max(s.vy, s.vr + 20));
+    const h = Math.max(0, Math.min(C, h0 + a / NM * pm, Math.max(hb + Math.min(b / NM, lent ? 1e3 : 9) * 318, lent ? 0 : this.profil(b) / FT))); let v = Math.min(s.cruise, h < 10000 && !s.supersonic ? 250 : 1e3); if (b < 32 * NM) v = Math.min(v, Math.max(s.vref + 12, lerp(s.vref + 25, s.fbw || s.mmo ? 230 : s.cruise, clamp((b / NM - 9) / 20, 0, 1)))); if (sol && a < 6 * NM) v = Math.min(v, Math.max(s.vy, s.vr + 20));
     const m = atmosphere(h * FT); return { h, v: Math.min(tasFromCas(v * KT, m), s.mCruise ? s.mCruise * m.a : 1e4) };
   }
   // repart de la position de l'avion, ou de la piste de départ tant qu'il n'a pas décollé
@@ -89,8 +91,12 @@ export class Trajet {
   etapes() {
     const T = this.T, O = []; if (!T) return O; for (let i = this.ap.wp; i < this.P.length; i++) { let e = null, c = null; for (const g of T.S) { if (g.w > i) break; if (g.w === i) { if (!g.arc) c = g.c; e = g.s + (g.fin ? g.len / 2 : g.len); } } if (e !== null) O.push({ i, p: this.P[i], d: Math.max(0, e - this.s), c: c ?? T.S[0].c, h: this.H[i] }); } return O;
   }
-  descente() { // point de début de descente (T/D), à 3 degrés environ, ou null
-    const ap = this.ap, f = ap.f; if (!this.T || !ap.ils || f.onGround || f.s.id === 'dr400') return null; const h = f.d.alt / FT - ap.ils.elev / FT; if (h < 6000) return null; const s = this.L - (h / 318 + 8) * NM; return s > this.s ? this.a(s) : null;
+  get pente() { return PENTE(this.ap.f.s); }
+  // profil de descente : pente constante, avec un palier de 9 à 12 NM à 10 000 ft pour passer à 250 kt et 8 NM en bas pour sortir train et volets
+  profil(r = this.reste) { const e = this.ap.ils ? this.ap.ils.elev : 0, q = PENTE(this.ap.f.s), p = PALIER(this.ap.f.s), r1 = 8 * NM + (Z1 - e) / q; return r < r1 ? e + Math.max(0, r - 8 * NM) * q : Z1 + Math.max(0, r - r1 - p) * q; } // altitude (m) à r mètres de l'arrivée
+  debut() { // mètres d'ici au début de descente (T/D), ou null
+    const ap = this.ap, f = ap.f; if (!this.T || !ap.ils || f.onGround || f.s.id === 'dr400') return null; const h = f.d.alt - ap.ils.elev; if (h < 6000 * FT) return null; return this.reste - h / PENTE(f.s) - 8 * NM - (f.d.alt > Z1 ? PALIER(f.s) : 0);
   }
+  descente() { const d = this.debut(); return d > 0 ? this.a(this.s + d) : null; }
 }
 const VIDE = { a: [], b: [] };

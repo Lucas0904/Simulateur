@@ -48,6 +48,12 @@ export class Autopilot {
     const r = this.radio && this.radio.r[0]; if (this.latOn && this.lat === 'VOR') { this.lat = 'HDG'; this.hdg = this.now('hdg'); return null; } if (!r || !r.b) return 'Aucun VOR à portée. Choisis une balise sur la carte.'; if (!r.ok) return `${r.b.id} est hors de portée : monte ou rapproche-toi`; if (this.f.d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft';
     r.auto = false; this.lat = 'VOR'; this.latOn = true; this.app = this.gsCap = false; return null;
   }
+  // descente gérée : palier jusqu'au début de descente, puis pente constante jusqu'à l'altitude choisie. tout : descente déjà autorisée, à 1000 ft/min avant le profil
+  descente(but, tout) {
+    const d = this.f.d, alt = d.alt / FT; if (this.altOn && this.ver === 'DES') { this.ver = 'ALT'; this.vs = 0; this.alt = this.now('alt'); return null; } if (!this.plan.length || !this.tr.T) return 'Choisis une destination sur la carte'; if (d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft'; if (this.gsCap) return 'Plan de descente ILS déjà suivi';
+    but = but ?? this.palierFinal(); if (but > alt - 300) return "Déjà à l'altitude d'approche"; if (this.lat !== 'LOC') this.lat = 'NAV'; this.latOn = this.altOn = true; this.vsOn = false; this.vs = 0; this.ver = 'DES'; this.alt = but; this.pal = d.alt; this.tot = !!tout; this.set = {}; this.land = null; return null;
+  }
+  palierFinal() { return Math.ceil(((this.ils ? this.ils.elev : 0) / FT + (this.f.s.id === 'dr400' ? 1000 : this.f.s.id === 'tbm930' ? 1800 : 3000)) / 100) * 100; }
   approche() {
     if (!this.ils) return "Pas d'approche aux instruments sur ce terrain"; this.app = !this.app; if (this.app && !this.full) { const L = this.lat; if (this.engage()) { this.app = false; return 'Pilote auto disponible au-dessus de 100 ft'; } if (L === 'NAV') this.lat = L; }
     if (!this.app) { this.gsCap = false; if (this.lat === 'LOC') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } } return null;
@@ -106,6 +112,10 @@ export class Autopilot {
     } else if (this.altOn && this.ver === 'ALT') {
       const e = this.alt * FT - d.alt, lim = Math.max(300, Math.abs(this.vs || this.rate)) * FT / 60;
       vsC = clamp(e * 0.11, -lim, lim);
+    } else if (this.altOn && this.ver === 'DES') {
+      const h = this.tr.profil(), e = h - d.alt, k = clamp(1 - e / (300 * FT), 0, 1); if (!this.latOn || this.lat === 'HDG' || !this.tr.T) { this.ver = 'VS'; this.vsOn = true; this.vs = Math.min(-500, this.now('vs')); } // hors de la route, plus de profil
+      vsC = Math.max(-20, lerp(this.tot ? -1000 * FT / 60 : clamp(((this.pal ?? d.alt) - d.alt) * .11, -3, 3), -d.gs * this.tr.pente + clamp(e * .08, -6, 6), k)); { const x = d.cas - this.spd - 15; if (this.athr && x > 0) vsC *= clamp(1 - x / 60, .35, 1); } // trop vite : pente adoucie, à rattraper avec les aérofreins
+      const r = this.alt * FT - d.alt; if (r > 0 || k > 0 && Math.abs(r) < Math.abs(vsC) * 9) this.ver = 'ALT';
     } else {
       vsC = this.vs * FT / 60;
       const e = this.alt * FT - d.alt;

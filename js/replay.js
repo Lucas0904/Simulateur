@@ -4,7 +4,7 @@ import { clamp, lerp } from './geo.js';
 const N = 3000, STEP = .1, A = new THREE.Quaternion(), B = new THREE.Quaternion();
 const KEEP = ['flapPos', 'flapF', 'gearPos', 'spoilPos', 'stall', 'fuel', 'ab', 'time', 'g'], HOLD = ['flap', 'lastFlap', 'slats', 'gear', 'spoil', 'park', 'reverse', 'armed', 'onGround', 'stalled', 'overspeed', 'crashed'];
 
-const AP = ['athr', 'latOn', 'altOn', 'vsOn', 'hdg', 'alt', 'vs', 'spd', 'lat', 'ver', 'app', 'gsCap', 'land', 'wp']; // état du pilote automatique
+const AP = ['athr', 'latOn', 'altOn', 'vsOn', 'hdg', 'alt', 'vs', 'spd', 'lat', 'ver', 'app', 'gsCap', 'land', 'wp', 'pal', 'tot']; // état du pilote automatique
 
 export class Replay {
   constructor(app) { this.app = app; this.on = false; this.clear(); }
