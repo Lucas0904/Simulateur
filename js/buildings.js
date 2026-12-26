@@ -150,7 +150,7 @@ float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33)
   settle(t, x0, y0, S) {
     if (t.m) { const R = t.rec, st = Math.max(1, Math.floor(R.length / 40)); let off = false; for (let i = 0; i < R.length && !off; i += st) off = Math.abs(this.foot(R[i].pt) - R[i].base) > .15;
       if (off) { const g = t.m.geometry, P = g.attributes.position, G = g.attributes.gh; R.forEach((r, i) => { const b = this.foot(r.pt), d = b - r.base; if (!d) return; r.base = b; const e = i + 1 < R.length ? R[i + 1].v0 : P.count; for (let v = r.v0; v < e; v++) { P.array[v * 3 + 1] += d; G.array[v * 2] = b; } }); P.needsUpdate = G.needsUpdate = true; } }
-    if (t.tr) { const T = t.tr.geometry.attributes.tr, A = T.array, L = S * t.sc, h = i => this.t.height(x0 + A[i * 4] / L * S, y0 - A[i * 4 + 2] / L * S) - .3, st = Math.max(1, Math.floor(T.count / 60)); let off = false; for (let i = 0; i < T.count && !off; i += st) off = Math.abs(h(i) - A[i * 4 + 1]) > .15; if (off) { for (let i = 0; i < T.count; i++) A[i * 4 + 1] = h(i); T.needsUpdate = true; } }
+    if (t.tr) { const T = t.tr.geometry.attributes.tr, A = T.array, L = S * t.sc, h = i => this.t.height(x0 + A[i * 4] / L * S, y0 - A[i * 4 + 2] / L * S) - .3, st = Math.max(1, Math.floor(T.count / 60)); let off = false; for (let i = 0; i < T.count && !off; i += st) off = Math.abs(h(i) - A[i * 4 + 1]) > .15; if (off) { for (let i = 0; i < T.count; i++) A[i * 4 + 1] = h(i); T.needsUpdate = true; this.trees.pente(t, t.tr.geometry); } }
   }
   roofs(t, z = 16) { // photo aérienne de la tuile, posée sur les toits ; deux fois plus fine pour les tuiles proches
     if (t.dehors) return;
