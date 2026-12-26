@@ -113,12 +113,15 @@ export class Autopilot {
     // --- vertical
     let vsC;
     if (this.app && !this.gsCap && this.full && this.lat === 'LOC' && dv && Math.abs(dv.gs) < 0.12) { this.gsCap = true; }
+    const haut = this.app && !this.gsCap && this.full && this.lat === 'LOC' && this.ver !== 'TOGA' && dv && Math.abs(dv.loc) < .5 && dv.along > 2 * NM && dv.along < 18 * NM ? dv.h - dv.slope : 0; if (haut > 15 && haut < 1500 * FT && !this.sur) { this.sur = 1; this.msg = 'Au-dessus du plan : le pilote auto descend pour le rattraper'; } if (!this.app) this.sur = 0;
     if (this.gsCap && dv) {
       vsC = -d.gs * Math.tan(3 * RAD) + clamp((dv.slope - dv.h) * 0.12, -4, 4);
       if (s.autoland) {
         const fl = clamp(-d.vs * 4.6, 9, 20);
         if (!this.land && d.ra < fl) this.land = 'FLARE';
       } else if (d.ra < 55) { this.off(); this.msg = 'Pilote auto coupé : à toi pour l’atterrissage'; return; }
+    } else if (haut > 15 && haut < 1500 * FT) { // plan rattrapé par le dessus : toujours au-dessus du plan, donc du relief
+      vsC = -d.gs * Math.tan(3 * RAD) - clamp(haut * .05, 1.5, 4);
     } else if (this.altOn && this.ver === 'ALT') {
       const e = this.alt * FT - d.alt, lim = Math.max(300, Math.abs(this.vs || this.rate)) * FT / 60;
       vsC = clamp(e * 0.11, -lim, lim);

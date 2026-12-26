@@ -24,7 +24,7 @@ export function lisse(d, z) {
 }
 // Au-delà de la frontière, la photo détaillée (niveaux 13 et plus) est blanche, mais l'image satellite existe jusqu'au niveau 12.
 // Tuile toute blanche : null, la terre garde l'image du niveau 12. Tuile à cheval : le blanc est rempli avec cette image.
-const petit = document.createElement('canvas'), sat = new Map(); petit.width = petit.height = 16; const petitC = petit.getContext('2d', { willReadFrequently: true });
+const petit = typeof document === 'undefined' ? {} : document.createElement('canvas'), sat = new Map(); petit.width = petit.height = 16; const petitC = petit.getContext && petit.getContext('2d', { willReadFrequently: true }); // sans document : essais en ligne de commande
 export const satellite = (x, y) => { const k = x + '/' + y; let p = sat.get(k); if (!p) { if (sat.size > 24) sat.delete(sat.keys().next().value); p = fetch(PHOTO(12, x, y)).then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).catch(() => null); sat.set(k, p); } return p; };
 async function comble(b, z, x, y) {
   petitC.drawImage(b, 0, 0, 16, 16); const q = petitC.getImageData(0, 0, 16, 16).data; let n = 0; for (let i = 0; i < 1024; i += 4) if (q[i] + q[i + 1] + q[i + 2] > 762) n++;

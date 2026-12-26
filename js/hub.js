@@ -79,7 +79,7 @@ export class Hub {
   calcule(R) {
     const f = this.a.f, [X, Z] = R.loc(f.x, f.y); if (this.but.poste && this.auPoste()) { this.a.ui.toast(`${nomPoste(this.but.poste.nom)} : tu es arrivé. Serre le frein de parc.`, 0, 6000); this.guide(null); return; }
     if (this.r) { const [s, d] = this.r.v.pres(X, Z, this.r.s - 60, this.r.s + 400); if (d < 45) { this.r.s = s; if (this.but.rwy && this.a.flat.onRunway(f.x, f.y) && s > this.r.v.L - 30) return this.guide(null); if (s > this.r.fait + 60 || this.a.trafic.t > this.r.frais) this.trace(); return; } }
-    const q = this.a.trafic.route(R.A, f.x, f.y, this.but); if (!q) { this.r = null; this.ruban.visible = false; return; } this.r = { ...q, s: 0, fait: 0, bx: f.x, by: f.y, R }; this.trace();
+    const q = this.a.trafic.route(R.A, f.x, f.y, this.but); if (!q) { this.r = null; this.ruban.visible = false; return; } this.r = { ...q, s: 0, fait: 0, bx: f.x, by: f.y, R }; this.trace(); if (this.but.poste && this.a.poste && this.a.poste.A === R.A && this.vol !== undefined) this.a.trafic.passage(this.a.poste); // nouveau trajet : les avions garés trop près s'en vont
   }
   trace() { // ruban à chevrons posé sur le sol, 700 m devant l'avion
     const r = this.r, T = this.a.terrain, v = r.v, P = [], C = [], I = [], s0 = Math.max(0, r.s - 5), s1 = Math.min(v.L, r.s + 760), W = .55, put = (X, Z, c) => { const [x, y] = r.R.merc(X, Z), k = r.R.s, [bx, bz] = [(x - r.bx) * k, -(y - r.by) * k]; P.push(bx, T.height(x, y) + .06, bz); C.push(...c); return P.length / 3 - 1; };

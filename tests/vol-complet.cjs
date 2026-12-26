@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PW || 'playwright'), [PL = 'a320', DE =
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } } : {}) }), p = await b.newPage({ viewport: { width: 1180, height: 820 } }); p.on('pageerror', e => console.log('ERREUR', e.stack.slice(0, 500))); p.on('console', m => /Contrôle aérien/.test(m.text()) && console.log(m.text().slice(0, 300)));
   await p.goto('http://localhost:8080/?test'); await p.waitForFunction(() => window.app && app.f && !app.pending, null, { timeout: 60000 });
-  await p.evaluate(([PL, DE, VERS]) => { app.manual = true; const v = app.ligne.programme(PL, DE).find(q => q.vers === VERS); if (!v) throw Error('vol absent du programme'); app.ligne.lance(v, { wx: 'nuages', day: 172 }); window.TT = setInterval(() => app.frame(.02), 200); }, [PL, DE, VERS]);
+  await p.evaluate(([PL, DE, VERS, M, H]) => { app.manual = true; const v = app.ligne.programme(PL, DE).find(q => q.vers === VERS); if (!v) throw Error('vol absent du programme'); if (H) v.std = +H; app.ligne.lance(v, { wx: M, day: 172 }); window.TT = setInterval(() => app.frame(.02), 200); }, [PL, DE, VERS, process.env.METEO || 'nuages', process.env.HEURE || '']);
   await p.waitForFunction(() => app.phase === 'fly' && !app.pending, null, { timeout: 60000 }); await p.evaluate(async () => { clearInterval(TT); const M = await import('/tests/copilote.mjs'); window.CO = M.copilote(app); window.RR = app.r.render; app.r.render = () => { }; });
   const t0 = Date.now(); let k = 0, n = 0, ec = 0, atc = 0, im = '';
   while (Date.now() - t0 < max) {
