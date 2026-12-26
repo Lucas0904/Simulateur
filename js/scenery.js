@@ -18,8 +18,9 @@ export class Trees {
         float H = tr.w * (1. - smoothstep(4200., 5200., d)); w.xyz += r * q.x * H * .72 + up * q.y * H; float col = kd.x, row = kd.y > .5 ? 2. : step(.5, uWinter); float fx = kd.w > .5 ? -q.x : q.x; vU = vec2((col + .5 + fx * .97) / 8., 1. - (row + 1. - q.y * .99) / 3.); vQ = q; vW = w.xyz; vT = mix(vec3(.86,.92,.78), vec3(1.12,1.06,.92), kd.z); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `precision highp float; uniform sampler2D map; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform float uFog; varying vec2 vU, vQ; varying vec3 vW, vT, vR;
       #include <brume>
+      #include <neige>
 void main(){ vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec4 t = texture2D(map, vU, -.7); float lod = clamp(d / 900., 0., 1.); float a = t.a * (1. + lod * .8); a = clamp((a - .42) / max(fwidth(a), .12) + .5, 0., 1.); if (a < .3) discard;
-        vec3 n = normalize(vR * vQ.x * 1.7 - V * .55 + vec3(0., vQ.y * 1.3 - .25, 0.)); float l = clamp(dot(n, uSun) * .65 + .35, 0., 1.), ao = mix(.5, 1.08, smoothstep(0., .75, vQ.y)); vec3 tc = mix(vec3(dot(t.rgb, vec3(.3,.6,.1))), t.rgb, .68) * vec3(1.06, .98, .92); vec3 col = tc * vT * 1.4 * ao * (uAmb * .95 + uSunC * l * .85); ${FOG} gl_FragColor = vec4(col, a);
+        vec3 n = normalize(vR * vQ.x * 1.7 - V * .55 + vec3(0., vQ.y * 1.3 - .25, 0.)); float l = clamp(dot(n, uSun) * .65 + .35, 0., 1.), ao = mix(.5, 1.08, smoothstep(0., .75, vQ.y)); vec3 tc = mix(vec3(dot(t.rgb, vec3(.3,.6,.1))), t.rgb, .68) * vec3(1.06, .98, .92); tc = neiger(tc * vT * 1.4, vW.y, .3 + .34 * vQ.y + .5 * (t.g - .12), .62); vec3 col = tc * ao * (uAmb * .95 + uSunC * l * .85); ${FOG} gl_FragColor = vec4(col, a);
         #include <photo>
         #include <colorspace_fragment>
       }` });

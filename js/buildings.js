@@ -45,6 +45,7 @@ export class Buildings {
     this.mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...terrain.uni, ph: { value: null }, uPh: { value: 0 } }, vertexShader: `attribute vec3 col; attribute vec4 wall; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec4 vQ; uniform float uCurve; void main(){ vec4 w = modelMatrix * vec4(position,1.); vec2 d = w.xz - cameraPosition.xz; w.y -= dot(d,d)*uCurve; vW = w.xyz; vC = col; vN = normal; vQ = wall; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `precision highp float; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying vec4 vQ; uniform sampler2D ph; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform float uFog, uNight, uPh;
 #include <brume>
+#include <neige>
 float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float bx(vec2 p, vec4 r, vec2 e){ vec2 a = smoothstep(r.xy - e, r.xy + e, p) * (1. - smoothstep(r.zw - e, r.zw + e, p)); return a.x * a.y; }
@@ -76,6 +77,7 @@ float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33)
           vec2 q = vec2(fract(p.x / 1.8) * 1.8, fract(p.y / 5.2) * 5.2); float g = bx(q, vec4(.05, .7, 1.75, 5.15), e), fz = pow(1. - abs(dot(V, N)), 3.); vec3 R = reflect(V, N); vec3 gc = mix(vec3(.035,.06,.07), mix(uFogC, uAmb * 1.5, smoothstep(0., .5, R.y)), .28 + .5 * fz) * (.86 + .2 * h(floor(p / vec2(1.8, 2.6)))); vec3 mt = vec3(.62,.64,.66); mt = mix(mt, vec3(.5,.52,.54), step(5.1, q.y)); c = mix(mix(mt, gc, .75), mix(mt, gc, g), far); lit = g * .75; } }
         else { // bureaux, immeubles : bandeaux vitrés
           float sp = 1.5 + id * .6; vec2 q = vec2(fract(p.x / sp) * sp, fract(p.y / 3.1) * 3.1); float g = bx(q, vec4(.08, .95, sp - .08, 2.45), e); vec3 gc = mix(vec3(.03,.045,.06), uFogC * .6, .3 + .3 * h(floor(p / vec2(sp, 3.1)))); c = mix(mix(c, gc, .35), mix(c, gc, g), far); lit = g * step(.6, h(floor(p / vec2(sp * 2., 3.1)) + id * 17.)); } }
+      c = neiger(c, vW.y, N.y, .92);
       float dl = max(dot(N, uSun), 0.); vec3 col = c * (uAmb * (.85 + .15 * abs(N.y)) + uSunC * brSol(vW) * dl * .9); vec3 lw = vec3(1.,.72,.38) * .9; if (k > 3.5) { // aérogare la nuit : plafonniers, travées inégales, bas des vitres plus sombre
         float hn = k < 4.5 ? p.y / 5.2 : k < 5.5 ? (p.y - 4.4) / 4.4 : (p.y - 4.4) / 4.6, nv = floor(hn), y = fract(hn), bq = h(vec2(floor(p.x / 7.2), nv) + floor(vQ.w * 31.)), pl = smoothstep(.72, .8, y) * (1. - smoothstep(.86, .9, y)) * step(.35, fract(p.x / 2.4)), mb = step(y, .28) * step(.5, h(vec2(floor(p.x / .8), nv + 5.)));
         lw = mix(vec3(1.,.80,.55), vec3(.86,.93,1.), step(.72, bq)) * mix(.42, (.18 + .34 * bq + .22 * y) * (1. - .6 * mb) + .55 * pl, 1. - smoothstep(250., 700., d)); }
