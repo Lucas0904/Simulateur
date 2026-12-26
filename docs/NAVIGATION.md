@@ -1,0 +1,21 @@
+# Plan de vol et radionavigation
+
+## Ce que fait l'appli
+- La route relie les deux terrains par les voies aériennes et les points publiés. Le DR400 et les vols courts vont de balise en balise.
+- Chaque virage est un arc tangent aux deux branches. Son rayon vient de la vitesse sol prévue et d'une inclinaison de 21°, resserrée si deux points sont trop proches (`js/trajet.js`). Le virage commence avant le point, comme avec un vrai système de gestion de vol. La carte, les écrans de bord et le pilote automatique utilisent la même courbe.
+- Deux récepteurs VOR et un ADF se règlent seuls sur la balise utile, ou à la main. Ils tiennent compte de la portée, de l'horizon radio et du cône de silence au-dessus de la balise. Le DME donne la distance oblique.
+- Le pilote automatique peut suivre une radiale du VOR 1.
+- L'ILS porte la fréquence, l'indicatif et la pente publiés du terrain.
+
+## Sources (`tools/nav.py` crée `data/nav.json`)
+- Balises VOR, DME et NDB : OurAirports, domaine public.
+- Points de report, voies aériennes et ILS : fichiers de navigation de FlightGear (Robin Peel), licence GPL, cycle 2013.10.
+
+## Limites
+- Les voies aériennes et une partie des points et des ILS datent de 2013. Certains ont changé ou disparu depuis. À ne jamais utiliser pour un vrai vol.
+- Un ILS n'est gardé que si son axe correspond à une piste actuelle.
+- Les caps et radiales sont en nord vrai, sans déclinaison magnétique (0 à 3° en France).
+- Les départs et arrivées passent par les points publiés que le contrôle aérien connaît à Roissy et Orly (voir `ATC.md`). Ailleurs, l'arrivée est construite par l'appli : vent arrière (VA), base (BA), interception (CI) et début de finale (FF). Ces noms ne sont pas des points publiés.
+
+## Essais
+`node tests/route.mjs [0 à 8]` : neuf vols du décollage à la finale, écart à la courbe, inclinaison et axe de piste contrôlés.

@@ -22,6 +22,7 @@ Les appareils se parlent directement (WebRTC, `js/net.js`) ; des relais publics 
 Aucune compilation : servir le dossier (`python3 -m http.server 8080`), puis ouvrir `http://localhost:8080`.
 Essais en vol automatiques : `node tests/flight.mjs [avion]`.
 Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
+Navigation : `tools/nav.py` crée `data/nav.json`. Sources, licences et limites dans `docs/NAVIGATION.md`.
 
 ## Modèles 3D et licences
 - `assets/dr400/` : DR400 Dauphin de FlightGear, sous licence GPL-2.0 (texte dans `assets/dr400/COPYING`). Auteurs : Bertrand Augras (3D), Clément de l'Hamaide (3D, systèmes), Christian Thiriot (textures), Daniel Dubreuil, Julio Santa Cruz et la PAF team. Source : https://github.com/bartacruz/dr400-dauphin. Converti sans autre retouche par `tools/fgmodel.py` avec `tools/avions/dr400.json`.
@@ -30,6 +31,7 @@ Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 - `assets/rafale/` : RafaleB de FlightGear, sous licence GPL-2.0 (texte dans `assets/rafale/COPYING`). Auteur : Fabrice Kauffmann. Source : https://github.com/FGMEMBERS/RafaleB. Modifié en décembre 2026 : converti par `tools/fgmodel.py` avec `tools/avions/rafale.json`, mis à l'échelle, transformé en monoplace (place arrière et armement retirés, verrière raccourcie).
 - `assets/sons/` : enregistrements des modèles FlightGear A320-family (moteurs, cabine et annonces, dont une partie vient de SASA), DR400-dauphin (moteur Lycoming, Christian Thiriot, équipe PAF), PC-12 et FGData, sous licence GPL-2.0. Modifiés en décembre 2026 : bouclés et compressés par `tools/sons.py`. La licence est dans `assets/sons/COPYING`.
 - `assets/sol/` : textures d'arbres et d'herbe tirées de FlightGear (fgdata), GPL-2.0.
+- `data/nav.json` : points, voies aériennes et ILS tirés des fichiers de navigation de FlightGear (Robin Peel), sous licence GPL, cycle 2013.10, convertis par `tools/nav.py`. Balises : OurAirports.
 
 ## Données
 Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme. Pistes et fréquences radio : OurAirports, et information aéronautique publiée pour Roissy et Orly (voir `docs/ATC.md`). Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
