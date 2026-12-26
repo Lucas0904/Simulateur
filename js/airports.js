@@ -106,7 +106,7 @@ void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = 
     vec2 cr = p * vec2(.13, .21) + (vec2(nq(p * .5), nq(p * .5 + 9.)) - .5) * .9; float cv = nq(cr), v = abs(cv - .5) / max(fwidth(cv), 1e-5) * fw; c.rgb *= 1. - .17 * mid * (1. - smoothstep(.012, .02 + fw, v)) * smoothstep(.5, .6, nq(p * .03 + 4.));
     vec2 pc = floor(p / vec2(46., 7.)), pf = fract(p / vec2(46., 7.)); float pa = step(.88, hq(pc + 2.)) * step(.12, pf.x) * step(pf.x, .12 + .5 * hq(pc)) * step(.1, pf.y) * step(pf.y, .8); c.rgb *= 1. - .26 * pa;
     float e = vR.z - abs(p.y), en = (nq(vec2(p.x * .8, sign(p.y) * 5.)) - .5) * 1.1 + (nq(p * 3.) - .5) * .5; c.a *= smoothstep(-.12 - fw, .12 + fw, e + en * .5 - .25); c.rgb = mix(c.rgb, vec3(.11,.105,.075), .5 * (1. - smoothstep(0., 1.6, e + en)));
-  } else { float wear = nq(p * vec2(.7, 5.)) * .45 + sp * .35 + gr * .2; c.rgb *= .80 + .2 * big + .08 * gr; c.a *= mix(.8, 1. - smoothstep(.56, .74, wear) * .62, mid); }
+  } else { float wear = nq(p * vec2(.7, 5.)) * .45 + sp * .35 + gr * .2; c.rgb *= .80 + .2 * big + .08 * gr; c.a *= mix(.8, 1. - smoothstep(.56, .74, wear) * .62, mid) * .8 * smoothstep(0., 3., vR.z - abs(p.y) + (nq(p * .35) - .5) * 4.); }
   if (vG > .01) { float ya = abs(p.y), st = nq(vec2(p.x * .011, p.y * 2.6)) * .55 + nq(vec2(p.x * .035 + 9., p.y * 6.5)) * .45, tb = exp(-(ya - 3.6) * (ya - 3.6) / 6.) + .55 * exp(-ya * ya / 60.); c.rgb *= 1. - vG * clamp(tb * (.18 + .85 * st), 0., 1.) * (vR.w < .5 ? .62 : .42); }
   if (uNei > .01) { float tr = nq(p * vec2(.018, .55)) * .55 + nq(p * vec2(.12, 1.7) + 3.) * .3 + sp * .15, ax = 1. - smoothstep(3., 13., abs(p.y)); c.rgb = mix(c.rgb, vec3(.80,.83,.88), uNei * clamp(smoothstep(.30 + .16 * ax, .72 + .10 * ax, tr) * .85 + .10, 0., .9)); } // neige tassée, traînées des roues au milieu
 }
@@ -167,7 +167,7 @@ export class AirportView {
             for (let u = D + 60; u < D + 900; u += 60) Q(u, u + 60, -h * .45, h * .45, [.09, .09, .1], .16); }
         }
       } else {
-        const c0 = r.surf === 'S' ? [.85, .88, .92] : r.surf === 'T' ? [.5, .44, .34] : [.33, .43, .2];
+        const c0 = r.surf === 'S' ? [.85, .88, .92] : r.surf === 'T' ? [.5, .44, .34] : [.20, .25, .115];
         quad(r, 0, L, -h, h, (i, j) => { const v = 1 + ((i * 7919 + j * 131) % 17) / 17 * .1; return c0.map(x => x * v); }, .5);
         for (let u = 0; u <= L; u += Math.max(50, L / 14)) for (const sg of [-1, 1]) quad(r, Math.max(0, u - 3), Math.min(L, u + 3), sg * h - .6, sg * h + .6, W, 1, 1);
         for (const e of [0, 1]) quad(r, e ? L - 1.2 : 0, e ? L : 1.2, -h, h, W, .9, 1);
