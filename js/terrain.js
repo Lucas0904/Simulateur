@@ -110,6 +110,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
     float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, mix(vec3(dot(c, vec3(.3,.6,.1))), c, .8) * vec3(1.05, 1.0, .86), green * near * .6);
   }
+  c *= 1. - .42 * smoothstep(.97, .88, mka) * (1. - smoothstep(3000., 4900., d)); // sous-bois à l'ombre des arbres en relief
   if (ph > .5 && vRaw > .8 && uSais.x + uSais.y + uSais.z > .01) { // saisons : la photo est prise en été ; bois et champs changent de couleur (x hiver, y automne, z printemps, w part de feuillage persistant)
     vec3 m2 = c; if (d < 3500.) m2 = mix(texture2D(map, vUv, 2.5).rgb, c, smoothstep(2200., 3500., d)); float lm = dot(m2, vec3(.3,.6,.1)), ls = dot(c, vec3(.3,.6,.1)), libre = (1. - max(road, max(taxi, eau))) * step(.8, vRaw), sur = smoothstep(.97, .88, mka);
     float foret = libre * max(sur, (1. - smoothstep(.050, .070, lm)) * smoothstep(.02, .11, (max(c.g, m2.g) - max(m2.r, .001)) / max(m2.g, .004)));

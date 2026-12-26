@@ -89,11 +89,11 @@ def build(r):
     for n, (k, u, d) in onrw.items():
         for m, e in adj[n]:
             if m in onrw and abs(uv(k, nodes[m])[1]) <= abs(d) + 1: continue
-            if m in onrw: continue
+            if m in onrw and not (RW[k][3] == 'H' and RW[onrw[m][0]][3] != 'H'): continue  # une bande en herbe le long d'une piste en dur se traverse
             a, b, q, seen, D, ok, length = n, m, e, {n}, DH(k), None, 0
             for _ in range(200):
                 da, db = abs(uv(k, nodes[a])[1]), abs(uv(k, nodes[b])[1]); length += dist(a, b)
-                if db >= D: t = (D - da) / max(db - da, .1); ok = [nodes[a][i] + (nodes[b][i] - nodes[a][i]) * max(0, min(1, t)) for i in (0, 1)]; hd = math.degrees(math.atan2(nodes[a][0] - nodes[b][0], -(nodes[a][1] - nodes[b][1]))) % 360; break
+                if db >= D and b not in onrw: t = 1 if a in onrw and a != n else (D - da) / max(db - da, .1); ok = [nodes[a][i] + (nodes[b][i] - nodes[a][i]) * max(0, min(1, t)) for i in (0, 1)]; hd = math.degrees(math.atan2(nodes[a][0] - nodes[b][0], -(nodes[a][1] - nodes[b][1]))) % 360; break
                 nx = [(j, w) for j, w in adj[b] if j not in seen and j != a and abs(uv(k, nodes[j])[1]) > db - 3]
                 if not nx or length > 500: break
                 dr = math.atan2(nodes[b][1] - nodes[a][1], nodes[b][0] - nodes[a][0]); nx.sort(key=lambda t: abs((math.atan2(nodes[t[0]][1] - nodes[b][1], nodes[t[0]][0] - nodes[b][0]) - dr + math.pi) % (2 * math.pi) - math.pi)); seen.add(b); a, (b, q2) = b, nx[0]; q = q2 if refs[q2] else q
