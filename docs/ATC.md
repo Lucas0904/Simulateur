@@ -35,3 +35,7 @@ Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. 
 `node tests/atc-trafic.mjs [OACI] [minutes] [vent]` vérifie que les avions du trafic obéissent au contrôle sans se bloquer.
 
 `python3 tools/relief.py /tmp/relief9.bin` puis `RELIEF=/tmp/relief9.bin node tests/atc.mjs vers LFKJ LFLB [avion=tbm930] [de=LFLL]` joue des arrivées sur le vrai relief, avec deux vents.
+
+## Nice
+
+Le contrôle fait arriver sur la 04L et partir de la 04R tant que le vent arrière reste sous 15 kt : dans l'axe des 22, le relief est trop proche pour une arrivée en ligne droite. Le seuil de 15 kt et ce choix de pistes sont une simplification du simulateur, pas une règle publiée.

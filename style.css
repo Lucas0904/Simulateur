@@ -57,7 +57,7 @@ html:not(.tel) #fly:has(#brev:not([hidden])) #trim{bottom:calc(228px + var(--b))
 .tel #inst{left:calc(50vw - 74px + (var(--sl) + 193px - var(--sr)) / 2);bottom:var(--sb);width:calc(100vw - var(--sl) - var(--sr) - 193px - 148px);max-width:440px}
 .tel #fly:has(#trim:not([hidden])) #inst{left:calc(50vw - 74px + (var(--sl) + 260px - var(--sr)) / 2);width:calc(100vw - var(--sl) - var(--sr) - 260px - 148px)}
 .tel #cal{right:calc(var(--sr) + 30px);bottom:calc(var(--sb) + 146px)}
-.tel #panne{top:calc(118px + var(--t));padding:0 12px}.tel #palert{padding:10px 18px}.tel #palert b{font-size:19px}.tel #palert span{font-size:14px}
+.tel #panne{top:calc(158px + var(--t));padding:0 12px}.tel #palert{padding:10px 18px}.tel #palert b{font-size:19px}.tel #palert span{font-size:14px}
 .tel #cams{top:calc(51px + var(--T));left:calc(var(--sl) + 71px);transform:none;max-width:calc(100vw - var(--sl) - var(--sr) - 186px);max-height:calc(var(--H,100vh) - 60px - var(--T));overflow:auto;touch-action:pan-y;padding:8px 10px}.tel #cams div{margin-bottom:5px;gap:5px}.tel #cams button{min-height:40px;font-size:13px;padding:0 9px}.tel #cams p{display:none}
 .tel #panel{top:calc(51px + var(--T));left:calc(var(--sl) + 71px);transform:none;width:calc(100vw - var(--sl) - var(--sr) - 186px);max-width:620px;max-height:calc(var(--H,100vh) - 60px - var(--T));padding:12px}.tel #panel h2{font-size:18px;margin-bottom:8px}.tel .st{padding:5px}.tel .st b{font-size:20px}.tel .g2,.tel .g4{gap:7px;margin-bottom:8px}
 .tel #rep{bottom:var(--sb);width:calc(100vw - var(--sl) - var(--sr))}.tel #rep button{padding:0 8px;font-size:13px}.tel.replay #inst,.tel .replay #inst{bottom:calc(var(--sb) + 66px);left:50vw;width:360px}
