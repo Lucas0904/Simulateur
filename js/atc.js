@@ -126,7 +126,7 @@ export class Atc {
   applique(o) { // la clairance entre en vigueur ; le copilote règle le pilote automatique si on le veut
     const c = this.cl, a = this.a, ap = a.ap, f = a.f; if (o.hdg !== undefined) { c.hdg = o.hdg; c.dir = null; c.th = this.t; } if (o.direct) { c.dir = o.direct; c.hdg = undefined; } if (o.alt) { c.alt = o.alt; c.ta = this.t; } if (o.spd) { c.spd = o.spd; c.tv = this.t; } if (o.libre) c.spd = undefined; if (o.app) { c.app = this.rwA; } if (!this.o.copilote) return;
     if (o.hdg !== undefined && ap.lat !== 'LOC') { ap.hdg = o.hdg; ap.lat = 'HDG'; if (!ap.latOn) ap.set.hdg = true; } if (o.direct) { let i = ap.plan.findIndex(w => w.id === o.direct.id); if (i < 0) { ap.plan.splice(ap.wp, 0, { ...o.direct }); i = ap.wp; } ap.direct(i); if (ap.on && ap.lat !== 'LOC') ap.lat = 'NAV'; }
-    if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (!ap.altOn) ap.set.alt = true; else if (d < 0 && ap.ver === 'DES') ap.tot = true; else if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vsOn = true; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) { ap.spd = o.spd; if (!ap.athr) ap.set.spd = true; } if (o.app && ap.ils) { ap.app = true; }
+    if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (!ap.altOn) ap.set.alt = true; else if (d < 0 && ap.ver === 'DES') ap.tot = true; else if (ap.ver === 'TOGA') ; else if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vsOn = true; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) { ap.spd = o.spd; if (!ap.athr) ap.set.spd = true; } if (o.app && ap.ils) { ap.app = true; }
   }
 
   // ---------- trafic ----------
@@ -203,7 +203,7 @@ export class Atc {
       else if (this.av.d0 && A === B) { this.ph = 'local'; }
       else if (this.av.d0 && this.t - this.av.d0 > 20 && (alt > 11500 || between(f.x, f.y, A.x, A.y).d > 28 * NM || c.alt >= this.rfl && Math.abs(alt - c.alt) < 300)) { this.ph = 'croisiere'; const u = centre(f.lat, f.lon); if (this.rfl > 14000 || this.dist() > 70) this.vers(u, { contact: () => this.bonjourAcc(1) }); }
     }
-    if (ph === 'croisiere') this.croisiere(alt); if (ph === 'guidage') this.guide(alt); if (ph === 'finale') this.finaleJ(air, q); if (ph === 'pose') this.pose(q);
+    if (ph === 'croisiere' && !this.a.ap.tr.hold) this.croisiere(alt); if (ph === 'guidage') this.guide(alt); if (ph === 'finale') this.finaleJ(air, q); if (ph === 'pose') this.pose(q);
     if (ph === 'local' && this.calme() && this.une('loc', 240)) this.ctl(['{i}, rappelez pour le retour', '{i}, report ready for approach'], ['rappellerons', 'wilco']);
   }
   autoriseDecollage() {
@@ -268,6 +268,10 @@ export class Atc {
   appelTour(tw) {
     this.av.appel = 1; const n = this.rwA, k = this.u.role; if (k === 'auto') { this.moi([`${this.u.nom[0] || nomDe(this.B)}, {i}, longue finale piste {r${n}}, atterrissage complet`, `${nomDe(this.B)} traffic, {i}, long final runway {r${n}}, full stop`]); return; }
     this.moi(this.salut(`en finale ${this.typeApp()} piste {r${n}}`, `on ${this.typeApp()} final runway {r${n}}`)); if (k === 'afis') this.ctl([`{i}, bonjour, piste {r${n}} en service, ${this.vent()}, pas de trafic signalé`, `{i}, hello, runway {r${n}} in use, ${this.vent()}, no reported traffic`], [`piste {r${n}}`, `runway {r${n}}`]);
+  }
+  attente(p, sg, ok) { // demande d'attente ; rend un message si le contrôle ne peut pas l'accorder maintenant
+    if (!['depart', 'croisiere', 'local'].includes(this.ph) || !this.u) return "Le contrôle guide l'approche : attente impossible"; if (!this.calme()) return 'La fréquence est occupée'; const d = sg > 0 ? ['droite', 'right'] : ['gauche', 'left'], n = `{p${p.nom || p.id}}`, z = this.cl.alt || Math.round(this.a.f.d.alt / FT / 100) * 100;
+    this.moi([`{i}, demandons une attente sur ${n}`, `{i}, request holding at ${n}`]); this.ctl([`{i}, attente approuvée sur ${n}, virages à ${d[0]}, maintenez {n${z}}, rappelez prêts à continuer`, `{i}, hold at ${n}, ${d[1]} turns, maintain {n${z}}, report ready to continue`], [`attente sur ${n}, virages à ${d[0]}, {n${z}}`, `holding at ${n}, ${d[1]} turns, {n${z}}`], () => { this.cl.dir = null; this.cl.hdg = undefined; ok(); }); return null;
   }
   remise(ordre) {
     const a = this.a, f = a.f, t = this.axe(this.B, this.rwA), B = this.B; this.cl.atterrit = this.cl.app = null; this.av.tour = this.av.appel = 0; this.ph = 'guidage'; this.gd = null; this.cl.spd = undefined; a.ap.app = false; if (this.vfr) { this.ph = 'integre'; this.pos = null; return; }

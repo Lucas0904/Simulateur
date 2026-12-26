@@ -43,16 +43,21 @@ export function arrivee(E, t, s, id, court) {
 // Tour de piste : montée dans l'axe, vent arrière à gauche, base, finale.
 const tour = (t, s, id) => { const [l, f] = gabarit(s).tour, m = -(t.len / NM + (s.id === 'dr400' ? .7 : s.id === 'tbm930' ? 1.2 : 3)); return [['VT', m, -l], ['VA', 0, -l], ['BA', f, -l], ['FF', f, 0]].map(([n, a, xt]) => ({ id: n + t.name, k: 'A', ...local(t, a, xt) })).concat({ id, k: 'A', x: t.x, y: t.y }); };
 
-// Calcule tout le plan de l'avion. o.nav : voyage (sinon vol local ou finale), o.sid et o.iaf : points donnés par le contrôle.
+// Calcule tout le plan de l'avion. o.nav : voyage (sinon vol local ou finale), o.sid et o.iaf : points donnés par le contrôle, o.rdg : nouveau circuit après une remise de gaz.
 export function planifie(app, o = {}) {
   const ap = app.ap, f = app.f, s = f.s, { A, t } = app.arr, N = app.nav, d = ap.tr.dep, sol = d && f.onGround !== false && !f.touch, S = sol ? d : { x: f.x, y: f.y }, D = between(S.x, S.y, A.x, A.y).d / NM, vfr = s.id === 'dr400';
+  if (o.rdg) { ap.wp = 0; return ap.plan = tour(t, s, A.id); } // après une remise de gaz
   if (!o.nav) return ap.plan = sol && d.ap === A.id && d.rw === t.name ? tour(t, s, A.id) : sol && d.ap === A.id ? arrivee(S, t, s, A.id) : arrivee(S, t, s, A.id, 1);
   let mid = []; if (ap.dest === A.id && (ap.perso || !sol)) mid = ap.plan.slice(ap.wp).filter(p => p.er && !(o.sid && p.id === o.sid.id) && !(o.iaf && p.id === o.iaf.id));
   else { ap.perso = false; const a = o.sid || S, b = o.iaf || t, L = between(a.x, a.y, b.x, b.y).d / NM, q = { min1: o.iaf ? 12 : undefined, min0: o.sid ? 12 : undefined, eviter: [o.sid && o.sid.id, o.iaf && o.iaf.id] }; if (N && L > (vfr ? 22 : 45)) { mid = vfr || L < 90 ? N.route(a, b, { ...q, bas: 1 }) : N.route(a, b, q); if (!mid.length && !vfr) mid = N.route(a, b, { ...q, bas: 1 }); } }
   const P = []; if (o.sid && sol) P.push({ k: 'P', ...o.sid, er: 1, fixe: 1 }); P.push(...mid); if (o.iaf) P.push({ k: 'P', ...o.iaf, er: 1, fixe: 1 }); const E = P[P.length - 1] || S; if (P.length > 1 && !ap.perso) while (P.length > 1 && P[P.length - 1].er && !P[P.length - 1].fixe) { const u = P[P.length - 2], w = P[P.length - 1]; if (between(u.x, u.y, t.x, t.y).d < between(w.x, w.y, t.x, t.y).d) P.pop(); else break; }
   const F = () => arrivee(P[P.length - 1] || S, t, s, A.id, !P.length); let fin = F(); for (let u; (u = P[P.length - 1]) && u.er && !u.fixe && !ap.perso;) { // un dernier point trop près de l'arrivée obligerait à faire demi-tour
-    const L = [P.length > 1 ? P[P.length - 2] : S, u, ...fin], c = i => between(L[i].x, L[i].y, L[i + 1].x, L[i + 1].y).brg, v = i => Math.abs(wrap180(c(i + 1) - c(i))); if (L.length > 3 && (Math.max(v(0), v(1)) > 118 || fin.length > 2 && between(u.x, u.y, fin[0].x, fin[0].y).d < gabarit(s).l * NM * .9)) { P.pop(); fin = F(); } else break; }
+    const L = [P.length > 1 ? P[P.length - 2] : sol && d.d0 ? (([x, y]) => ({ x, y }))(offset(d.x, d.y, d.hdg, d.d0)) : S, u, ...fin], c = i => between(L[i].x, L[i].y, L[i + 1].x, L[i + 1].y).brg, v = i => Math.abs(wrap180(c(i + 1) - c(i))); if (L.length > 3 && (Math.max(v(0), v(1)) > 105 || fin.length > 2 && between(u.x, u.y, fin[0].x, fin[0].y).d < gabarit(s).l * NM * .9)) { P.pop(); fin = F(); } else break; }
   P.push(...fin); ap.dest = A.id; ap.wp = 0; return ap.plan = P;
+}
+// Balise utilisable pour une approche à la main vers la piste t : dans l'axe à 12 degrés près. a : milles entre le seuil et la balise, positif avant la piste.
+export function approcheBalise(N, t) {
+  let R = null; for (const b of N.b) { if (b.k === 'T') continue; const { a, xt } = rel(t, b.x, b.y); if (a > 12 || a < -4 || Math.abs(xt) > 2.5) continue; const [x, y] = Object.values(local(t, 8, 0)), avant = a > 1.5, c = avant ? between(b.x, b.y, t.x, t.y).brg : between(x, y, b.x, b.y).brg, e = Math.abs(wrap180(c - t.hdg)); if (e > 12) continue; const n = e + (b.k === 'N' ? 5 : 0) + (avant ? 0 : 3); if (!R || n < R.n) R = { n, b, a, avant, crs: Math.round(wrap360(c)) || 360 }; } return R;
 }
 // Route écrite comme sur un plan de vol déposé : points et voies aériennes.
 export function texteRoute(P) { const O = []; P.forEach((p, i) => { const n = P[i + 1]; if (p.k === 'A') return; if (p.via && O[O.length - 1] !== p.via) O.push(p.via); if (!(p.via && n && n.via === p.via)) O.push(p.id); }); return O.join(' '); }
