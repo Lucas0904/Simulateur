@@ -92,7 +92,7 @@ void main(){ vec4 w = modelMatrix * vec4(position,1.); vec3 to = cameraPosition 
 export const LF = `varying vec4 vC; varying vec2 vH; void main(){ float q = length(gl_PointCoord - .5) * 2., r = q / vH.x; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)) * vC.a, h = vH.y * (exp(-q * 4.6) * .8 + exp(-q * q * 5.) * .2) * (1. - smoothstep(.7, 1., q)); if (g + h < .004) discard; gl_FragColor = vec4((mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7) * g + vC.rgb * h) / (g + h), g + h); }`;
 
 // Matière des pistes : enrobé posé par bandes, joints, fissures pontées, rustines, peinture usée, bords mangés par l'herbe. vR = (longueur, travers, demi-largeur, genre).
-const SURF = `varying vec4 vR; varying vec3 vD;
+const SURF = `uniform float uNei; varying vec4 vR; varying vec3 vD;
 float hq(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float nq(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hq(i), hq(i+vec2(1,0)), f.x), mix(hq(i+vec2(0,1)), hq(i+vec2(1,1)), f.x), f.y); }
 void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = vR.xy; float fw = max(fwidth(p.x), fwidth(p.y)), fine = 1. - smoothstep(.02, .12, fw), mid = 1. - smoothstep(.15, .8, fw);
@@ -106,12 +106,13 @@ void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = 
     vec2 pc = floor(p / vec2(46., 7.)), pf = fract(p / vec2(46., 7.)); float pa = step(.88, hq(pc + 2.)) * step(.12, pf.x) * step(pf.x, .12 + .5 * hq(pc)) * step(.1, pf.y) * step(pf.y, .8); c.rgb *= 1. - .26 * pa;
     float e = vR.z - abs(p.y), en = (nq(vec2(p.x * .8, sign(p.y) * 5.)) - .5) * 1.1 + (nq(p * 3.) - .5) * .5; c.a *= smoothstep(-.12 - fw, .12 + fw, e + en * .5 - .25); c.rgb = mix(c.rgb, vec3(.11,.105,.075), .5 * (1. - smoothstep(0., 1.6, e + en)));
   } else { float wear = nq(p * vec2(.7, 5.)) * .45 + sp * .35 + gr * .2; c.rgb *= .80 + .2 * big + .08 * gr; c.a *= mix(.8, 1. - smoothstep(.56, .74, wear) * .62, mid); }
+  if (uNei > .01) { float tr = nq(p * vec2(.018, .55)) * .55 + nq(p * vec2(.12, 1.7) + 3.) * .3 + sp * .15, ax = 1. - smoothstep(3., 13., abs(p.y)); c.rgb = mix(c.rgb, vec3(.80,.83,.88), uNei * clamp(smoothstep(.30 + .16 * ax, .72 + .10 * ax, tr) * .85 + .10, 0., .9)); } // neige tassée, traînées des roues au milieu
 }
 `;
 export class AirportView {
   constructor(scene, aps, terrain, flat) {
-    this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.uni = { uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog, ...BR };
-    const near = m => { m.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
+    this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.nei = { value: 0 }; this.uni = { uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog, ...BR };
+    const near = m => { m.onBeforeCompile = s => { s.uniforms.uNei = this.nei; s.vertexShader = 'attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
         s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);').replace('#include <colorspace_fragment>', '#include <photo>\n#include <colorspace_fragment>'); }; return brumer(m, terrain.uni); };
     this.mat = near(Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { userData: { pull: '.9965' } }));
   }

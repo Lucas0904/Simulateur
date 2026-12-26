@@ -11,10 +11,12 @@ void main(){ float sub = floor(iQ.w + .5), m = mod(floor(uMs / exp2(sub)), 2.); 
   vec4 w = modelMatrix * vec4(iP.x + r.x, iP.z + (position.y > .5 ? h : -3.), iP.y + r.y, 1.); vec2 e = w.xz - cameraPosition.xz; w.y -= dot(e, e) * uCurve; vW = w.xyz; bool toit = normal.y > .5; vC = toit ? iR : iC.rgb; vQ = vec3(toit ? -1e3 : dot(q, vec2(abs(normal.z), abs(normal.x))) + iC.a * 900., position.y * h, iC.a); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const FS = `precision highp float; varying vec3 vC, vN, vW, vQ; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform float uFog, uNight;
 #include <brume>
+#include <neige>
 float ha(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){ vec3 N = normalize(vN), c = vC * vC; float lit = 0.;
   if (vQ.x > -500.) { vec2 g = vec2(3.1, 3.), f = fwidth(vQ.xy) / g, p = vQ.xy / g; float net = 1. - smoothstep(.25, .7, max(f.x, f.y)); vec2 u = fract(p); float w = step(.24, u.x) * step(u.x, .76) * step(.3, u.y) * step(u.y, .84); c = mix(c, vec3(.05, .065, .08) + uFogC * .16, mix(.27, w, net) * .8);
     vec2 l = max(vec2(1.), exp2(ceil(log2(max(f, vec2(.001)) * 1.3)))); float a = ha(floor(p / l) + floor(vQ.z * 77.)), n = l.x * l.y; lit = step(1. - min(.75, .3 * sqrt(n)), a) * mix(.27 / pow(n, .3), w, net) * step(.6, vQ.y); }
+  c = neiger(c, vW.y, N.y, .92);
   vec3 col = c * (uAmb * (.85 + .15 * abs(N.y)) + uSunC * brSol(vW) * max(dot(N, uSun), 0.) * .9) + uNight * lit * vec3(.95, .66, .34) * .8; vec4 b = brume(vW); gl_FragColor = vec4(mix(col, b.rgb, b.a), 1.);
 #include <photo>
 #include <colorspace_fragment>

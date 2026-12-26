@@ -77,7 +77,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, mix(vec3(dot(c, vec3(.3,.6,.1))), c, .8) * vec3(1.05, 1.0, .86), green * near * .6);
   }
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
-  c = mix(c, vec3(.92,.94,.98), snowl * .92);
+  if (snowl > 0.) { // la neige garde le dessin du sol : haies et bois percent, routes et pistes dégagées, congères
+    float l0 = dot(c, vec3(.3,.6,.1)), l1 = clamp(l0 * 1.6 / (l0 + .16), .3, 1.15), bois = 1. - smoothstep(.035, .105, l0); vec3 ng = vec3(.86,.89,.94) * mix(1., mix(.74, 1.05, l1) * (.95 + .10 * n3), smoothstep(-.5, .5, ph)) ; vec3 sale = mix(c * .9, vec3(.50,.51,.53), .30);
+    c = mix(c, mix(mix(ng, sale, max(road * .85, taxi * .8)), c * .8 + .045, bois * .72), snowl * .94); }
   float lum = dot(c, vec3(.3,.6,.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
   float sea = smoothstep(-.3, -2.5, vRaw);
   if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));

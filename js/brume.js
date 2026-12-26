@@ -33,9 +33,12 @@ vec2 brOD(vec3 C, vec3 V, float L){ // x : brouillard, y : couche nuageuse
       vec2 h = V.xz * L; float m = brN(C.xz + h * mix(a, b, .06)) * .45 + brN(C.xz + h * mix(a, b, .3)) * .33 + brN(C.xz + h * mix(a, b, .7)) * .22;
       float T = uBr.y + (m - .5) * uBrG.y * 2., q = mix(1., .06 + 1.9 * smoothstep(.34, .66, m), uBr.w);
       o.x = uBr.x * q * L * max((brF(y0 + ady, T, uBr.z) - brF(y0, T, uBr.z)) / ady, 0.); } }
-  if (uNu.x > 0.) { float n = (brN(C.xz * .7 + V.xz * min(L, 900.) * .4) - .5) * uNu.w * 2.4, B = uNu.y + n, y = y0 + ady; o.y = uNu.x * L * max(((brF(y, uNu.z, uNu.w) - brF(y0, uNu.z, uNu.w)) - (brF(y, B, uNu.w) - brF(y0, B, uNu.w))) / ady, 0.); if (o.y > .01) brA = min(brA, y0 > uNu.z ? clamp((y0 - uNu.z) / max(y0 - y1, .5), 0., 1.) : y0 < B ? clamp((B - y0) / max(y1 - y0, .5), 0., 1.) : 0.); }
+  if (uNu.x > 0.) { float n = (brN(C.xz * .7 + V.xz * min(L, 900.) * .4) - .5) * uNu.w * 2.4, B = uNu.y + n, y = y0 + ady; o.y = uNu.x * L * max(((brF(y, uNu.z, uNu.w) - brF(y0, uNu.z, uNu.w)) - (brF(y, B, uNu.w) - brF(y0, B, uNu.w))) / ady, 0.); if (o.y > .01) brA = min(brA, y0 > uNu.z ? clamp((y0 - uNu.z) / max(y0 - y1, .5), 0., 1.) : y0 < B ? clamp((B - y0) / max(y1 - y0, .5), 0., 1.) : 0.) * exp(-1500. * uNu.x * max(1. / (1. + exp(clamp((y0 - uNu.z) / uNu.w, -18., 18.))) - 1. / (1. + exp(clamp((y0 - B) / uNu.w, -18., 18.))), 0.)); }
   return o; }
 `;
+// Neige posée sur ce qui regarde le ciel : toits, arbres. ny : composante verticale de la normale.
+THREE.ShaderChunk.neige = `uniform float uSnow;
+vec3 neiger(vec3 c, float y, float ny, float k){ return mix(c, vec3(.86, .885, .93), smoothstep(uSnow - 200., uSnow + 250., y) * smoothstep(.3, .62, ny) * k); }`;
 // Couleur et opacité. Le shader doit déjà déclarer uSun, uFog, uFogC, uFogS.
 THREE.ShaderChunk.brume = `#include <brume_od>
 uniform vec3 uBrL, uBrH, uBrS, uBrA;
