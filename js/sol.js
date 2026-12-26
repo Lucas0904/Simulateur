@@ -19,7 +19,8 @@ export class Sol {
   build(t, F, flat) {
     const T = WORLD / 2 ** t.z, surPont = g => { const i = g.length > 5 ? g.length >> 2 << 1 : 0, x = i ? g[i] : (g[0] + g[2]) / 2, y = i ? g[i + 1] : (g[1] + g[3]) / 2; return tablier((t.x + x) * T - WORLD / 2, WORLD / 2 - (t.y + y) * T) !== null; }; // un grand pont est dessiné en relief, pas peint sur l'eau
     const roads = F.filter(f => f.L === 'troncon_de_route' && f.G.length && !(+f.P.position_par_rapport_au_sol < 0) && LARG[f.P.nature] && !(+f.P.position_par_rapport_au_sol > 0 && surPont(f.G[0]))), tx = F.filter(taxi), eau = F.filter(f => f.L === 'surface_hydrographique' && f.P.persistance !== 'Intermittent' && !(+f.P.position_par_rapport_au_sol < 0)), park = F.filter(f => f.L === 'equipement_de_transport' && /^Parking$/.test(f.P.nature || '') && f.G.length);
-    if (!roads.length && !tx.length && !eau.length && !park.length) { this.vide.add(t.x + '/' + t.y); this.t.remask(t.x + '/' + t.y); return; }
+    const bois = F.filter(f => f.L === 'zone_de_vegetation' && f.G.length && !/Haie|Vigne|Verger|Lande/i.test(f.P.nature || ''));
+    if (!roads.length && !tx.length && !eau.length && !park.length && !bois.length) { this.vide.add(t.x + '/' + t.y); this.t.remask(t.x + '/' + t.y); return; }
     const N = this.max, S = WORLD / 2 ** t.z, L = S * scaleAt(WORLD / 2 - (t.y + .5) * S), k = N / L, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, N, N); c.globalCompositeOperation = 'lighter'; c.lineJoin = c.lineCap = 'round';
     c.fillStyle = '#00f'; for (const f of eau) { this.path(c, f.G, N, 1); c.fill('evenodd'); }
     c.globalCompositeOperation = 'lighten'; c.fillStyle = c.strokeStyle = '#800000'; for (const f of park) { this.path(c, f.G, N, 1); c.fill('evenodd'); }
@@ -28,6 +29,7 @@ export class Sol {
       c.strokeStyle = '#e00000'; for (const f of roads) { const w = wd(f), n = +f.P.nombre_de_voies || 1, one = /Sens/.test(f.P.sens_de_circulation || ''); if (w < 5.5 || f.P.nature === 'Rond-point') continue; c.lineCap = 'butt'; c.lineWidth = Math.max(.5, .22 * k); const off = one ? Array.from({ length: Math.max(0, n - 1) }, (_, i) => (i + 1) * w / n - w / 2) : [0]; c.setLineDash([3 * k, (+f.P.importance < 4 ? 9 : 6) * k]); for (const o of off) this.shift(c, f.G, N, o * k); c.setLineDash([]); }
     }
     c.lineCap = 'round'; if (tx.length) { c.fillStyle = '#008000'; for (const f of tx) { this.path(c, f.G, N, 1); c.fill('evenodd'); } }
+    c.globalCompositeOperation = 'destination-out'; for (const f of bois) { const n = f.P.nature || ''; c.fillStyle = `rgba(0,0,0,${/conif/i.test(n) ? .24 : /mixte/i.test(n) ? .31 : .4})`; this.path(c, f.G, N, 1); c.fill('evenodd'); } // bois dans l'opacité : .76 résineux, .69 mixtes, .6 feuillus
     const x = new THREE.CanvasTexture(cv); x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.onUpdate = () => { cv.width = cv.height = 1; x.onUpdate = null; };
     const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
   }
