@@ -100,7 +100,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
     float urb = smoothstep(.09,.24, lum) * (1. - smoothstep(.025,.075, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
     if (ph < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
-    urb *= 1. - taxi; float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
+    urb *= 1. - taxi; if (hasMk > .5) urb *= smoothstep(.012, .06, texture2D(mk, vMk, 5.).r); else if (hasMk < -.5) urb = 0.; // pas de lampadaires loin de toute route
+    float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
     if (aire > 0.) { // parkings : nappes de lumière des mâts d'éclairage
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
@@ -212,7 +213,7 @@ export class Terrain {
     });
   }
   applyMk(n) { // carte des matières, commune aux tuiles de niveau 15 et plus fines
-    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
+    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : this.sol && n.z >= 15 && this.sol.vide.has(Math.floor(n.x / 2 ** (n.z - 15)) + '/' + Math.floor(n.y / 2 ** (n.z - 15))) ? -1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
   }
   remask(k) { for (const n of this.nodes.values()) if (n.mesh && n.z >= 15) { const s = 2 ** (n.z - 15); if (Math.floor(n.x / s) + '/' + Math.floor(n.y / s) === k) this.applyMk(n); } }
   applyTex(n) {
@@ -235,7 +236,7 @@ export class Terrain {
       const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = this.frustum.intersectsBox(box);
       if (!n.mesh || n.dirty) { if (budget > 0 || !n.mesh && n.z < 9) { if (this.build(n)) budget--; } }
       if (!n.mesh) return false;
-      if (d < s * this.detail * (n.vis ? 1 : .45) && n.z < this.maxZ) {
+      if (d < s * this.detail * (n.vis ? 1 : .45) * (n.z < 13 && n.mesh ? 1 + .9 * smooth(400, 1500, n.mx - n.mn) : 1) && n.z < this.maxZ) {
         const ch = []; let ok = true;
         for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (budget > 0 && this.build(c)) budget--; else ok = false; } }
         if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
