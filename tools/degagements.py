@@ -28,6 +28,7 @@ def terrain(a):
     d = json.load(open(f)); ax, ay = MX(a[6]), MY(a[5]); s = 1 / math.cosh(ay / R); n = d['n']; P = {i: (n[2 * i] / 10, n[2 * i + 1] / 10) for i in range(len(n) // 2)}; pts = [(q[0] / 10, q[1] / 10) for q in d['s']]
     for k in range(0, len(d['e']), 3):
         (x, z), (X, Z) = P[d['e'][k]], P[d['e'][k + 1]]; m = max(1, int(math.hypot(X - x, Z - z) // 25)); pts += [(x + (X - x) * i / m, z + (Z - z) * i / m) for i in range(m + 1)]
+    pts += [(q[0] / 10 + i, q[1] / 10 + j) for q in d['s'] if q[5] < 0 for i in range(-240, 241, 80) for j in range(-240, 241, 80)] # postes sans voie : trafic.js leur trace un chemin
     if not pts: return
     T = set()
     for x, z in pts:
