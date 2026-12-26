@@ -97,7 +97,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     float gros = ns(g * .00023) * .6 + ns(g * .0011) * .4; vec3 deep = uMer.rgb * (.86 + .28 * gros) * (uAmb + sC * .7);
     deep = mix(deep, mix(vec3(.055,.075,.06), c, .35) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
     if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * (1. - smoothstep(.36, .5, lum)) * (1. - eau)); } // hauts-fonds clairs : ceux de la photo
-    vec3 wcol = mix(deep, uFogC, fr) + sC * pow(max(dot(r, uSun), 0.), 110.) * .75;
+    vec3 wcol = mix(deep, uFogC, fr) + sC * (pow(max(dot(r, uSun), 0.), mix(120., 40., smoothstep(200., 3500., d))) * mix(.5, .06, smoothstep(40., 900., d)) + pow(max(dot(reflect(V, normalize(vec3(wn.x * .3, 1., wn.z * .3))), uSun), 0.), 26.) * mix(.14, .32, smoothstep(40., 900., d)) * (.55 + .9 * ns(g * .035 + t) * ns(g * .013 - t)));
     float mt = smoothstep(5.5, 16., uMer.w) * (1. - eau) * (1. - smoothstep(2500., 9000., d)); if (mt > 0.) { vec2 m = g * vec2(.11, .05); float e = ns(m + vec2(t * .5, t * .2)) * .5 + ns(g * .37 + t * .6) * .5; e = smoothstep(.90 - .20 * mt, .98 - .16 * mt, e) * ns(g * 1.3 + 7.); wcol = mix(wcol, vec3(.72, .78, .8) * (uAmb + sC * .7), e * mix(.75, .35, smoothstep(600., 5000., d))); } // moutons, dès 6 m/s
     col = mix(col, wcol, sea);
   }
