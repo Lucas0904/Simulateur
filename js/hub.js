@@ -30,7 +30,7 @@ export class Hub {
     this.R = R || null; if (R) this.a.flat.poseAire(R); return !!(R && this.pour(R, p.plane).length);
   }
   place(p, A) { // poste demandé, sinon un poste au hasard
-    const R = this.R, L = this.pour(R, p.plane, this.pisteDepart()), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, q = L.find(s => s.nom === p.stand) || H[Math.floor(Math.random() * H.length)], [x, y] = R.merc(q.X, q.Z);
+    const R = this.R, L = this.pour(R, p.plane, this.pisteDepart()), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, O = this.a.online && this.a.online.on ? this.a.online.poste(L, R) : null, V = O && O.miens.length ? O.miens : H, q = (O ? O.libres : L).find(s => s.nom === p.stand) || V[Math.floor(Math.random() * V.length)], [x, y] = R.merc(q.X, q.Z); if (O && p.stand && q.nom !== p.stand && L.some(s => s.nom === p.stand)) this.a.ui.toast(`Le poste ${p.stand} est pris par un ami : départ du poste ${q.nom}.`, 0, 9000);
     if (this.taille(p.plane) > 2 && this.a.byId.get(p.from) === A) { // avion léger, sans repoussage : garé nez vers la sortie, sinon il devrait faire demi-tour entre les hangars
       const s = PLANES[p.plane], n = -s.gear.find(g => g.steer).p[2] * 2, r = q.h * RAD, V = R.adj[q.nd] || []; let av = 0; for (const [j] of V) av = Math.max(av, ((R.X[j] - q.cx) * Math.sin(r) - (R.Z[j] - q.cz) * Math.cos(r)) / (Math.hypot(R.X[j] - q.cx, R.Z[j] - q.cz) || 1)); if (V.length && av < .3) { const [x, y] = R.merc(q.X - Math.sin(r) * n, q.Z + Math.cos(r) * n); return { nom: q.nom, x, y, hdg: wrap360(q.h + 180), p: q, A }; }
     }
