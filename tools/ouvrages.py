@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Grands ponts (150 m et plus, avec l'altitude du tablier) et tours de refroidissement des centrales, tirés de la BD TOPO de l'IGN.
+"""Grands ponts (95 m et plus, avec l'altitude du tablier) et tours de refroidissement des centrales, tirés de la BD TOPO de l'IGN.
 Écrit data/ouvrages.json. Usage : python3 tools/ouvrages.py [dossier_de_travail]
 ponts : [nom, largeur (m), x0, y0, puis dx, dy, z par point (mètres Mercator et altitude)] ; tours : [x, y, rayon, hauteur]"""
 import json, math, os, re, subprocess, sys, urllib.parse
@@ -35,8 +35,8 @@ def a(L, s): # point à la distance s
 ponts = []
 def pont(nom, w, L, sc):
     l = long(L) * sc
-    if l < 150 or min(p[2] for p in L) < -400: return
-    n = max(2, min(60, round(l / 45))); Q = [a(L, long(L) * i / n) for i in range(n + 1)]; x0, y0 = round(Q[0][0]), round(Q[0][1])
+    if l < (68 if w > 13 else 95) or min(p[2] for p in L) < -400: return
+    n = max(2, min(60, round(l / 60))); Q = [a(L, long(L) * i / n) for i in range(n + 1)]; x0, y0 = round(Q[0][0]), round(Q[0][1])
     ponts.append([nom or '', round(w, 1), x0, y0] + [v for p in Q for v in (round(p[0] - x0), round(p[1] - y0), round(p[2], 1))])
 for c, p in couche('ponts_s', 'construction_surfacique', "nature='Pont'", 'nature,toponyme'):
     r = c[0][0]
