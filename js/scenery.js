@@ -7,7 +7,7 @@ import { PHOTO } from './terrain.js';
 const tex = (u, srgb = true) => { const t = new THREE.TextureLoader().load(u); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const FOG = `vec4 br = brume(vW); col = mix(col, br.rgb, br.a);`;
 
-export const SHADE = { transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }, SHADEF = `uniform vec3 uSun, uSunC; uniform vec4 uBr; uniform float uShF; varying float vD; void main(){ float a = .46 * uShF * exp(-vD * uBr.x) * smoothstep(.03, .22, uSun.y) * smoothstep(.15, .7, uSunC.g) * (1. - smoothstep(2000., 3200., vD)); if (a < .01) discard; gl_FragColor = vec4(.01, .015, .03, a); }`;
+export const SHADE = { transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }, SHADEF = `uniform float uNight; uniform vec3 uSun, uSunC; uniform vec4 uBr; uniform float uShF; varying float vD; void main(){ float a = .46 * (1. - .85 * uNight) * uShF * exp(-vD * uBr.x) * smoothstep(.03, .22, uSun.y) * smoothstep(.15, .7, uSunC.g) * (1. - smoothstep(2000., 3200., vD)); if (a < .01) discard; gl_FragColor = vec4(.01, .015, .03, a); }`;
 
 export class Trees {
   constructor(scene, terrain, quality) {

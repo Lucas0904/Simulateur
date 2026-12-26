@@ -111,7 +111,9 @@ export class Cameras {
     const app = this.app, f = app.f, s = this.c, L = f.s.L, head = f.d.gs > 8 && Math.abs(f.d.pitch) < 80 ? -f.d.trk * RAD : -f.d.hdg * RAD;
     if (this.base === undefined) this.base = head; else if (v !== 'libre') this.base += wrapPi(head - this.base) * Math.min(1, dt * 2.2); // la vue libre garde son cap
     const d = (Math.max(L, f.s.b) * 1.25 + 4) * (dist || 1) / s.z, a = this.base + (ang ? ang[0] : v === 'libre' ? .7 : 0) + s.a, e = clamp((ang ? ang[1] : .2) + s.e, -.5, 1.5);
-    const p = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(d), sc = scaleAt(f.y); c.position.copy(o).add(p);
+    const p = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(d), sc = scaleAt(f.y); if (f.d.agl < 80) { // la caméra s'arrête devant les murs au lieu d'entrer dans les bâtiments
+      let q = 1; const m = Math.max(L, f.s.b) * .3 / d; for (let k = Math.max(m, .1); k <= 1; k += .05) if (app.bld.hit(f.x + p.x * k / sc, f.y - p.z * k / sc, f.pos.y + p.y * k - .8)) { q = Math.max(m, k - .07); break; }
+      this.mur = this.mur === undefined ? q : q < this.mur ? q : this.mur + (q - this.mur) * Math.min(1, dt * 2.5); p.multiplyScalar(this.mur); } else this.mur = 1; c.position.copy(o).add(p);
     c.position.y = Math.max(c.position.y, app.terrain.height(f.x + p.x / sc, f.y - p.z / sc) + 1.5); c.lookAt(o.x, o.y + L * .04, o.z); if (app.tel && app.set.inst === 'ecrans' && !app.rep.on && !document.body.classList.contains('clean')) c.translateY(-d * .17); c.translateX(s.x * d); c.translateY(s.y * d); return 55;
   }
   ground(v, c, o) { // au bord de la piste ou sous la trajectoire
