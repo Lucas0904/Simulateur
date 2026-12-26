@@ -48,7 +48,7 @@ export class Reperes {
       #include <colorspace_fragment>
       }` })); this.cab.frustumCulled = false; this.cab.renderOrder = 4; this.g.add(this.cab);
     const N = this.nf = 1400, fg = new THREE.BufferGeometry(); for (const [n, s] of [['position', 3], ['col', 4], ['dir', 3], ['size', 1]]) fg.setAttribute(n, new THREE.BufferAttribute(new Float32Array(N * s), s).setUsage(THREE.DynamicDrawUsage));
-    this.feux = new THREE.Points(fg, new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: app.apv.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.feux.frustumCulled = false; this.feux.renderOrder = 6; this.g.add(this.feux); this.F = [];
+    this.feux = new THREE.Points(fg, new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: { ...app.apv.uni, uMou: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.feux.frustumCulled = false; this.feux.renderOrder = 6; this.g.add(this.feux); this.F = [];
   }
   tuile(x, y) {
     const k = x + '-' + y; if (this.T.has(k)) return this.T.get(k); if (!this.index) return null; const t = { x, y, ok: 0 }; this.T.set(k, t); if (!this.index.has(k)) return t;

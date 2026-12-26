@@ -81,18 +81,19 @@ export class Flattener {
 
 const FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111', L: '100100100100111', R: '110101110101101', C: '111100100100111' };
 
-export const LV = `attribute vec4 col; attribute vec3 dir; attribute float size; uniform float uPx, uLight, uCurve, uFog; varying vec4 vC; varying vec2 vH;
+export const LV = `attribute vec4 col; attribute vec3 dir; attribute float size; uniform float uPx, uLight, uCurve, uFog, uMou; varying vec4 vC; varying vec2 vH; varying float vR;
 #include <brume_od>
 void main(){ vec4 w = modelMatrix * vec4(position,1.); vec3 to = cameraPosition - w.xyz; float d = length(to); vec2 q = w.xz - cameraPosition.xz; w.y -= dot(q,q)*uCurve;
  float a = dir.z < .5 || dir.z > 2.5 ? 1. : smoothstep(0., .15, dot(normalize(to.xz), dir.xy)); float day = step(1.5, dir.z);
- vec4 v = viewMatrix * w; v.xyz *= .985; gl_Position = projectionMatrix * v;
+ vec4 v = viewMatrix * w; v.xyz *= uMou * uLight > .02 && d < 2600. ? mix(.985, .66, uMou) : .985; gl_Position = projectionMatrix * v;
  float s = size * uPx / max(d, 1.); vec2 o2 = brOD(cameraPosition, -to / d, d); float od = o2.x + o2.y, on = a * max(uLight, day) * clamp(s * 1.4 + .35 * (.12 + .88 * exp(-d / 7000.)), 0., 1.);
  float core = clamp(s, 2.2, 26.), ha = (1. - exp(-od * 1.3)) * exp(-od * .62), hr = max(uPx * .021 * smoothstep(.05, .8, od) * (.6 + .6 * uLight), size * uPx * 2.2 / max(d, 60.) * smoothstep(.05, .5, od)); float nu = clamp(uLight * 5. - 4., 0., 1.); ha /= sqrt(max(1., hr * d / (uPx * 45.))); float S = max(core, min(hr * 2., 150.)); // feu direct, puis halo de diffusion
+ vR = uMou * (1. - smoothstep(900., 2600., d)) * on; if (vR > .02) S = max(S, min(core * 13., 170.)); // sol mouillé : traînée du feu sous lui-même
  gl_PointSize = S; vH = vec2(core / S, S > core + 1. ? ha * on * mix(.30, .85, nu) : 0.); vC = vec4(col.rgb, on * min(1., mix(22. * min(1., 3500. / d), 60., nu) * exp(-od - d * uFog * .55))); if (vC.a + vH.y < .006) gl_Position = vec4(2., 2., 2., 1.); }`;
-export const LF = `varying vec4 vC; varying vec2 vH; void main(){ float q = length(gl_PointCoord - .5) * 2., r = q / vH.x; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)) * vC.a, h = vH.y * (exp(-q * 4.6) * .8 + exp(-q * q * 5.) * .2) * (1. - smoothstep(.7, 1., q)); if (g + h < .004) discard; gl_FragColor = vec4((mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7) * g + vC.rgb * h) / (g + h), g + h); }`;
+export const LF = `varying vec4 vC; varying vec2 vH; varying float vR; void main(){ float q = length(gl_PointCoord - .5) * 2., r = q / vH.x; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)) * vC.a, h = vH.y * (exp(-q * 4.6) * .8 + exp(-q * q * 5.) * .2) * (1. - smoothstep(.7, 1., q)); if (vR > .02) { vec2 q2 = gl_PointCoord * 2. - 1.; h += step(0., q2.y) * vR * .85 * exp(-abs(q2.x) / max(vH.x, .02) * 1.9) * exp(-q2.y * 2.7) * (1. - smoothstep(.75, 1., q2.y)) * vC.a; } if (g + h < .004) discard; gl_FragColor = vec4((mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7) * g + vC.rgb * h) / (g + h), g + h); }`;
 
 // Matière des pistes : enrobé posé par bandes, joints, fissures pontées, rustines, peinture usée, bords mangés par l'herbe. vR = (longueur, travers, demi-largeur, genre).
-const SURF = `uniform float uNei; varying vec4 vR; varying vec3 vD;
+const SURF = `uniform float uNei, uWet; varying float vG; varying vec4 vR; varying vec3 vD;
 float hq(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float nq(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hq(i), hq(i+vec2(1,0)), f.x), mix(hq(i+vec2(0,1)), hq(i+vec2(1,1)), f.x), f.y); }
 void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = vR.xy; float fw = max(fwidth(p.x), fwidth(p.y)), fine = 1. - smoothstep(.02, .12, fw), mid = 1. - smoothstep(.15, .8, fw);
@@ -102,18 +103,19 @@ void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = 
     c.rgb *= .80 + .34 * big; c.rgb *= 1. + mid * .16 * (sp - .5); c.rgb *= 1. + fine * .75 * (gr - .5); c.rgb *= .97 + .06 * hq(vec2(li, 3.));
     float je = 1. - smoothstep(.02, .02 + max(.035, fw), abs(.5 * lane - lf + wob)); c.rgb *= 1. - .38 * je * mid;
     float cx = p.x + (nq(vec2(p.y * .55, floor(p.x / 37.))) - .5) * 1.6, cc = abs(fract(cx / 37.) - .5) * 37.; float ck = 1. - smoothstep(.03, .03 + max(.05, fw), 18.5 - cc); c.rgb = mix(c.rgb, vec3(.028,.029,.031), ck * mid * .75 * step(.3, hq(vec2(floor(p.x / 37.), 5.))));
-    vec2 cr = p * vec2(.13, .21) + (vec2(nq(p * .5), nq(p * .5 + 9.)) - .5) * .9; float cv = nq(cr), v = abs(cv - .5) / max(fwidth(cv), 1e-5) * fw; c.rgb *= 1. - .4 * mid * (1. - smoothstep(.012, .02 + fw, v)) * smoothstep(.5, .6, nq(p * .03 + 4.));
+    vec2 cr = p * vec2(.13, .21) + (vec2(nq(p * .5), nq(p * .5 + 9.)) - .5) * .9; float cv = nq(cr), v = abs(cv - .5) / max(fwidth(cv), 1e-5) * fw; c.rgb *= 1. - .17 * mid * (1. - smoothstep(.012, .02 + fw, v)) * smoothstep(.5, .6, nq(p * .03 + 4.));
     vec2 pc = floor(p / vec2(46., 7.)), pf = fract(p / vec2(46., 7.)); float pa = step(.88, hq(pc + 2.)) * step(.12, pf.x) * step(pf.x, .12 + .5 * hq(pc)) * step(.1, pf.y) * step(pf.y, .8); c.rgb *= 1. - .26 * pa;
     float e = vR.z - abs(p.y), en = (nq(vec2(p.x * .8, sign(p.y) * 5.)) - .5) * 1.1 + (nq(p * 3.) - .5) * .5; c.a *= smoothstep(-.12 - fw, .12 + fw, e + en * .5 - .25); c.rgb = mix(c.rgb, vec3(.11,.105,.075), .5 * (1. - smoothstep(0., 1.6, e + en)));
   } else { float wear = nq(p * vec2(.7, 5.)) * .45 + sp * .35 + gr * .2; c.rgb *= .80 + .2 * big + .08 * gr; c.a *= mix(.8, 1. - smoothstep(.56, .74, wear) * .62, mid); }
+  if (vG > .01) { float ya = abs(p.y), st = nq(vec2(p.x * .011, p.y * 2.6)) * .55 + nq(vec2(p.x * .035 + 9., p.y * 6.5)) * .45, tb = exp(-(ya - 3.6) * (ya - 3.6) / 6.) + .55 * exp(-ya * ya / 60.); c.rgb *= 1. - vG * clamp(tb * (.18 + .85 * st), 0., 1.) * (vR.w < .5 ? .62 : .42); }
   if (uNei > .01) { float tr = nq(p * vec2(.018, .55)) * .55 + nq(p * vec2(.12, 1.7) + 3.) * .3 + sp * .15, ax = 1. - smoothstep(3., 13., abs(p.y)); c.rgb = mix(c.rgb, vec3(.80,.83,.88), uNei * clamp(smoothstep(.30 + .16 * ax, .72 + .10 * ax, tr) * .85 + .10, 0., .9)); } // neige tassée, traînées des roues au milieu
 }
 `;
 export class AirportView {
   constructor(scene, aps, terrain, flat) {
-    this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.nei = { value: 0 }; this.uni = { uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog, ...BR };
-    const near = m => { m.onBeforeCompile = s => { s.uniforms.uNei = this.nei; s.vertexShader = 'attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
-        s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);').replace('#include <colorspace_fragment>', '#include <photo>\n#include <colorspace_fragment>'); }; return brumer(m, terrain.uni); };
+    this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.nei = { value: 0 }; this.uni = { uMou: terrain.uni.uWet, uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog, ...BR };
+    const near = m => { m.onBeforeCompile = s => { s.uniforms.uNei = this.nei; s.uniforms.uWet = terrain.uni.uWet; s.vertexShader = 'attribute float gm; varying float vG; attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vG = gm; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
+        s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);').replace('#include <colorspace_fragment>', 'if (uWet > .02 && vR.w < 1.5) { vec3 v_ = normalize(vBrW - cameraPosition); float f_ = pow(1. - clamp(-v_.y, 0., 1.), 5.), fl = smoothstep(.38, .72, nq(vR.xy * vec2(.045, .22)) * .65 + nq(vR.xy * vec2(.4, .9)) * .35); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - .28 * uWet), uFogC, uWet * f_ * mix(.30, .78, fl)); }\n#include <photo>\n#include <colorspace_fragment>'); }; return brumer(m, terrain.uni); };
     this.mat = near(Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { userData: { pull: '.9965' } }));
   }
   update(mx, my, view) {
@@ -138,9 +140,10 @@ export class AirportView {
       const X = r.x0 + (r.dx * u / r.len) + r.dy / r.len * w, Y = r.y0 + (r.dy * u / r.len) - r.dx / r.len * w;
       return [(X - a.x) * s, this.flat.apply(X, Y, this.t.rawHeight(X, Y, 12)), -(Y - a.y) * s];
     };
+    const GM = [], gomme = (r, u) => { if (r.surf !== 'H' || r.len < 900) return 0; const k = Math.min(1, r.len / 2600), z = t => smooth(60, 260, t) * (1 - smooth(480, 1050, t)); return k * k * Math.max(z(u - (r.d0 || 0)), z(r.len - u - (r.d1 || 0))); }; // gomme laissée par les atterrissages, plus dense sur les grandes pistes
     const quad = (r, u0, u1, w0, w1, c, al = 1, nu = 0) => { // subdivisé dans la longueur pour suivre le sol
       nu = nu || Math.max(1, Math.ceil(Math.abs(u1 - u0) / 60)); const nw = Math.abs(w1 - w0) > 12 ? 4 : 1, b = P.length / 3;
-      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); RW.push(lerp(u0, u1, i / nu) % 4096, lerp(w0, w1, j / nw), r.w / 2 + 1, c === W ? 1 : typeof c === 'function' && r.surf === 'H' ? 0 : 2); }
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); GM.push(gomme(r, lerp(u0, u1, i / nu))); RW.push(lerp(u0, u1, i / nu) % 4096, lerp(w0, w1, j / nw), r.w / 2 + 1, c === W ? 1 : typeof c === 'function' && r.surf === 'H' ? 0 : 2); }
       for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = b + i * (nw + 1) + j; I.push(k, k + 1, k + nw + 1, k + 1, k + nw + 2, k + nw + 1); }
     };
     const light = (r, u, w, h, c, dir, size) => { const p = pt(r, u, w); lp.push(p[0], p[1] + h, p[2]); lc.push(...c, 1); if (dir === 0) ld.push(0, 0, 0); else { const q = (r.hdg + (dir > 0 ? 180 : 0)) * RAD; ld.push(Math.sin(q), -Math.cos(q), 1); } ls.push(size); return lp.length / 3 - 1; };
@@ -177,7 +180,7 @@ export class AirportView {
       }
       if (hard && L > 900) for (const e of [0, 1]) { const D = e ? r.d1 : r.d0, u = D + (L > 1700 ? 330 : 220), ix = []; for (let k = 0; k < 4; k++) { const w = -(h + 14 + (3 - k) * 9); const n = light(r, e ? L - u : u, e ? -w : w, .8, wh, e ? -1 : 1, 3.2); ld[n * 3 + 2] = 2; ix.push(n); } const p = pt(r, e ? L - u : u, 0); papis.push({ ix, p, last: -1 }); }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setAttribute('rw', new THREE.Float32BufferAttribute(RW, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setAttribute('gm', new THREE.Float32BufferAttribute(GM, 1)); geo.setAttribute('rw', new THREE.Float32BufferAttribute(RW, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
     const m = new THREE.Mesh(geo, this.mat); m.renderOrder = 2; m.frustumCulled = false; g.add(m);
     const v = { g, s, papis };
     if (lp.length) {
