@@ -92,7 +92,6 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   vec3 c = proc;
   float ph = 0., bdp = 0., blc = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
   if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = 1. - smoothstep(.975, .995, bl0); if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = texture2D(map, vUv, 1.8).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
-  bool jupe = vH < -.001; if (jupe) { ph = 0.; blc = 0.; bdp = 0.; c = proc; } // bord vertical d'une tuile, en mer : aucune photo, sinon un pointillé clair court le long du joint
   if (hasMap > .5 && ph > .5 && d < 14000.) { // image satellite étirée (hors de France) : parcelles, bosquets et grain dessinés à la place du flou
     float tx = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., k = smoothstep(9., 16., tx) * (1. - smoothstep(5000., 14000., d));
     if (k > 0.) { vec2 gl = vW.xz + mod(uOff, 5000.); float px = length(fwidth(gl)), l = dot(c, vec3(.3,.6,.1)), vert = smoothstep(-.01, .03, c.g - max(c.r, c.b)) * (1. - smoothstep(.10, .22, l));
@@ -126,8 +125,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   float pur = 0.; // bord de la photo, au large : du blanc pur à côté
   if (hasMap > .5 && vRaw < .6 && vH < .6 && lum > .10) { float bl = 0., R = 9. * max(length(fwidth(vUv)), 1. / 256.); for (int a = 0; a < 4; a++) { vec2 o = a == 0 ? vec2(R, 0.) : a == 1 ? vec2(-R, 0.) : a == 2 ? vec2(0., R) : vec2(0., -R); vec3 q = texture2D(map, vUv + o).rgb; bl = max(bl, min(q.r, min(q.g, q.b))); } pur = smoothstep(.70, .92, bl); sea = max(sea, smoothstep(.93, .97, bl)); } // liseré clair au bord de la photo : du blanc pur juste à côté
   sea = max(sea, blc); // liseré presque blanc au bord de la photo, au large
+  if (ph > .5) eau *= 1. - smoothstep(.15, .25, dot(flou, vec3(.3,.6,.1))) * (1. - smoothstep(5., 8., vH)) * step(vRaw, 8.); // estran : le chenal du plan ne suit plus les bancs de sable
   eau *= 1. - smoothstep(700., 1750., d); // plus loin, la photo suffit : pas de marche de couleur au bord des tuiles détaillées
-  sea = max(sea, eau * step(.3, vRaw)); if (jupe) sea = 1.;
+  sea = max(sea, eau * step(.3, vRaw));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
   vec3 col = c * (uAmb + sC * mix(dl, dl / flatL * flatL, .5));
@@ -160,6 +160,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
       col += uNight * aire * c * (.10 + .62 * s) * vec3(1., .87, .66); }
   }
+  if (ph > .5 && vRaw < .6 && vH < .6 && sea < .95) { // estuaires limoneux et sable découvert : luisants, le ciel s'y reflète
+    float t3 = uTime * .3, lu = (1. - sea) * (1. - max(taxi, road)) * smoothstep(.6, .2, vH); vec2 g3 = vW.xz + mod(uOff, 5000.); float rd = ns(g3 * .021 + t3 * .1) * .5 + ns(g3 * .11 - t3) * .5;
+    col = mix(col, uFogC, lu * (.10 + .50 * pow(1. - max(-V.y, 0.), 3.)) * (.75 + .5 * rd)); vec3 r3 = reflect(V, normalize(vec3((rd - .5) * .09, 1., (ns(g3 * .13 + 40. + t3) - .5) * .09))); col += sC * lu * pow(max(dot(r3, uSun), 0.), 90.) * .35; }
   if (uWet > .02 && max(taxi, road) > .05) { float f5 = pow(1. - max(-V.y, 0.), 5.), fl = smoothstep(.38, .72, ns(g * .11) * .6 + ns(g * .47) * .4); col = mix(col, uFogC, uWet * max(taxi, road * .7) * f5 * mix(.25, .72, fl)); } // enrobé mouillé : le ciel s'y reflète
   vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
