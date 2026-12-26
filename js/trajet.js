@@ -3,7 +3,7 @@
 import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleAt, atmosphere, tasFromCas } from './geo.js';
 
 const cap = (x0, y0, x1, y1) => Math.atan2(x1 - x0, y1 - y0) * DEG;
-const KG = { a320: 6.6, a350: 14.4, falcon8x: 3.1, tbm930: .72, dr400: .28, rafale: 5.5 }; // kg par mille nautique en croisière
+const KG = { a320: 4.9, a350: 14, falcon8x: 2.6, tbm930: .6, dr400: .2, rafale: 2.9 }; // kg par mille nautique en croisière
 const Z1 = 10000 * FT, PALIER = s => s.cruise > 250 ? (s.id === 'a350' ? 12 : 9) * NM : 0;
 const PENTE = s => Math.tan((s.cruise > 250 ? 2.6 : 3) * RAD); // pente de descente, tenable moteurs réduits
 export const rayon = (v, phi = 21) => v * v / (G * Math.tan(phi * RAD)); // rayon de virage (m) à la vitesse sol v (m/s)

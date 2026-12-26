@@ -11,11 +11,11 @@ Aucun constructeur ne publie ces données. Certaines plages de contrôle des ess
 Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de FlightGear (PAF team), textures d'origine comprises (décoration F-GNNE, plaque HB-KFQ). Les aiguilles, voyants, commandes et gouvernes suivent la simulation. Les fréquences radio affichées sont fixes, et le GPS est un dessin simplifié d'un GPSMAP 196.
 - **Manuel de vol** : VNE 308 km/h, VNO 260, VFE 170 ; décrochage 105, 99 et 95 km/h (volets 0°, 15° et 60°) ; masse maximale 1 100 kg ; surface 14,2 m² ; 8,72 × 6,96 m ; moteur O-360-A3A de 180 ch à 2 700 tr/min ; 190 L ; roulage au décollage 315 m ; montée 4,2 m/s ; rotation 100 km/h, approche 125 km/h ; finesse 9,5 à 150 km/h.
 - **Finesse** : 9,5 à 150 km/h, au ralenti comme moteur coupé. Le manuel la donne moteur arrêté ; la traînée de l'hélice est réglée pour la retrouver.
-- **Écart mesuré** : le roulage simulé est d'environ 360 m, contre 315 m dans le manuel.
 
 ## Daher TBM 930
 - **Manuel d'information du pilote** : VMO 266 kt ; volets 178 puis 122 kt ; train 178 kt ; 850 shp ; masse maximale 7 394 lb ; 292 USG ; plafond 31 000 ft.
-- **Estimé** : décrochages, distances et taux de montée (tableaux non trouvés).
+- **Essai de l'AOPA (2016)** : croisière maximale 330 kt à 28 000 ft, montée à 31 000 ft en 18 min 45 s, décrochage à 65 kt en configuration d'atterrissage.
+- **Estimé** : distances, consommation (tableaux du manuel non trouvés).
 - **Cabine** : entièrement dessinée pour le simulateur (`js/cabine-tbm.js`). Place et ordre des commandes relevés sur l'avion : trois écrans, deux tablettes, commande du pilote automatique, plafonnier (feux, SOURCE, GENERATOR, barre de secours, IGNITION, STARTER, AUX BP, FUEL SEL), dégivrage, train, pressurisation, pylône. Limites moteur affichées d'après le manuel : couple 100 %, ITT 840 °C, NG 104,1 %, hélice 2 000 tr/min, huile 105 à 135 psi. Contenu des écrans simplifié d'après le guide Garmin 190-02047. Valeurs électriques, disjoncteurs et teintes : estimés. Les commandes de vol, du moteur et du pilote automatique se touchent (`js/toucher.js`) ; les autres suivent l'état de l'avion.
 
 ## Airbus A320neo
@@ -43,6 +43,26 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Modèle 3D extérieur** : Rafale B de FlightGear transformé en monoplace.
 - **Cabine** (`js/cabine-rafale.js`, `js/ecrans-rafale.js`) : liste et rôle des écrans et des commandes d'après la [documentation AzurPoly](https://docs.azurpoly.com/rafale/general-description/) et l'[essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article) (tête haute de 30 × 20°, siège incliné de près de 30°, train limité à 230 kt). Tête haute dessinée d'après la [symbologie française enseignée à l'ISAE](https://www.fun-mooc.fr/c4x/isaesupaero/25001S02/asset/SymbologieTeteHaute.pdf) : maquette, vecteur vitesse, chevrons de pente totale, crochets d'incidence. Cotes, place exacte des panneaux, libellés et pages des écrans : reconstitués. Vus de la cabine, le nez, la perche, les canards et la voilure sont ceux du modèle extérieur ; l'image des rétroviseurs est peinte.
 - Pas d'armement ni de radar de combat.
+
+## Performances mesurées
+`node tests/perfs.mjs [avion]` mesure montée, croisière, plané, descente, montée en régime et roulis. Atmosphère standard, sans vent.
+
+| Avion | Mesure | Publié | Simulateur |
+|---|---|---|---|
+| DR400, 1 100 kg | roulage au décollage | 315 m | 326 m |
+| | montée au niveau de la mer | 827 ft/min | 880 ft/min |
+| | vitesse plein gaz, niveau de la mer | 150 kt | 150 kt |
+| | croisière à 8 000 ft, 75 % | 144 kt | 142 kt |
+| | finesse | 9,5 | 9,2 à 9,8 |
+| TBM 930, 3 354 kg | croisière maximale à 28 000 ft | 330 kt | 328 kt |
+| | montée à 31 000 ft | 18 min 45 s | 17 min 40 s |
+| Falcon 8X, 21 t | montée à 41 000 ft | environ 17 min | environ 17 min |
+| | croisière à 41 000 ft, Mach 0,80 | 1 030 kg/h | 1 036 kg/h |
+| | poussée maximale continue à 41 000 ft | Mach 0,878, 1 306 kg/h | Mach 0,878, 1 280 kg/h |
+
+Sources : manuel de vol du DR400/180 (tables pour hélice à pas fixe), [essai du TBM 930 par l'AOPA](https://www.aopa.org/news-and-media/all-news/2016/june/pilot/tbms-930-joins-the-flock), essai du Falcon 8X par Business & Commercial Aviation (code7700, 2022).
+
+**Estimé, faute de chiffre publié trouvé** : temps de montée et consommation de l'A320neo et de l'A350 (environ 18 min et 1,3 t pour monter à 35 000 ft à 70 t en A320), poussée de montée réduite en bas (75 % des gaz pour l'A320, 80 % pour l'A350, complète vers 33 000 ft, automanette seulement), débit au ralenti des réacteurs, durée du ralenti à la pleine poussée (de 3 s sur le Rafale à 6 s sur l'A350), taux de roulis du DR400 et du TBM, toutes les performances du Rafale.
 
 ## Train et volets
 Contrôle : `node tests/volets.mjs`.

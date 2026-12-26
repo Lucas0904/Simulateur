@@ -88,7 +88,9 @@ export class Autopilot {
         tgt = Math.min(tgt, mk, s.vmo - 5, f.vmaxConf - 5);
         const err = (tgt - d.cas) * KT, want = clamp(err * 0.12, -0.9, 1.4);
         const rate = s.fbw && !s.supersonic ? 0.11 : 0.16;
-        f.in.thr = clamp(f.in.thr + clamp((want - (d.dV || 0)) * 0.09, -rate, rate) * dt, 0, 1);
+        // avions de ligne : poussée de montée, réduite en bas et complète vers 33 000 ft
+        const clb = s.clb && f.flap < .5 ? Math.max(f.in.thr - .04 * dt, s.clb + (1 - s.clb) * clamp(d.alt / FT / 33000, 0, 1)) : 1;
+        f.in.thr = clamp(f.in.thr + clamp((want - (d.dV || 0)) * 0.09, -rate, rate) * dt, 0, clb);
       }
     }
     if (!this.on) { f.law = null; return; }
