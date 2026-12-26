@@ -26,9 +26,12 @@ export class Atc {
   config(A) { // face à l'ouest ou à l'est pour Roissy et Orly, avec préférence à l'ouest par vent faible
     const T = TERRAINS[A.id]; if (!T) return null; const f = this.cfgs.get(A.id); if (f) return T[f]; const [d, k] = this.a.wx.w, arr = Math.cos((d - T.cap) * RAD) * k; return T[arr < -4 ? 'est' : 'ouest'];
   }
-  pistes(id) { const A = this.a.byId.get(id); if (!A) return null; const c = this.config(A); if (c) return { dep: [...c.dep], arr: [...c.arr] }; const q = this.a.bestEnd(A), n = q.e ? q.r.he : q.r.le; return { dep: [n], arr: [n] }; }
+  parMer(A) { // Nice : le relief est trop près de l'axe des 22 pour s'y présenter en ligne droite ; on arrive par la mer tant que le vent arrière ne dépasse pas 15 kt
+    if (A.id !== 'LFMN') return null; const [d, k] = this.a.wx.w; return Math.cos((d - 43) * RAD) * k > -15 ? { arr: '04L', dep: '04R' } : null;
+  }
+  pistes(id) { const A = this.a.byId.get(id); if (!A) return null; const m = this.parMer(A); if (m) return { dep: [m.dep], arr: [m.arr] }; const c = this.config(A); if (c) return { dep: [...c.dep], arr: [...c.arr] }; const q = this.a.bestEnd(A), n = q.e ? q.r.he : q.r.le; return { dep: [n], arr: [n] }; }
   piste(A, arr, dx, dy) { // piste attribuée, ou null si le terrain n'a pas de règle propre
-    const c = this.config(A); if (!c) return null; const L = arr ? c.arr : c.dep; if (L.length < 2 || dx === undefined) return L[0]; const T = TERRAINS[A.id];
+    const m = this.parMer(A); if (m) return arr ? m.arr : m.dep; const c = this.config(A); if (!c) return null; const L = arr ? c.arr : c.dep; if (L.length < 2 || dx === undefined) return L[0]; const T = TERRAINS[A.id];
     if (arr) return L.find(n => cote(A, n) === (dy > A.y ? 'nord' : 'sud')); const s = meilleur(A, [...T.sid.nord, ...T.sid.sud], dx, dy); return L.find(n => cote(A, n) === (T.sid.nord.includes(s.id) ? 'nord' : 'sud'));
   }
   sortie(A, B) { // piste de départ selon la destination
@@ -235,11 +238,12 @@ export class Atc {
     if (c.app && ils && Math.abs(ils.loc) < .6 && R.a > 0 && Math.abs(wrap180(f.d.trk - t.hdg)) < 25) { this.ph = 'finale'; c.alt = null; c.hdg = undefined; return; }
     if (c.app && c.alt > g.h + 400 && X < 1 && R.a < 25 && this.une('plan', 40)) { const h = Math.max(g.h, T ? 0 : this.couloir(t, R.a, D)); if (h < c.alt) { this.ordre({ alt: h }); return; } }
     if (c.app) { const passe = Math.sign(R.xt) !== s && Math.abs(R.xt) > .7, court = R.a < D - 5; if (court || passe && Math.abs(wrap180(f.d.trk - t.hdg)) > 15 && this.une('repasse', 90)) { c.app = null; if (court) { this.gd = null; a.ap.app = false; this.fautif('axe', "Axe d'approche manqué"); this.ordre({ alt: g.h }, { avant: ['annulez approche, nous reprenons le guidage, ', 'cancel approach clearance, new vectors, '] }); } else { g.side = Math.sign(R.xt); } } return; }
-    if (R.a > D - 1.5 && (X < lead || R.a - 1.75 * X > D - 1.5)) { j = 'inter'; const k = Math.abs(R.xt) < .4 ? 0 : 30; des = wrap360(t.hdg - Math.sign(R.xt) * k); reste = R.a; g.side = Math.sign(R.xt) || s; }
+    const axe = !T && g.jambe === 'inter' && X < 1.2 && R.a > D - 5 && Math.abs(wrap180(f.d.trk - t.hdg)) < 40; // encore trop haut pour l'approche : on le garde dans l'axe au lieu de le laisser traverser
+    if (R.a > D - 1.5 && (X < lead || R.a - 1.75 * X > D - 1.5) || axe) { j = 'inter'; const k = Math.abs(R.xt) < (T ? .4 : .25) ? 0 : !T && Math.abs(R.xt) < (jet ? 1 : .7) ? 15 : 30; des = wrap360(t.hdg - Math.sign(R.xt) * k); reste = R.a; g.side = Math.sign(R.xt) || s; }
     else if (R.a >= D + 2.5) { j = 'base'; const [x, y] = this.pt(t, Math.min(R.a, D + 4), Math.sign(R.xt) * lead * .8); des = R.a < D + 5 ? wrap360(t.hdg - Math.sign(R.xt) * 90) : between(f.x, f.y, x, y).brg; reste = Math.abs(R.xt) + D + 1; }
     else { j = 'arriere'; const [x, y] = this.pt(t, R.a < -10 ? -4 : Math.max(R.a + 6, Math.min(D + 4, R.a + 12)), s * L); des = between(f.x, f.y, x, y).brg; reste = D + 1.5 - R.a + L + D; }
     { const w = a.S.wind, v = Math.max(40, f.d.tas); if (w) des += Math.asin(clamp(w.v * KT * Math.sin((w.d - des) * RAD) / v, -.4, .4)) / RAD; } des = Math.round(wrap360(des) / 5) * 5 % 360 || 360;
-    const o = {}, neuf = j !== g.jambe; if (neuf && this.t - (c.th || -99) > (j === 'inter' ? 6 : 15) || c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) > 14 && this.t - c.th > 35 && j !== 'inter') { if (c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) >= 5 || j === 'inter') o.hdg = des; g.jambe = j; }
+    const o = {}, neuf = j !== g.jambe; if (neuf && this.t - (c.th || -99) > (j === 'inter' ? 6 : 15) || c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) > 14 && this.t - c.th > (j === 'inter' ? 12 : 35) && (j !== 'inter' || !T)) { if (c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) >= 5 || j === 'inter') o.hdg = des; g.jambe = j; }
     // altitude : profil de descente à 300 pieds par nautique, jamais sous l'altitude minimale de guidage
     const v = f.d.hdg * RAD, ax = f.x + Math.sin(v) * 5 * NM / scaleAt(f.y), ay = f.y + Math.cos(v) * 5 * NM / scaleAt(f.y); const profil = r => Math.ceil((g.h + Math.max(0, r - D - 5) * 290) / 1000) * 1000, mv = T && this.dist() < 35 ? 0 : Math.max(this.mva(f.x, f.y), this.mva(ax, ay)); let but = Math.max(g.h, mv, Math.min(c.alt, profil(reste)));  if (but < c.alt) but = Math.max(g.h, mv, profil(reste - 11)); // paliers d'au moins 3 000 pieds quand c'est possible
     if (j === 'inter') but = Math.max(g.h, T ? 0 : Math.min(this.mva(f.x, f.y, 4), X < 1.5 ? this.couloir(t, R.a, D) : 99e3));
