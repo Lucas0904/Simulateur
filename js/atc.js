@@ -63,6 +63,19 @@ export class Atc {
     const T = this.a.terrain; let m = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = r * NM / 2 / scaleAt(y), X = x + i * k, Y = y + j * k, t = T.best(9, X, Y, false); if (t) m = Math.max(m, T.sample(t, X, Y)); } return Math.max(3000, mille((m / FT) + (m > 1500 ? 2000 : 1000)));
   }
 
+  carreau(x, y) { // altitude minimale d'un carreau fixe d'environ 5 NM : la même d'une seconde à l'autre
+    const P = 12000, i = Math.floor(x / P), j = Math.floor(y / P), k = i + ',' + j, C = this.carreaux || (this.carreaux = new Map()); if (C.has(k)) return C.get(k); const T = this.a.terrain; let m = 0, vu = true;
+    for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) { const X = (i + (a + .5) / 10) * P, Y = (j + (b + .5) / 10) * P, t = T.best(9, X, Y, false); if (t) m = Math.max(m, T.sample(t, X, Y)); else vu = false; }
+    const h = Math.max(3000, mille(m / FT + (m > 1500 ? 2000 : 1000))); if (vu) C.set(k, h); return h;
+  }
+  devantRelief(M) { // altitude minimale sur les M nautiques à venir, sur la route suivie et vers l'arrivée
+    const f = this.a.f, k = NM / scaleAt(f.y), L = this.dist(), v = f.d.trk * RAD, w = between(f.x, f.y, this.B.x, this.B.y).brg * RAD; let m = 0;
+    for (let q = 0; q <= M; q += 3) for (const e of [-3, 0, 3]) { const P = r => this.carreau(f.x + (Math.sin(r) * q + Math.cos(r) * e) * k, f.y + (Math.cos(r) * q - Math.sin(r) * e) * k); if (q <= L) m = Math.max(m, P(w)); if (q && q <= Math.min(M, 15)) m = Math.max(m, P(v)); } return m;
+  }
+  couloir(t, a, D) { // altitude minimale une fois aligné : relief à 1 NM de part et d'autre de l'axe, de l'avion à l'interception
+    const T = this.a.terrain; let m = 0; for (let q = Math.max(3, Math.min(D - 3, a)); q <= a + 1; q += 1) for (const e of [-1, 0, 1]) { const [X, Y] = this.pt(t, q, e), k = T.best(9, X, Y, false); if (k) m = Math.max(m, T.sample(k, X, Y)); } return mille(m / FT + 1000);
+  }
+
   // ---------- messages ----------
   // de : 'ctl' contrôleur, 'moi' pilote, 'autre' un autre avion, 'note' information. t : [français, anglais]
   ecrire(de, t, cs = this.cs, u = this.u, court = this.court) {
@@ -206,7 +219,8 @@ export class Atc {
     const a = this.a, f = a.f, c = this.cl, B = this.B, D = this.dist(), T = TERRAINS[B.id]; if (!this.calme()) return;
     const app = organe(B, 'app', this.rwA), but = this.iaf && T ? T.niv[this.iaf.id] : Math.max(this.mva(B.x, B.y, 14), mille(B.elev / FT + 6000)), M = (alt - but) / 318 + (this.iaf ? between(B.x, B.y, this.iaf.x, this.iaf.y).d / NM + 5 : 26);
     if (app && D < (T ? 50 : 38) && alt < but + 9000 || D < 24) { this.ph = 'guidage'; this.gd = null; const u = app || organe(B, 'tour', this.rwA); const k = () => { const n = Math.round(alt / 100) * 100; if (!this.choisie) this.attribue(); if (this.u.role !== 'auto' && this.u.role !== 'afis') { this.moi(this.salut(`{n${n}}${c.alt < n - 200 ? ` en descente vers {n${c.alt}}` : ''}, information {e${this.lettre}}`, `{n${n}}${c.alt < n - 200 ? ` descending {n${c.alt}}` : ''}, information {e${this.lettre}}`)); this.ctl([`{i}, bonjour, identifié, guidage pour approche ${this.typeApp()} piste {r${this.rwA}}`, `{i}, hello, identified, vectoring for ${this.typeApp()} approach runway {r${this.rwA}}`], [`guidage ${this.typeApp()} piste {r${this.rwA}}`, `vectoring ${this.typeApp()} runway {r${this.rwA}}`]); } }; if (u) this.vers(u, { contact: k }); else { this.u = this.u && this.u.role === 'acc' ? this.u : centre(f.lat, f.lon); k(); } return; }
-    if (D < M + 7 && alt > but + 700 && c.alt > but) { const v = Math.max(but, app ? 14000 : 0); if (v < c.alt) { this.ordre({ alt: v }); return; } }
+    if (D < M + 7 && alt > but + 700 && c.alt > but) { const v = Math.max(but, app ? 14000 : 0, this.devantRelief(45)); if (v < c.alt - (v > but ? 1900 : 0) && this.t - (c.ta || -99) > 25) { this.ordre({ alt: v }); return; } }
+    if (this.t - (this.vuRelief || 0) > 10) { this.vuRelief = this.t; const m = Math.min(this.devantRelief(8), f.s.ceil - 1000); if (m > c.alt && alt < m - 300) { this.ordre({ alt: m }); return; } }
     const u = centre(f.lat, f.lon); if (this.u.role === 'acc' && u !== this.u) { this.chg = (this.chg || 0) + .5; if (this.chg > 40) { this.chg = 0; this.vers(u, { contact: () => this.bonjourAcc() }); } return; } this.chg = 0;
     if (this.u.role !== 'acc' && D > 75) return this.vers(u, { contact: () => this.bonjourAcc(1) }); if (c.alt < this.rfl && D > M + 60 && this.u.role === 'acc') this.ordre({ alt: this.rfl });
   }
@@ -219,6 +233,7 @@ export class Atc {
     let g = this.gd; if (!g) { g = this.gd = { side: Math.abs(R.xt) > 1.5 ? Math.sign(R.xt) : Math.sign(wrap180(f.d.hdg - t.hdg)) || 1, jambe: '' }; let h = T && T.inter[this.rwA] || Math.max(jet ? 3000 : 2000, mille(elev + (jet ? 2500 : 1800))); for (let i = 0; i < 3; i++) { const D = clamp((h - elev) / 318 + (jet ? 2.5 : 2), jet ? 9 : 6, 24), [x, y] = this.pt(t, D, 0); h = Math.max(h, T ? 0 : this.mva(x, y, 5)); g.D = clamp((h - elev) / 318 + (jet ? 2.5 : 2), jet ? 9 : 6, 24); } g.h = h; }
     const { D } = g, s = g.side, L = jet ? 5.5 : 3.2, X = Math.abs(R.xt), lead = jet ? 2.7 : 1.6, ils = a.ap.ils ? a.ap.dev() : null; let des, j, reste;
     if (c.app && ils && Math.abs(ils.loc) < .6 && R.a > 0 && Math.abs(wrap180(f.d.trk - t.hdg)) < 25) { this.ph = 'finale'; c.alt = null; c.hdg = undefined; return; }
+    if (c.app && c.alt > g.h + 400 && X < 1 && R.a < 25 && this.une('plan', 40)) { const h = Math.max(g.h, T ? 0 : this.couloir(t, R.a, D)); if (h < c.alt) { this.ordre({ alt: h }); return; } }
     if (c.app) { const passe = Math.sign(R.xt) !== s && Math.abs(R.xt) > .7, court = R.a < D - 5; if (court || passe && Math.abs(wrap180(f.d.trk - t.hdg)) > 15 && this.une('repasse', 90)) { c.app = null; if (court) { this.gd = null; a.ap.app = false; this.fautif('axe', "Axe d'approche manqué"); this.ordre({ alt: g.h }, { avant: ['annulez approche, nous reprenons le guidage, ', 'cancel approach clearance, new vectors, '] }); } else { g.side = Math.sign(R.xt); } } return; }
     if (R.a > D - 1.5 && (X < lead || R.a - 1.75 * X > D - 1.5)) { j = 'inter'; const k = Math.abs(R.xt) < .4 ? 0 : 30; des = wrap360(t.hdg - Math.sign(R.xt) * k); reste = R.a; g.side = Math.sign(R.xt) || s; }
     else if (R.a >= D + 2.5) { j = 'base'; const [x, y] = this.pt(t, Math.min(R.a, D + 4), Math.sign(R.xt) * lead * .8); des = R.a < D + 5 ? wrap360(t.hdg - Math.sign(R.xt) * 90) : between(f.x, f.y, x, y).brg; reste = Math.abs(R.xt) + D + 1; }
@@ -227,7 +242,9 @@ export class Atc {
     const o = {}, neuf = j !== g.jambe; if (neuf && this.t - (c.th || -99) > (j === 'inter' ? 6 : 15) || c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) > 14 && this.t - c.th > 35 && j !== 'inter') { if (c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) >= 5 || j === 'inter') o.hdg = des; g.jambe = j; }
     // altitude : profil de descente à 300 pieds par nautique, jamais sous l'altitude minimale de guidage
     const v = f.d.hdg * RAD, ax = f.x + Math.sin(v) * 5 * NM / scaleAt(f.y), ay = f.y + Math.cos(v) * 5 * NM / scaleAt(f.y); const profil = r => Math.ceil((g.h + Math.max(0, r - D - 5) * 290) / 1000) * 1000, mv = T && this.dist() < 35 ? 0 : Math.max(this.mva(f.x, f.y), this.mva(ax, ay)); let but = Math.max(g.h, mv, Math.min(c.alt, profil(reste)));  if (but < c.alt) but = Math.max(g.h, mv, profil(reste - 11)); // paliers d'au moins 3 000 pieds quand c'est possible
-    if (j === 'inter') but = Math.max(g.h, T ? 0 : this.mva(f.x, f.y, 4));
+    if (j === 'inter') but = Math.max(g.h, T ? 0 : Math.min(this.mva(f.x, f.y, 4), X < 1.5 ? this.couloir(t, R.a, D) : 99e3));
+    if (but < c.alt && j !== 'inter' && !T) { const k = 10 * NM / scaleAt(f.y); but = Math.min(c.alt, Math.max(but, this.mva(f.x + Math.sin(v) * k, f.y + Math.cos(v) * k))); if (this.t - (this.haut || -999) < 100) but = c.alt; } // pas de yo-yo au-dessus d'un relief bosselé
+    if (but > c.alt + 900) this.haut = this.t;
     if (but < c.alt - 900 || but > c.alt + 900 && alt < mv - 300 || j !== 'arriere' && but < c.alt) if (this.t - (c.ta || -99) > 25 || o.hdg !== undefined) o.alt = but;
     const vit = j === 'arriere' || f.d.cas > V[0] + 15 || R.a > D + 9 ? V[0] : V[1]; if (alt < 10500 && this.dist() < 28 && (c.spd || 999) > vit && f.d.cas > vit - 5) o.spd = vit;
     if (j === 'inter' && alt < g.h + 1800 && R.a > (Math.min(alt, g.h) - elev) / 330 - 1 + Math.max(0, alt - g.h) / 200) { o.app = 1; if (jet) o.spd = V[2]; if (o.hdg === undefined && neuf) o.hdg = des; const n = this.devant(t, R); if (n) o.spd = V[2]; }
@@ -239,6 +256,7 @@ export class Atc {
     if (!air && f.onGround) { if (q) { if (!c.atterrit && k === 'tour') this.fautif('att', 'Atterrissage sans autorisation'); const n = Math.abs(wrap180(f.d.hdg - q.r.hdg)) < 90 ? q.r.le : q.r.he; if (n !== this.rwA && q.r.ap === B && this.une('mauvaise')) this.fautif('piste', `Atterrissage sur la piste ${n} au lieu de la ${this.rwA}`); } this.ph = 'pose'; return; }
     if (f.d.vs > 3 && f.d.ra > 25 && R.a < 6 && R.a > -3 && !a.ap.gsCap && this.une('rdg', 60)) return this.remise();
     if (!this.calme()) return;
+    if (R.a > 1.5 && R.a < 5 && !a.ap.gsCap && (f.d.alt - t.elev) / FT > R.a * 318 + 900 && this.une('haut', 120)) { this.ctl(['{i}, vous êtes trop haut sur le plan, annulez approche, nous reprenons le guidage', '{i}, you are too high, cancel approach, new vectors'], ['annulons approche', 'cancelling approach'], () => this.remise(1)); return; }
     if (!this.av.tour && R.a < 12) { this.av.tour = 1; this.vers(tw, { contact: () => this.appelTour(tw) }); return; }
     if (this.av.tour && !this.av.appel) this.appelTour(tw); if (k !== 'tour') return;
     if (this.av.appel && !c.atterrit) {
@@ -294,7 +312,7 @@ export class Atc {
 
   // ---------- vol VFR ----------
   annonce(t, e) { const u = this.u, n = nomDe(this.vB || this.A || this.B); if (u.role === 'auto') return this.moi([`${n}, {i}, ${t}`, `${n} traffic, {i}, ${e}`]); this.moi([`{i}, ${t}`, `{i}, ${e}`]); }
-  annonceDepart() { if (!this.une('ad')) return; this.vB = this.A; this.cl.decolle = this.rwD; if (this.u.role === 'afis') { this.moi([`${this.u.nom[0]}, {i}, aligné piste {r${this.rwD}}, prêt au départ`, `${this.u.nom[1]}, {i}, lined up runway {r${this.rwD}}, ready`]); this.ctl([`{i}, ${this.vent()}, pas de trafic signalé, rappelez en l'air`, `{i}, ${this.vent()}, no reported traffic, report airborne`], ['je rappellerai', 'wilco']); } else this.annonce(`décollage piste {r${this.rwD}}, ${this.tour ? 'pour un tour de piste' : `départ vers ${nomDe(this.B)}`}`, `taking off runway {r${this.rwD}}, ${this.tour ? 'remaining in the circuit' : `departing to ${nomDe(this.B)}`}`); }
+  annonceDepart() { if (!this.une('ad')) return; this.vB = this.A; this.cl.decolle = this.rwD; if (this.u.role === 'afis') { this.moi([`${this.u.nom[0]}, {i}, aligné piste {r${this.rwD}}, prêt au départ`, `${this.u.nom[1]}, {i}, lined up runway {r${this.rwD}}, ready`]); this.ctl([`{i}, ${this.vent()}, pas de trafic signalé, rappelez en l'air`, `{i}, ${this.vent()}, no reported traffic, report airborne`], ['je rappellerai', 'wilco']); } else this.annonce(`décollage piste {r${this.rwD}}, ${this.tour ? 'pour un tour de piste' : this.B === this.A ? 'départ pour un vol local' : `départ vers ${nomDe(this.B)}`}`, `taking off runway {r${this.rwD}}, ${this.tour ? 'remaining in the circuit' : this.B === this.A ? 'departing for a local flight' : `departing to ${nomDe(this.B)}`}`); }
   vfrPas(dt, air, q) {
     const a = this.a, f = a.f, d = f.d, A = this.A, c = this.cl, ph = this.ph; if (['repousse', 'roulage', 'attente'].includes(ph)) this.solPas(q);
     if (ph === 'aligne') { if (!c.decolle && this.t > 3 && this.calme() && !air) this.autoriseDecollage(); if (air) { if (!c.decolle) { this.file = []; this.due = null; } this.ph = 'sortie'; } return; }

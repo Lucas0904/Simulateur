@@ -21,7 +21,7 @@ Ne pas utiliser pour la navigation réelle.
 - Caps vrais et non magnétiques ; altimètre sans erreur de calage ; altitude de transition de 5 000 ft partout.
 - ILS supposé sur les grandes pistes éclairées, approche RNP sinon.
 - Pas de circuit d'attente ni de créneau de départ. Le contrôle dirige les avions du trafic et voit les amis en ligne.
-- L'altitude minimale de guidage vient du relief du simulateur, pas de la carte publiée.
+- L'altitude minimale de guidage vient du relief du simulateur, pas de la carte publiée. `js/approches.js` (créé par `tools/approches.py`) note les bouts de piste dont l'approche est gênée par le relief : l'appli préfère l'autre bout, sauf fort vent arrière.
 - Tour de piste VFR standard, sans les consignes propres à chaque terrain.
 
 ## Au sol
@@ -33,3 +33,5 @@ Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. 
 ## Essais
 `node tests/atc.mjs [nom] [-v]` joue des vols entiers sans affichage et vérifie les organismes contactés, les autorisations et les écarts. `-v` écrit toute la radio.
 `node tests/atc-trafic.mjs [OACI] [minutes] [vent]` vérifie que les avions du trafic obéissent au contrôle sans se bloquer.
+
+`python3 tools/relief.py /tmp/relief9.bin` puis `RELIEF=/tmp/relief9.bin node tests/atc.mjs vers LFKJ LFLB [avion=tbm930] [de=LFLL]` joue des arrivées sur le vrai relief, avec deux vents.
