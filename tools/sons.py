@@ -2,6 +2,7 @@
 """Prépare les sons du simulateur à partir des modèles libres de FlightGear.
 
   python3 tools/sons.py <a320-family> <dr400-dauphin> <PC-12> <fgdata> assets/sons
+  python3 tools/sons.py - - - <fgdata> assets/sons     (refait seulement les sons tirés de fgdata)
 
 Chaque boucle est refermée par un fondu, puis entourée d'un peu de la même boucle :
 le décalage ajouté par le MP3 ne s'entend donc jamais. sons.json donne le début et la
@@ -26,6 +27,7 @@ LOOPS = {  # nom : (fichier, durée maximale)
     'dr-int': (D + '/Sounds/engine-internal.wav', 6), 'dr-ext': (D + '/Sounds/engine.wav', 6), 'dr-helice': (D + '/Sounds/prop.wav', 5),
     'dr-vent': (D + '/Sounds/wind.wav', 5), 'dr-decro': (D + '/Sounds/stall.wav', 3), 'dr-volets': (D + '/Sounds/flaps.wav', 2),
     'pt6': (P + '/Sounds/running.wav', 5), 'pt6-train': (P + '/Sounds/gear.wav', 4), 'pt6-volets': (P + '/Sounds/flaps.wav', 2),
+    'dr-lance': ('fg:Sounds/cranking.wav', 3),
 }
 ONCE = {
     'toucher': S + 'Touch-Main.wav', 'levier': S + 'A320_flaplever.wav', 'clic': K + 'button3.wav',
@@ -35,11 +37,14 @@ ONCE = {
     **{f'v-{n}': f'{G}{n}.wav' for n in (2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5)},
     'v-retard': G + 'retard.wav', 'v-sink': G + 'sink-rate.wav', 'v-pull': G + 'pull-up.wav', 'v-gear': G + 'too-low-gear.wav', 'v-flaps': G + 'too-low-flaps.wav',
     'v-bank': 'fg:Sounds/mk-viii/bank-angle.wav',
+    'v-plan': 'fg:Sounds/mk-viii/glideslope.wav', 'v-dont': 'fg:Sounds/mk-viii/dont-sink.wav', 'v-terrain': 'fg:Sounds/mk-viii/terrain.wav', 'v-trop': 'fg:Sounds/mk-viii/too-low-terrain.wav',
+    'v-cent': 'fg:Sounds/mk-viii/100-above.wav', 'v-mini': 'fg:Sounds/mk-viii/minimums.wav', 'v-trafic': 'fg:Sounds/tcas/female/traffic.wav',
 }
 
 
 def read(path):
-    data = subprocess.run(['git', '-C', F, 'show', 'HEAD:' + path[3:]], capture_output=True, check=True).stdout if path.startswith('fg:') else open(path, 'rb').read()
+    if path.startswith('fg:') and not os.path.exists(f'{F}/{path[3:]}'): data = subprocess.run(['git', '-C', F, 'show', 'HEAD:' + path[3:]], capture_output=True, check=True).stdout
+    else: data = open(f'{F}/{path[3:]}' if path.startswith('fg:') else path, 'rb').read()
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], input=data, capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).copy()
 
@@ -57,6 +62,8 @@ def loop(x, longest):
 
 
 os.makedirs(OUT, exist_ok=True); meta = {}
+if A == '-':
+    meta = json.load(open(f'{OUT}/sons.json')); LOOPS = {k: v for k, v in LOOPS.items() if v[0].startswith('fg:')}; ONCE = {k: v for k, v in ONCE.items() if v.startswith('fg:')}
 for name, (path, longest) in LOOPS.items():
     y = loop(read(path), longest); p = int(PAD * R); reps = np.concatenate([y[-p:], y, y[:p]]) if len(y) > p else np.tile(y, 3)
     write(name, reps, '72k'); meta[name] = [PAD, round(len(y) / R, 5)]
