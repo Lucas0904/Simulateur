@@ -200,6 +200,15 @@ export class Champ {
     const u = Math.max(0, q0 - 5), meme = (([x, z], [X, Z]) => { const i = Math.min(n - 4, Math.round(u / 10) * 2); return i >= 0 && (X - x) * (P[i + 2] - P[i]) + (Z - z) * (P[i + 3] - P[i + 1]) > 0; })(v.en(s0), v.en(s0 + 20));
     const tj = Math.max(0, mini - J.L) / J.gs, ta = ((meme ? Math.min(s1, s0 + 60) : s1) - a.s + d.L) / 6; return tj > ta + 8 ? null : Math.max(0, s0 - a.s - 8);
   }
+  aCeder() { // avion que le joueur doit laisser passer ou suivre : { a, s : point sur la ligne verte, cote, suit }, sinon null
+    if (this.tC !== undefined && this.t >= this.tC && this.t - this.tC < .4) return this.vC; this.tC = this.t; this.vC = null; const J = this.joueurVa(), H = this.a.hub, r = H && H.r && H.r.R === this.R ? H.r : null; if (!J || !r) return null; const me = J.me, h = me.hdg * RAD, v0 = Math.max(4, me.gs); let best = null;
+    for (const a of this.avions) {
+      if (a.phase === 'parking' || a.haut > 10 || !a.voie || !/^(roulage|attente|degage|repoussage)$/.test(a.phase)) continue; const D0 = Math.hypot(a.X - me.X, a.Z - me.Z); if (D0 > 190) continue; const d = D[a.type], cote = wrap180(Math.atan2(a.X - me.X, -(a.Z - me.Z)) * DEG - me.hdg); if (Math.abs(cote) > 115) continue;
+      const mv = !a.attend && !(a.cj < 60) && !(a.bl && a.bl.moi), v = mv ? Math.max(a.gs, a.gs > .5 ? 4 : 0) : a.gs, R0 = (d.b + me.b) * .42 + 4, ca = a.hdg * RAD, meme = Math.cos(ca - h) > .7; // il cède déjà : rien à dire, sauf s'il est au milieu du chemin
+      for (let t = 1; t < 16; t++) { const q = Math.min(r.v.L, r.s + 6 + v0 * t), [x, z] = r.v.en(q), [X, Z] = v ? a.voie.en(a.s + v * t - d.nez * .5) : [a.X, a.Z]; if (Math.hypot(x - X, z - Z) > R0) continue; if (!best || q < best.s) best = { a, s: q, cote, suit: meme && Math.abs(cote) < 40 && a.phase !== 'repoussage' }; break; }
+    }
+    return this.vC = best;
+  }
   pisteDe(nom) { const P = this.piste(nom); return P ? P.i : -1; }
 
   etape(a, dt) {
