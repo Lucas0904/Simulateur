@@ -123,6 +123,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
       col += uNight * aire * c * (.10 + .62 * s) * vec3(1., .87, .66); }
   }
+  if (uWet > .02 && max(taxi, road) > .05) { float f5 = pow(1. - max(-V.y, 0.), 5.), fl = smoothstep(.38, .72, ns(g * .11) * .6 + ns(g * .47) * .4); col = mix(col, uFogC, uWet * max(taxi, road * .7) * f5 * mix(.25, .72, fl)); } // enrobé mouillé : le ciel s'y reflète
   vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
   #include <photo>
