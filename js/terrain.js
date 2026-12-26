@@ -31,7 +31,11 @@ async function comble(b, z, x, y) {
   if (!n) return b; if (n === 256) { b.close(); return null; }
   const s = 2 ** (z - 12), f = await satellite(Math.floor(x / s), Math.floor(y / s)); if (!f) return b;
   const c = document.createElement('canvas'), w = c.width = c.height = b.width, g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const im = g.getImageData(0, 0, w, w), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const m = Math.min(d[i], d[i + 1], d[i + 2]); if (m > 246) d[i + 3] = Math.max(0, (255 - m) * 28 - 28); }
+  let A = new Float32Array(w * w), B = new Float32Array(w * w); for (let i = 0; i < A.length; i++) A[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 250 ? 1 : 0;
+  // du blanc isolé (toit, neige) reste ; le bord du vrai blanc s'élargit de 4 points, puis se fond sur une dizaine
+  const passe = (a, b, r, f) => { for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let v = 0, n = 0; for (let k = -r; k <= r; k++) if (x + k >= 0 && x + k < w) { const q = a[y * w + x + k]; v = f ? Math.max(v, q) : v + q; n++; } b[x * w + y] = f ? v : v / n; } }; // rend l'image transposée : deux passages la remettent droite
+  passe(A, B, 3, 0); passe(B, A, 3, 0); for (let i = 0; i < A.length; i++) A[i] = A[i] > .9 ? 1 : 0; passe(A, B, 9, 1); passe(B, A, 9, 1); passe(A, B, 4, 0); passe(B, A, 4, 0);
+  for (let i = 0; i < A.length; i++) d[i * 4 + 3] = Math.min(d[i * 4 + 3], 255 * (1 - A[i]));
   g.putImageData(im, 0, 0); g.globalCompositeOperation = 'destination-over'; const l = f.width / s; g.drawImage(f, (x % s) * l, (y % s) * l, l, l, 0, 0, w, w); b.close(); return createImageBitmap(c);
 }
 class Loader {
@@ -122,6 +126,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   float pur = 0.; // bord de la photo, au large : du blanc pur à côté
   if (hasMap > .5 && vRaw < .6 && vH < .6 && lum > .10) { float bl = 0., R = 9. * max(length(fwidth(vUv)), 1. / 256.); for (int a = 0; a < 4; a++) { vec2 o = a == 0 ? vec2(R, 0.) : a == 1 ? vec2(-R, 0.) : a == 2 ? vec2(0., R) : vec2(0., -R); vec3 q = texture2D(map, vUv + o).rgb; bl = max(bl, min(q.r, min(q.g, q.b))); } pur = smoothstep(.70, .92, bl); sea = max(sea, smoothstep(.93, .97, bl)); } // liseré clair au bord de la photo : du blanc pur juste à côté
   sea = max(sea, blc); // liseré presque blanc au bord de la photo, au large
+  eau *= 1. - smoothstep(700., 1750., d); // plus loin, la photo suffit : pas de marche de couleur au bord des tuiles détaillées
   sea = max(sea, eau * step(.3, vRaw)); if (jupe) sea = 1.;
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
@@ -132,7 +137,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     float fd = 1. - smoothstep(300., 5000., d); vec2 w2 = g * .11, w3 = g * .47; wn = normalize(wn + fd * .16 * vec3(ns(w2 + t * 2.) - ns(w2 + 31. - t * 1.6) + .6 * (ns(w3 - t * 3.) - ns(w3 + 11. + t * 2.6)), 0., ns(w2 + 57. - t * 1.8) - ns(w2 + 83. + t * 2.) + .6 * (ns(w3 + 23. + t * 3.) - ns(w3 + 71. - t * 2.4))));
     vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
     float gros = ns(g * .00023) * .6 + ns(g * .0011) * .4; vec3 deep = uMer.rgb * (.86 + .28 * gros) * (uAmb + sC * .7);
-    deep = mix(deep, mix(vec3(.055,.075,.06), c, .35) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
+    deep = mix(deep, mix(vec3(.055,.075,.06), hasMap > .5 ? min(texture2D(map, vUv, 3.).rgb, vec3(.16)) : c, .72) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
     if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * step(.97, ph) * (1. - smoothstep(.03, .09, lum - dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.36, .5, lum)) * (1. - eau) * (1. - pur)); } // hauts-fonds clairs : ceux de la photo
     vec3 wcol = mix(deep, uFogC, fr) + sC * (pow(max(dot(r, uSun), 0.), mix(120., 40., smoothstep(200., 3500., d))) * mix(.5, .06, smoothstep(40., 900., d)) + pow(max(dot(reflect(V, normalize(vec3(wn.x * .3, 1., wn.z * .3))), uSun), 0.), 26.) * mix(.14, .32, smoothstep(40., 900., d)) * (.55 + .9 * ns(g * .035 + t) * ns(g * .013 - t)));
     float mt = smoothstep(5.5, 16., uMer.w) * (1. - eau) * (1. - smoothstep(2500., 9000., d)); if (mt > 0.) { vec2 m = g * vec2(.11, .05); float e = ns(m + vec2(t * .5, t * .2)) * .5 + ns(g * .37 + t * .6) * .5; e = smoothstep(.90 - .20 * mt, .98 - .16 * mt, e) * ns(g * 1.3 + 7.); wcol = mix(wcol, vec3(.72, .78, .8) * (uAmb + sC * .7), e * mix(.75, .35, smoothstep(600., 5000., d))); } // moutons, dès 6 m/s
