@@ -23,7 +23,7 @@ export function copilote(app) {
       for (let i = 0; i < f.eng.length; i++) if (!f.eng[i].on) { if (!f.eng.some(e => e.dem)) { const m = app.demarrer(i); if (m) dit('démarrage : ' + m); } return; }
       f.flap = 1; f.armed = !!s.autobrake; if (!atc.cl.roule && !atc.cl.aligne) return; f.park = false;
       const q = app.flat.onRunway(f.x, f.y), t = atc.axe(atc.A, atc.rwD), R = atc.rep(t, f.x, f.y), xt = R.xt * NM, dh = wrap180(t.hdg - d.hdg);
-      if (atc.cl.aligne && (!app.hub.r || q && q.r.ap === atc.A && Math.abs(xt) < 60)) { // alignement puis décollage
+      if (!f.onGround) o.roll = clamp(-d.bank * .03, -.3, .3); if (atc.cl.aligne && (atc.cl.decolle && d.gs > 15 || !app.hub.r || q && q.r.ap === atc.A && Math.abs(xt) < 60)) { // alignement puis décollage
         o.yaw = clamp((dh - clamp(xt * (d.gs > 12 ? .25 : 1.6), -35, 35)) * (d.gs > 20 ? .06 : .04), -1, 1);
         if (atc.cl.decolle && Math.abs(dh) < 8 && Math.abs(xt) < 8 || d.gs > 15) { app.thr = 1; o.brake = 0; if (d.cas > s.vr) o.pitch = d.pitch < 10 ? .35 : .05; } else { const v = atc.ph === 'aligne' && Math.abs(dh) < 8 && Math.abs(xt) < 8 ? 0 : 4; app.thr = d.gs < v ? .15 : 0; o.brake = d.gs > v + .5 ? .3 : 0; } return;
       }
@@ -40,6 +40,7 @@ export function copilote(app) {
       if (ap.gsCap && !P) { P = pilote(f, ap); } if (P && !P.main) P.pas(dt, o); if (P && P.gaz0) app.thr = 0; if (P && P.main && d.vs > 1 && agl > 120) dit('remise de gaz non gérée');
       app.ts = agl > 3000 && !P && !app_ ? 4 : 1; return;
     }
+    if (l.e === 'montee' && f.onGround) { const T = atc.axe(atc.A, atc.rwD), xt = atc.rep(T, f.x, f.y).xt * NM; app.thr = 1; o.brake = 0; o.yaw = clamp((wrap180(T.hdg - d.hdg) - clamp(xt * .25, -35, 35)) * .06, -1, 1); if (d.cas > s.vr) o.pitch = d.pitch < 10 ? .35 : .05; return; } // la montée est annoncée avant que les roues quittent le sol
     if (l.e === 'arrivee' || f.onGround) { app.ts = 1; app.thr = 0; if (P && d.gs > 12) { f.reverse = d.gs > 35 ? 1 : 0; return; } P = null; f.reverse = 0; f.spoil = 0; f.armed = false; f.flap = 0; app.ab = 0;
       if (app.hub.auPoste() || app.hub.but === null && app.poste && d.gs < .3 && ++nu > 300) { f.park = true; app.thr = 0; o.brake = 1; for (let i = 0; i < f.eng.length; i++) if (f.eng[i].on) app.arreter(i); return; }
       const q = app.flat.onRunway(f.x, f.y); if (!app.hub.r && q) { const h = Math.abs(wrap180(q.r.hdg - d.hdg)) < 90 ? q.r.hdg : q.r.hdg + 180; o.yaw = clamp(wrap180(h - d.hdg) * .05, -1, 1); o.brake = 0; app.thr = d.gs < 6 ? .12 : 0; return; } ligne(dt); }
