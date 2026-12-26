@@ -11,6 +11,18 @@ const key = (z, x, y) => z * 4398046511104 + x * 2097152 + y;
 const tx = (z, mx) => (mx / WORLD + 0.5) * 2 ** z, ty = (z, my) => (0.5 - my / WORLD) * 2 ** z;
 
 // File de téléchargement : priorité recalculée, annulation des tuiles devenues inutiles.
+// Au-delà de la frontière, la photo détaillée (niveaux 13 et plus) est blanche, mais l'image satellite existe jusqu'au niveau 12.
+// Tuile toute blanche : null, la terre garde l'image du niveau 12. Tuile à cheval : le blanc est rempli avec cette image.
+const petit = document.createElement('canvas'), sat = new Map(); petit.width = petit.height = 16; const petitC = petit.getContext('2d', { willReadFrequently: true });
+export const satellite = (x, y) => { const k = x + '/' + y; let p = sat.get(k); if (!p) { if (sat.size > 24) sat.delete(sat.keys().next().value); p = fetch(PHOTO(12, x, y)).then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).catch(() => null); sat.set(k, p); } return p; };
+async function comble(b, z, x, y) {
+  petitC.drawImage(b, 0, 0, 16, 16); const q = petitC.getImageData(0, 0, 16, 16).data; let n = 0; for (let i = 0; i < 1024; i += 4) if (q[i] + q[i + 1] + q[i + 2] > 762) n++;
+  if (!n) return b; if (n === 256) { b.close(); return null; }
+  const s = 2 ** (z - 12), f = await satellite(Math.floor(x / s), Math.floor(y / s)); if (!f) return b;
+  const c = document.createElement('canvas'), w = c.width = c.height = b.width, g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const im = g.getImageData(0, 0, w, w), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const m = Math.min(d[i], d[i + 1], d[i + 2]); if (m > 246) d[i + 3] = Math.max(0, (255 - m) * 28 - 28); }
+  g.putImageData(im, 0, 0); g.globalCompositeOperation = 'destination-over'; const l = f.width / s; g.drawImage(f, (x % s) * l, (y % s) * l, l, l, 0, 0, w, w); b.close(); return createImageBitmap(c);
+}
 class Loader {
   constructor(max) { this.max = max; this.q = []; this.n = 0; this.ok = 0; this.ko = 0; this.last = ''; }
   add(url, pri, wanted, done) { this.q.push({ url, pri, wanted, done, tries: 0, at: 0 }); }
@@ -65,6 +77,13 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   vec3 c = proc;
   float ph = 0., bdp = 0., blc = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
   if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = 1. - smoothstep(.975, .995, bl0); if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = texture2D(map, vUv, 1.8).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
+  if (hasMap > .5 && ph > .5 && d < 14000.) { // image satellite étirée (hors de France) : parcelles, bosquets et grain dessinés à la place du flou
+    float tx = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., k = smoothstep(9., 16., tx) * (1. - smoothstep(5000., 14000., d));
+    if (k > 0.) { vec2 gl = vW.xz + mod(uOff, 5000.); float px = length(fwidth(gl)), l = dot(c, vec3(.3,.6,.1)), vert = smoothstep(-.01, .03, c.g - max(c.r, c.b)) * (1. - smoothstep(.10, .22, l));
+      float a1 = ns(gl / 34.) - .5, a2 = (ns(gl / 11.) - .5) * (1. - smoothstep(4., 14., px)), a3 = (ns(gl / 3.7) - .5) * (1. - smoothstep(1.3, 4.5, px));
+      float ar = smoothstep(.02, .22, a2 + a1 * .6 + a3 * .3); vec2 dj = vec2(a1 + a2 * .9 + a3 * .5, (ns(gl / 13. + 60.) - .5) * 1.5 + (ns(gl / 4.1 + 80.) - .5) * .6 * (1. - smoothstep(1.3, 4.5, px))) * 30. * k; vec3 cj = texture2D(map, vUv + dj / (256. * tx)).rgb; c = mix(c, pow(cj, vec3(1.05)) * 1.04, k); // bords des parcelles rendus nets et irréguliers
+      c = mix(c, mix(vec3(l), c, .82) * .88, k); c *= 1. + k * mix(a1 * .22 + a2 * .22 + a3 * .20, ar * -.42 + .16 + a3 * .5, vert); }
+  }
   // matières relevées par l'IGN : routes, voies d'aérodrome, eau
   float road = 0., taxi = 0., eau = 0., aire = 0., fr0 = 1. - smoothstep(900., 2600., d);
   if (hasMk > .5) { vec3 k = texture2D(mk, vMk).rgb; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
@@ -224,10 +243,13 @@ export class Terrain {
     if (n.img || n.z < 6) return; n.img = 1;
     this.il.add(PHOTO(n.z, n.x, n.y), () => (n.dist || 1) / n.S * 10 + (n.vis ? 0 : 6) - (n.z < 12 ? 4 : 0), () => this.frame - n.used < 40, (b, gone) => {
       if (!b) { n.img = gone ? 0 : 3; return; }
-      if (!this.nodes.has(n.k)) { b.close(); n.img = 0; return; }
-      const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.quality > .8 ? 8 : 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.onUpdate = () => { b.close && b.close(); t.onUpdate = null; }; t.needsUpdate = true;
-      n.tex = t; n.img = 2; this.photoSeen = true; for (const m of this.nodes.values()) if (m.mesh && m.z >= n.z) { const s = 2 ** (m.z - n.z); if (Math.floor(m.x / s) === n.x && Math.floor(m.y / s) === n.y) this.applyTex(m); }
+      if (n.z > 12 && n.mx > 3) comble(b, n.z, n.x, n.y).then(c => c ? this.pose(n, c) : n.img = 3).catch(() => { n.img = 3; }); else this.pose(n, b);
     });
+  }
+  pose(n, b) {
+    if (!this.nodes.has(n.k)) { b.close(); n.img = 0; return; }
+    const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.quality > .8 ? 8 : 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.onUpdate = () => { b.close && b.close(); t.onUpdate = null; }; t.needsUpdate = true;
+    n.tex = t; n.img = 2; this.photoSeen = true; for (const m of this.nodes.values()) if (m.mesh && m.z >= n.z) { const s = 2 ** (m.z - n.z); if (Math.floor(m.x / s) === n.x && Math.floor(m.y / s) === n.y) this.applyTex(m); }
   }
   applyMk(n) { // carte des matières, commune aux tuiles de niveau 15 et plus fines
     const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : this.sol && n.z >= 15 && this.sol.vide.has(Math.floor(n.x / 2 ** (n.z - 15)) + '/' + Math.floor(n.y / 2 ** (n.z - 15))) ? -1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
