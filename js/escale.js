@@ -86,7 +86,7 @@ export class Escale {
   // --- passerelle : du mur le plus proche devant l'avion jusqu'à la porte avant gauche
   cherche(p) {
     const R = this.R, B = this.a.bld, id = p.k ? 'a320' : 'a350', q = PORTE[id], d = D[id], h = p.h * RAD, s = Math.sin(h), c = Math.cos(h), loc = (x, z) => [p.X - s * d.nez + c * x - s * z, p.Z + c * d.nez + s * x + c * z], [ox, oz] = loc(-q[1] - 2.3, q[0]); if (!B.pret(...R.merc(ox, oz)) || !B.pret(...R.merc(p.X + s * 45, p.Z - c * 45))) return undefined; const g = this.a.terrain.height(...R.merc(p.X, p.Z)); let best = null;
-    for (const a of [-12, 0, -25, 12, -40, 25, -55, -70]) { const r = h + a * RAD, dx = Math.sin(r), dz = -Math.cos(r); for (let l = 5; l < 46; l += 1.5) { const b = B.hit(...R.merc(ox + dx * l, oz + dz * l), g + 3); if (!b) continue; const cout = l + Math.abs(a) * .25; if (l > 15 && b.h > 5 && (!best || cout < best.cout)) best = { cout, l, X: ox + dx * (l - 1.6), Z: oz + dz * (l - 1.6), b }; break; } }
+    for (const a of [-12, 0, -25, 12, -40, 25, -55, -70]) { const r = h + a * RAD, dx = Math.sin(r), dz = -Math.cos(r); for (let l = 5; l < 46; l += 1.5) { const b = B.hit(...R.merc(ox + dx * l, oz + dz * l), g + 3); if (!b) continue; const cout = l + Math.abs(a) * .25; if (l > 15 && b.h > 5 && b.ga && (!best || cout < best.cout)) best = { cout, l, X: ox + dx * (l - 1.6), Z: oz + dz * (l - 1.6), b }; break; } }
     if (!best) return null; return { ...best, p, g, porte: [ox, oz], y: q[2], h, repli: loc(-q[1] - 11, q[0] - 5), e: 0, id };
   }
   tube(lot, omb, a, b, larg = 1) { // section entre deux points (x, y, z)
