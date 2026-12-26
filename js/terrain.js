@@ -72,7 +72,7 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet; uniform vec4 uMer;
+uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec4 uSais; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet; uniform vec4 uMer;
 varying vec2 vUv, vMk; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 #include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -109,6 +109,16 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
     float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, mix(vec3(dot(c, vec3(.3,.6,.1))), c, .8) * vec3(1.05, 1.0, .86), green * near * .6);
+  }
+  if (ph > .5 && uSais.x + uSais.y + uSais.z > .01) { // saisons : la photo est prise en été ; bois et champs changent de couleur (x hiver, y automne, z printemps, w part de feuillage persistant)
+    vec2 gs = vW.xz + mod(uOff, 5000.); float ls = dot(c, vec3(.3,.6,.1)), libre = (1. - max(road, max(taxi, eau))) * step(.8, vRaw), px = length(fwidth(gs));
+    vec3 m2 = texture2D(map, vUv, 2.5).rgb; float lm = dot(m2, vec3(.3,.6,.1)), foret = libre * (1. - smoothstep(.062, .088, lm)) * smoothstep(.02, .11, (max(c.g, m2.g) - max(m2.r, .001)) / max(m2.g, .004));
+    float pin = max(uSais.w, smoothstep(900., 1500., vH) * .8), gr = ns(gs / 9.), gg = ns(gs / 70.) * .6 + ns(gs / 260.) * .4, feu = foret * (1. - smoothstep(-.12, .12, pin - (gg * .7 + gr * .3) - .02 + (pin - .5) * .5));
+    vec3 roux = mix(mix(vec3(1.25, 1.02, .30), vec3(1.55, .88, .24), smoothstep(.3, .6, gr)), vec3(1.50, .66, .26), smoothstep(.45, .75, gg)); roux = mix(roux, vec3(.85, 1.02, .45), smoothstep(.62, .35, gg) * .55);
+    c = mix(c, roux * (ls * 1.25 + .008), feu * uSais.y * .85); c = mix(c, vec3(1.07, .98, .89) * (ls * 1.25 + .022) * (.88 + .24 * gr), feu * uSais.x * .9); c = mix(c, vec3(.92, 1.10, .42) * (ls * 1.35 + .006), feu * uSais.z * .6);
+    float ville = hasMk > .5 ? smoothstep(.03, .07, texture2D(mk, vMk, 5.).r) : 0., te = (m2.r - m2.g) / max(lm, .01), sa = (max(m2.r, m2.g) - m2.b) / max(lm, .01), champ = libre * (1. - ville) * smoothstep(.12, .18, lm) * smoothstep(.12, .24, sa) * (1. - smoothstep(500., 900., vH)) * (1. - smoothstep(.12, .25, sl)) * smoothstep(4., 9., vRaw); // chaumes et blés mûrs
+    vec3 terre = vec3(1.28, .93, .66), ble = vec3(.80, 1.13, .42); float vert = max(1. - smoothstep(.02, .12, te), smoothstep(.40, .46, lm)), h = max(uSais.x, uSais.y * .8);
+    c = mix(c, mix(terre, ble, vert) * (ls * .24 + .045), champ * h * .85); c = mix(c, mix(ble, vec3(1.32, 1.0, .10) * 1.25, smoothstep(.03, .06, te) * (1. - smoothstep(.10, .13, te))) * (ls * .42 + .07), champ * uSais.z * .8); // au printemps, blé en herbe et colza
   }
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
   if (snowl > 0.) { // la neige garde le dessin du sol : haies et bois percent, routes et pistes dégagées, congères
@@ -183,7 +193,7 @@ export class Terrain {
     this.detail = 2.0 * quality; this.maxZ = quality > .7 ? 19 : 18; this.quality = quality;
     this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
-    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uMer: { value: new THREE.Vector4(.04, .13, .165, 0) }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
+    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSais: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uMer: { value: new THREE.Vector4(.04, .13, .165, 0) }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
     if (typeof document !== 'undefined') { const h = new THREE.TextureLoader().load('assets/sol/herbe.webp'); h.wrapS = h.wrapT = THREE.RepeatWrapping; h.colorSpace = THREE.SRGBColorSpace; h.anisotropy = 8; this.uni.herbe.value = h; }
     this.frame = 0; this.frustum = new THREE.Frustum(); this.blank = new THREE.DataTexture(new Uint8Array([90, 110, 70, 255]), 1, 1); this.blank.needsUpdate = true;
     // indices partagés, jupe comprise
