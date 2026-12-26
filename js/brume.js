@@ -43,6 +43,9 @@ float brSol(vec3 P){ if (uBr.x <= 0.) return 1.; return max(.07, exp(-uBr.x * .4
 vec3 brNappe(vec3 C, vec3 V, float T, float k){ // couleur d'une nappe : sombre dedans, blanche et modelée vue d'en haut
   float up = smoothstep(-6., 26., C.y - T), in_ = clamp(exp(-(T - C.y - V.y * .7 / k) * k * .95), 0., 1.), s = max(dot(V, uSun), 0.);
   vec3 c = mix(uBrL, uBrH, max(up, in_ * .75)); c += uBrS * uBrG.z * (pow(s, 5.) * .16 + pow(s, 40.) * .30) * max(in_, up * .6);
+  if (up < .99) { // dedans ou dessous : la nappe n'est pas unie, elle défile et s'éclaire vers le haut
+    float nu = step(.5, uNu.x * 1e4) * step(abs(T - uNu.z), .5), sous = nu * smoothstep(0., 40., uNu.y - C.y), d0 = 70. + sous * max(uNu.y - C.y, 0.) / max(V.y, .03), e = 11. / (1. + d0 / 420.); vec2 P = C.xz + V.xz * d0 + vec2(.6, .8) * (C.y + V.y * d0) * (1. - sous), Q = C.xz + V.xz * d0 * 2.4 + vec2(-.8, .6) * (C.y + V.y * d0 * 2.4) * (1. - sous);
+    float n = (brN(P * e) - .5) * .5 + (brN(Q * e * .43 + 300.) - .5) * .8; c *= 1. + (1. - up) * (n * mix(.30, .55, sous) * exp(-d0 / 9000.) + V.y * .20 * (1. - sous)); }
   if (up > .01 && V.y < -.002) { vec2 E = C.xz + V.xz * ((T - C.y) / V.y); float t = (C.y - T) / -V.y, fd = exp(-t / 14000.); vec2 S = normalize(uSun.xz + 1e-4);
     float r = (brN(E) - brN(E + S * 90.)) * 2.6 + (brN(E * 3.1) - brN(E * 3.1 + S * 80.)) * .9; c *= 1. + up * fd * clamp(r, -.42, .30) * mix(.35, 1., uBrG.z);
     float g = acos(clamp(dot(V, uBrA), -1., 1.)) * 57.3; // gloire autour de l'ombre de l'avion
