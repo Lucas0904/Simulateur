@@ -5,6 +5,7 @@ import { WORLD, clamp, lerp, smooth, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
 import { LV, LF } from './airports.js';
 import { Forme } from './escale.js';
+import { tablier } from './monuments.js';
 
 const VERRE = '#10161c', PNEU = '#0d0e10', PEINT = ['#e9ebec', '#e9ebec', '#c3c7ca', '#8d9297', '#4b5055', '#23262a', '#23262a', '#1f3a63', '#8e1d1f', '#2d4a3a', '#b9ad98'].map(c => new THREE.Color(c));
 const CARS = [ // la carrosserie est blanche : chaque véhicule y applique sa peinture
@@ -24,14 +25,14 @@ export class Voitures {
   // Tronçons bout à bout : les véhicules traversent les carrefours au lieu d'y disparaître.
   build(t, F) {
     const S = WORLD / 2 ** t.z, L = S * scaleAt(WORLD / 2 - (t.y + .5) * S), R = []; for (const f of F) { if (f.L !== 'troncon_de_route' || +f.P.position_par_rapport_au_sol < 0) continue; const im = Math.min(6, +f.P.importance || 5), na = f.P.nature || ''; if (im > 5 || /Sentier|Chemin|Escalier|empierr|Piste|Bac/.test(na)) continue; const se = f.P.sens_de_circulation || '', w = +f.P.largeur_de_chaussee || 5, n = +f.P.nombre_de_voies || 2;
-      for (const r of f.G) { if (r.length < 4) continue; const p = []; for (let i = 0; i < r.length; i += 2) p.push([r[i] * L, r[i + 1] * L]); if (/inverse/i.test(se)) p.reverse(); R.push({ p, im, w, n, un: /Sens (direct|inverse)/i.test(se) }); } }
+      for (const r of f.G) { if (r.length < 4) continue; const p = []; const pt = +f.P.position_par_rapport_au_sol > 0; for (let i = 0; i < r.length; i += 2) p.push([r[i] * L, r[i + 1] * L, pt]); if (/inverse/i.test(se)) p.reverse(); R.push({ p, im, w, n, un: /Sens (direct|inverse)/i.test(se) }); } }
     const K = p => Math.round(p[0] / 1.5) + ',' + Math.round(p[1] / 1.5), E = new Map(); R.forEach((r, i) => { for (const k of r.un ? [0] : [0, 1]) { const c = K(k ? r.p[r.p.length - 1] : r.p[0]); if (!E.has(c)) E.set(c, []); E.get(c).push([i, k]); } }); const vu = new Set(), H = []; R.map((r, i) => [r.im, i]).sort((a, b) => a[0] - b[0]).forEach(([, i]) => {
       if (vu.has(i)) return; vu.add(i); const r0 = R[i], P = [...r0.p]; for (let k = 0; k < 40; k++) { const a = P[P.length - 2], b = P[P.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let best = null, bc = .55; for (const [j, e] of E.get(K(b)) || []) { if (vu.has(j) || R[j].un !== r0.un || Math.abs(R[j].im - r0.im) > 1) continue; const q = e ? [...R[j].p].reverse() : R[j].p, d = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1, c = ((q[1][0] - q[0][0]) * (b[0] - a[0]) + (q[1][1] - q[0][1]) * (b[1] - a[1])) / d / l; if (c > bc) { bc = c; best = [j, q]; } } if (!best) break; vu.add(best[0]); P.push(...best[1].slice(1)); }
-      const Q = [P[0]]; for (const p of P) if (Math.hypot(p[0] - Q[Q.length - 1][0], p[1] - Q[Q.length - 1][1]) > .5) Q.push(p); const D = []; for (let k = 0; k + 1 < Q.length; k++) { const [a, b] = [Q[k], Q[k + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40); for (let u = 0; u < n; u++) D.push([lerp(a[0], b[0], u / n), lerp(a[1], b[1], u / n)]); } D.push(Q[Q.length - 1]); const s = [0]; for (let k = 1; k < D.length; k++) s.push(s[k - 1] + Math.hypot(D[k][0] - D[k - 1][0], D[k][1] - D[k - 1][1])); if (s[s.length - 1] < 40) return;
+      const Q = [P[0]]; for (const p of P) if (Math.hypot(p[0] - Q[Q.length - 1][0], p[1] - Q[Q.length - 1][1]) > .5) Q.push(p); const D = []; for (let k = 0; k + 1 < Q.length; k++) { const [a, b] = [Q[k], Q[k + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40); for (let u = 0; u < n; u++) D.push([lerp(a[0], b[0], u / n), lerp(a[1], b[1], u / n), a[2] || b[2]]); } D.push(Q[Q.length - 1]); const s = [0]; for (let k = 1; k < D.length; k++) s.push(s[k - 1] + Math.hypot(D[k][0] - D[k - 1][0], D[k][1] - D[k - 1][1])); if (s[s.length - 1] < 40) return;
       H.push({ P: D, s, l: s[s.length - 1], im: r0.im, w: r0.w, n: r0.n, un: r0.un, h: null, id: (t.x * 7 + t.y * 13 + i) % 9973 }); });
     t.ch = H; t.Lm = L;
   }
-  hauteurs(t) { const T = this.a.terrain, S = WORLD / 2 ** t.z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S; for (const c of t.ch) { c.h = c.h || new Float32Array(c.P.length); c.P.forEach((p, i) => { c.h[i] = T.height(x0 + p[0] / t.Lm * S, y0 - p[1] / t.Lm * S); }); } }
+  hauteurs(t) { const T = this.a.terrain, S = WORLD / 2 ** t.z, x0 = t.x * S - WORLD / 2, y0 = WORLD / 2 - t.y * S; for (const c of t.ch) { c.h = c.h || new Float32Array(c.P.length); c.P.forEach((p, i) => { const X = x0 + p[0] / t.Lm * S, Y = y0 - p[1] / t.Lm * S, h = T.height(X, Y), d = p[2] ? tablier(X, Y) : null; c.h[i] = d === null ? h : Math.max(h, d); }); } }
   update(dt) {
     const a = this.a, f = a.f, c = a.cam.position; this.t += dt; const on = a.set.trafic !== false && this.max > 0 && a.set.buildings !== false, agl = c.y - (f ? f.d.gnd : 0), nuit = a.apv.uni.uLight.value; for (const o of this.L) o.n = 0; let nl = 0; const A = this.f.geometry.attributes;
     if (on && f && agl < 3500) {

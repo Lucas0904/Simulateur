@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, scaleAt } from './geo.js';
 import { PHOTO } from './terrain.js';
+import { tablier } from './monuments.js';
 
 const LARG = { 'Type autoroutier': 14, 'Route à 2 chaussées': 8, 'Bretelle': 5.5, 'Rond-point': 8, 'Route à 1 chaussée': 5.5 };
 export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|aerodrome|surface_hydrographique|equipement_de_transport)$/;
@@ -16,7 +17,8 @@ export class Sol {
   // chemins d'un élément, en pixels
   path(c, G, N, close) { c.beginPath(); for (const r of G) { c.moveTo(r[0] * N, r[1] * N); for (let i = 2; i < r.length; i += 2) c.lineTo(r[i] * N, r[i + 1] * N); if (close) c.closePath(); } }
   build(t, F, flat) {
-    const roads = F.filter(f => f.L === 'troncon_de_route' && f.G.length && !(+f.P.position_par_rapport_au_sol < 0) && LARG[f.P.nature]), tx = F.filter(taxi), eau = F.filter(f => f.L === 'surface_hydrographique' && f.P.persistance !== 'Intermittent' && !(+f.P.position_par_rapport_au_sol < 0)), park = F.filter(f => f.L === 'equipement_de_transport' && /^Parking$/.test(f.P.nature || '') && f.G.length);
+    const T = WORLD / 2 ** t.z, surPont = g => { const i = g.length > 5 ? g.length >> 2 << 1 : 0, x = i ? g[i] : (g[0] + g[2]) / 2, y = i ? g[i + 1] : (g[1] + g[3]) / 2; return tablier((t.x + x) * T - WORLD / 2, WORLD / 2 - (t.y + y) * T) !== null; }; // un grand pont est dessiné en relief, pas peint sur l'eau
+    const roads = F.filter(f => f.L === 'troncon_de_route' && f.G.length && !(+f.P.position_par_rapport_au_sol < 0) && LARG[f.P.nature] && !(+f.P.position_par_rapport_au_sol > 0 && surPont(f.G[0]))), tx = F.filter(taxi), eau = F.filter(f => f.L === 'surface_hydrographique' && f.P.persistance !== 'Intermittent' && !(+f.P.position_par_rapport_au_sol < 0)), park = F.filter(f => f.L === 'equipement_de_transport' && /^Parking$/.test(f.P.nature || '') && f.G.length);
     if (!roads.length && !tx.length && !eau.length && !park.length) { this.vide.add(t.x + '/' + t.y); this.t.remask(t.x + '/' + t.y); return; }
     const N = this.max, S = WORLD / 2 ** t.z, L = S * scaleAt(WORLD / 2 - (t.y + .5) * S), k = N / L, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, N, N); c.globalCompositeOperation = 'lighter'; c.lineJoin = c.lineCap = 'round';
     c.fillStyle = '#00f'; for (const f of eau) { this.path(c, f.G, N, 1); c.fill('evenodd'); }
