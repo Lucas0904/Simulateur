@@ -203,15 +203,21 @@ export class Champ {
   }
 
   // --- guidage demandé par le contrôle ou le joueur
+  degagement(X, Z, nd, demi) { // encore sur la piste après l'atterrissage : la sortie devant l'avion qui donne le roulage le plus court, sans traverser d'autre piste si possible
+    const f = this.a.f, R = this.R; if (!f || !f.d.hdg && f.d.hdg !== 0) return null; let S = null;
+    for (const frein of [2.4, 4.5]) if (!S) for (const rw of R.A.rw) for (const nom of [rw.le, rw.he]) { const P = this.piste(nom); if (!P) continue; const [u, v] = this.axe(P, X, Z); if (u < 0 || u > P.len || Math.abs(v) > (rw.w || 30) / 2 + 4 || Math.abs(wrap180(P.h - f.d.hdg)) > 30) continue; const mini = f.d.gs * f.d.gs / frein + 40;
+      for (const q of R.acces) { if (q.rw !== P.i) continue; const du = (P.e ? P.len - q.u : q.u) - u; if (du < mini) continue; const N = R.chemin(q.nd, nd, P.h, undefined, false, demi); if (!N) continue; let c = du + R.arretsDe(N).length * 1500; for (let i = 1; i < N.length; i++) c += Math.hypot(R.X[N[i]] - R.X[N[i - 1]], R.Z[N[i]] - R.Z[N[i - 1]]); if (!S || c < S.c) { const k = u + Math.max(du * .5, du - 40); S = { c, N, pts: [[P.X + P.sx * k, P.Z + P.sz * k]] }; } } }
+    return S;
+  }
   route(ap, x, y, but) { // but : { rwy } ou { poste } ; rend les points Mercator, les noms des voies et les arrêts
-    const R = this.R; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap), e = f && f.s ? f.s.b / 2 : 0; let N = null, fin = [];
+    const R = this.R; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap), e = f && f.s ? f.s.b / 2 : 0; let N = null, fin = [], debut = [];
     if (but.rwy) {
       const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.fbw, T = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).sort((p, q) => p.u - q.u), pres = o => o.u < (k ? 900 : P.len * .5), entre = o => { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); };
       for (const o of T.filter(pres).slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i, false, e) || R.chemin(a, o.q.nd, undefined, P.i, false, e); if (N) { entre(o); break; } }
       if (!N) for (const o of T.slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i, true, e); if (N) { if (pres(o)) entre(o); else fin = this.remonte(P, o.u); break; } }
     }
-    else { const p = but.poste.p || R.postes.find(q => q.nom === (but.poste.nom || but.poste)); if (!p) return null; N = R.chemin(a, p.nd, cap, undefined, false, e) || R.chemin(a, p.nd, undefined, undefined, false, e) || R.chemin(a, p.nd, cap, undefined, true, e); fin = [[p.X, p.Z]]; }
-    if (!N) return null; const V = new Voie([[X, Z], ...N.map(i => [R.X[i], R.Z[i]]), ...fin], 10), pts = []; for (let i = 0; i < V.n; i += 2) pts.push(R.merc(V.X[i], V.Z[i])); pts.push(R.merc(V.X[V.n - 1], V.Z[V.n - 1])); const voies = []; let nom = null; for (let i = 0; i + 1 < N.length; i++) { const e = R.adj[N[i]].find(q => q[0] === N[i + 1]), r = e && R.d.r[e[2]]; if (r && r !== nom) { nom = r; voies.push({ nom: r, s: V.pres(R.X[N[i]], R.Z[N[i]], voies.length ? voies[voies.length - 1].s : 0)[0] }); } } return { v: V, voies, pts, noms: R.noms(N), arrets: R.arretsDe(N).map(h => { const [hx, hy] = R.merc(h.X, h.Z), r = R.A.rw[h.rw]; return { nom: h.ref || '', rwy: r.le + '/' + r.he, x: hx, y: hy }; }) };
+    else { const p = but.poste.p || R.postes.find(q => q.nom === (but.poste.nom || but.poste)); if (!p) return null; const S = this.degagement(X, Z, p.nd, e); if (S) { N = S.N; debut = S.pts; } else N = R.chemin(a, p.nd, cap, undefined, false, e) || R.chemin(a, p.nd, undefined, undefined, false, e) || R.chemin(a, p.nd, cap, undefined, true, e); fin = [[p.X, p.Z]]; }
+    if (!N) return null; const V = new Voie([[X, Z], ...debut, ...N.map(i => [R.X[i], R.Z[i]]), ...fin], 10), pts = []; for (let i = 0; i < V.n; i += 2) pts.push(R.merc(V.X[i], V.Z[i])); pts.push(R.merc(V.X[V.n - 1], V.Z[V.n - 1])); const voies = []; let nom = null; for (let i = 0; i + 1 < N.length; i++) { const e = R.adj[N[i]].find(q => q[0] === N[i + 1]), r = e && R.d.r[e[2]]; if (r && r !== nom) { nom = r; voies.push({ nom: r, s: V.pres(R.X[N[i]], R.Z[N[i]], voies.length ? voies[voies.length - 1].s : 0)[0] }); } } return { v: V, voies, pts, noms: R.noms(N), arrets: R.arretsDe(N).map(h => { const [hx, hy] = R.merc(h.X, h.Z), r = R.A.rw[h.rw]; return { nom: h.ref || '', rwy: r.le + '/' + r.he, x: hx, y: hy }; }) };
   }
 }
 
