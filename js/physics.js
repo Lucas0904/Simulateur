@@ -127,14 +127,14 @@ export class Flight {
   }
 
   // Poussée (N) du moteur k, commande n (0..1), vitesse vraie, Mach, atmosphère.
+  puissance(e, atm) { const sig = atm.rho / 1.225; return e.P * (e.type === 'piston' ? Math.max(0, sig - (1 - sig) / 7.55) : Math.min(1, sig * e.flat)); } // puissance disponible à l'altitude (W)
   thrust(k, n, tas, M, atm) {
     const e = this.s.engines[k], sig = atm.rho / 1.225;
     if (e.type === 'piston' || e.type === 'turboprop') {
-      const lapse = e.type === 'piston' ? Math.max(0, sig - (1 - sig) / 7.55) : Math.min(1, sig * e.flat);
-      const P = e.P * lapse * (0.03 + 0.97 * n), Ts = e.Ts * Math.pow(Math.max(0, P / e.P), 0.75) * Math.pow(sig, 0.3);
+      const P = this.puissance(e, atm) * (0.03 + 0.97 * n), Ts = e.Ts * Math.pow(Math.max(0, P / e.P), 0.75) * Math.pow(sig, 0.3);
       const v0 = e.eta * P / Math.max(1, Ts), v = Math.max(0, tas);
       const drag = e.windmill * 0.5 * atm.rho * v * v * (1 - n) ** (e.windN || 3);
-      return e.eta * P / Math.cbrt(v ** 3 + v0 ** 3 + 1) * (1 - 0.5 * smooth(0.55, 0.8, M)) - drag;
+      return e.eta * P / Math.cbrt(v ** 3 + v0 ** 3 + 1) * (1 - 0.5 * smooth(0.6, 0.85, M)) - drag;
     }
     const lapse = Math.pow(sig, e.lapse) * (1 - e.kM * M + e.kM2 * M * M);
     return e.T * lapse * (e.idle + (1 - e.idle) * Math.pow(n, 1.35)) * (1 - 0.35 * Math.min(1, M) * (n < 0.05 ? 1 : 0)) + (e.ab || 0) * this.ab * Math.pow(sig, 0.75) * (1 + 0.45 * M);
@@ -302,7 +302,7 @@ export class Flight {
       const E = s.engines[k];
       if (en.dem) { en.dem += dt / (E.type === 'jet' ? 24 : E.type === 'turboprop' ? 18 : 2.2); en.r = Math.min(1, en.dem); if (en.dem >= 1) { en.on = true; en.n = 0; en.dem = 0; } } else if (en.on && this.fuel > 0) en.r = 1; else en.r *= Math.exp(-dt / (E.type === 'piston' ? .7 : 7)); // r : rotation, 1 au ralenti
       const has = this.fuel > 0 && en.on && !en.fail;
-      const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) : E.type === 'turboprop' ? 0.9 : 0.35;
+      const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) * (E.spool || 1) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);
       let T = has ? this.thrust(k, en.n, u, M, atm) * (1 - 0.18 * (this.ice || 0)) : -E.drag * Q;
       if (this.reverse && onG && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
@@ -314,7 +314,7 @@ export class Flight {
         const pw = E.P * en.n; _m.z += s.torque * pw / Math.max(30, 2 * Math.PI * E.rpm / 60) ;
         _m.y += s.pfactor * T * Math.max(0, al) * 1.2;
       }
-      flow += has ? E.sfc * Math.max(0.06, E.type === 'jet' ? Math.abs(T) / 1000 : E.P * en.n / 1000) + (E.ab ? this.ab * E.ab / 1000 * E.sfcAb : 0) : 0;
+      flow += has ? E.sfc * (E.type === 'jet' ? Math.max(E.T * .047 * Math.pow(atm.rho / 1.225, .35), Math.abs(T)) : this.puissance(E, atm) * Math.max(E.type === 'piston' ? .07 : .22, en.n)) / 1000 + (E.ab ? this.ab * E.ab / 1000 * E.sfcAb : 0) : 0; // débit de ralenti des réacteurs, puissance réelle à l'altitude pour les hélices
     });
     this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
     this.g = _f.y / (this.mass * G);
