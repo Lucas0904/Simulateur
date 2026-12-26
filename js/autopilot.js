@@ -53,6 +53,11 @@ export class Autopilot {
     const d = this.f.d, alt = d.alt / FT; if (this.altOn && this.ver === 'DES') { this.ver = 'ALT'; this.vs = 0; this.alt = this.now('alt'); return null; } if (!this.plan.length || !this.tr.T) return 'Choisis une destination sur la carte'; if (d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft'; if (this.gsCap) return 'Plan de descente ILS déjà suivi';
     but = but ?? this.palierFinal(); if (but > alt - 300) return "Déjà à l'altitude d'approche"; if (this.lat !== 'LOC') this.lat = 'NAV'; this.latOn = this.altOn = true; this.vsOn = false; this.vs = 0; this.ver = 'DES'; this.alt = but; this.pal = d.alt; this.tot = !!tout; this.set = {}; this.land = null; return null;
   }
+  // remise de gaz : pleine poussée, montée à la vitesse d'approche dans l'axe, puis accélération
+  remise(mini = 0) {
+    const f = this.f, d = f.d, s = f.s, e = (this.ils ? this.ils.elev : d.gnd) / FT, l = s.id === 'dr400'; if (f.onGround || d.ra < 1) return 'La remise de gaz se fait avant de toucher la piste'; if (f.crashed) return null;
+    this.app = this.gsCap = false; this.land = null; this.set = {}; this.latOn = this.altOn = this.athr = true; this.vsOn = false; this.vs = 0; this.lat = 'GA'; this.ver = 'TOGA'; this.hdg = Math.round(this.ils ? this.ils.hdg : d.hdg) % 360; this.alt = Math.ceil(Math.max(e + (l ? 1000 : s.id === 'tbm930' ? 2000 : 3000), mini) / 100) * 100; this.spd = l ? s.vy : s.vref + 10; this.acc = e + (l ? 500 : 1500); f.spoil = 0; f.armed = false; return null;
+  }
   palierFinal() { return Math.ceil(((this.ils ? this.ils.elev : 0) / FT + (this.f.s.id === 'dr400' ? 1000 : this.f.s.id === 'tbm930' ? 1800 : 3000)) / 100) * 100; }
   approche() {
     if (!this.ils) return "Pas d'approche aux instruments sur ce terrain"; this.app = !this.app; if (this.app && !this.full) { const L = this.lat; if (this.engage()) { this.app = false; return 'Pilote auto disponible au-dessus de 100 ft'; } if (L === 'NAV') this.lat = L; }
@@ -75,10 +80,12 @@ export class Autopilot {
     // --- automanette
     if (this.athr && !f.crashed) {
       const flare = this.land === 'FLARE' || this.land === 'ROLL';
-      if (flare) f.in.thr = Math.max(0, f.in.thr - dt * 0.25);
+      if (this.ver === 'TOGA' && this.altOn) f.in.thr = Math.min(s.supersonic ? .7 : 1, f.in.thr + dt * .5); // Rafale : poussée réduite, il en a trop
+     
+      else if (flare) f.in.thr = Math.max(0, f.in.thr - dt * 0.25);
       else {
         let tgt = this.spd; const mk = s.mmo ? d.cas * (s.mmo - 0.02) / Math.max(0.1, d.mach) : 1e9;
-        tgt = Math.min(tgt, mk, s.vmo - 5);
+        tgt = Math.min(tgt, mk, s.vmo - 5, f.vmaxConf - 5);
         const err = (tgt - d.cas) * KT, want = clamp(err * 0.12, -0.9, 1.4);
         const rate = s.fbw && !s.supersonic ? 0.11 : 0.16;
         f.in.thr = clamp(f.in.thr + clamp((want - (d.dV || 0)) * 0.09, -rate, rate) * dt, 0, 1);
@@ -89,10 +96,11 @@ export class Autopilot {
     // --- latéral
     let bankC = 0, rud, trkT = null, ff = 0;
     if (this.app && this.lat !== 'LOC' && dv && dv.along > 0 && dv.along < 40000 && Math.abs(dv.loc) < 2.2 && Math.abs(wrap180(d.trk - this.ils.hdg)) < 100) this.lat = 'LOC';
-    if (this.lat === 'LOC' && dv) {
+    if (this.lat === 'GA') trkT = dv && Math.abs(dv.xt) < 2000 ? this.ils.hdg - clamp(dv.xt / Math.max(250, V * 9) * DEG, -20, 20) : this.hdg;
+    else if (this.lat === 'LOC' && dv) {
       trkT = this.ils.hdg - clamp(dv.xt / Math.max(250, V * 9) * DEG, -35, 35);
     } else if (this.lat === 'NAV' && this.plan.length) {
-      if (this.tr.T && !this.tr.fini) { const q = this.tr.consigne(); trkT = q.trk; ff = q.bank; } else trkT = between(f.x, f.y, this.plan[this.wp].x, this.plan[this.wp].y).brg;
+      if (this.tr.T && !this.tr.fini) { const q = this.tr.consigne(); trkT = q.trk; ff = q.bank; } else trkT = this.tr.fini ? this.tr.crs : between(f.x, f.y, this.plan[this.wp].x, this.plan[this.wp].y).brg; // route finie : tout droit
     } else if (this.lat === 'VOR' && this.radio) { // axe VOR, cap tenu dans le cône de silence au-dessus de la balise
       const r = this.radio.r[0]; if (!r.b || !r.ok) { this.lat = 'HDG'; this.hdg = this.now('hdg'); this.msg = 'VOR perdu : le pilote auto garde le cap'; } else trkT = r.crs - (r.cone ? 0 : clamp(r.d * Math.sin(r.ecart * RAD) / Math.max(600, V * 12) * DEG, -45, 45));
     }
@@ -112,12 +120,16 @@ export class Autopilot {
     } else if (this.altOn && this.ver === 'ALT') {
       const e = this.alt * FT - d.alt, lim = Math.max(300, Math.abs(this.vs || this.rate)) * FT / 60;
       vsC = clamp(e * 0.11, -lim, lim);
+    } else if (this.altOn && this.ver === 'TOGA') { // la pente tient la vitesse
+      vsC = clamp(d.vs + V * (d.dV || 0) / G + (d.cas - this.spd) * KT * .6, 2.5, Math.min(s.supersonic ? 60 : 22, V * (s.supersonic ? .25 : .2))); const a = d.alt / FT;
+      if (a > Math.min(this.acc, this.alt - 200)) { this.ver = 'VS'; this.vsOn = true; this.vs = s.id === 'dr400' ? 500 : 1500; this.spd = s.id === 'dr400' ? s.vy + 10 : Math.min(200, s.cruise); if (this.suite && this.plan.length) { this.lat = 'NAV'; this.tr.part(); } this.suite = false; this.msg = 'Remise de gaz : rentre les volets par étapes'; }
     } else if (this.altOn && this.ver === 'DES') {
       const h = this.tr.profil(), e = h - d.alt, k = clamp(1 - e / (300 * FT), 0, 1); if (!this.latOn || this.lat === 'HDG' || !this.tr.T) { this.ver = 'VS'; this.vsOn = true; this.vs = Math.min(-500, this.now('vs')); } // hors de la route, plus de profil
-      vsC = Math.max(-20, lerp(this.tot ? -1000 * FT / 60 : clamp(((this.pal ?? d.alt) - d.alt) * .11, -3, 3), -d.gs * this.tr.pente + clamp(e * .08, -6, 6), k)); { const x = d.cas - this.spd - 15; if (this.athr && x > 0) vsC *= clamp(1 - x / 60, .35, 1); } // trop vite : pente adoucie, à rattraper avec les aérofreins
+      vsC = Math.max(-20, lerp(this.tot && !this.tr.enAttente ? -1000 * FT / 60 : clamp(((this.pal ?? d.alt) - d.alt) * .11, -3, 3), -d.gs * this.tr.pente + clamp(e * .08, -6, 6), k)); { const x = d.cas - this.spd - 15; if (this.athr && x > 0) vsC *= clamp(1 - x / 60, .35, 1); } // trop vite : pente adoucie, à rattraper avec les aérofreins
       if (!(Math.abs(f.time - this.tr0) < 2)) { this.tr0 = f.time; this.mini = 0; if (this.carreau && this.tr.T) for (let q = 0; q <= 12; q += 2) if (this.tr.reste - q * NM > 16 * NM) { const p = this.tr.a(this.tr.s + q * NM); this.mini = Math.max(this.mini, this.carreau(p.x, p.y)); } } // relief sur la route à venir, jusqu'à l'approche
       const z = this.mini * FT; this.bute = vsC < 0 && z > 0 && d.alt - z < Math.max(3, Math.abs(vsC)) * 9 && this.mini > this.alt + 50; if (this.bute) vsC = clamp((z - d.alt) * .11, vsC, 2);
       if (this.athr && !s.supersonic && this.spd > 250 && d.alt < 10300 * FT) this.spd = 250; // limite sous 10 000 ft
+      if (k > .5) this.pal = d.alt; // en attente, l'avion garde l'altitude atteinte
       const r = this.alt * FT - d.alt; if (r > 0 || k > 0 && Math.abs(r) < Math.abs(vsC) * 9) this.ver = 'ALT';
     } else {
       vsC = this.vs * FT / 60;

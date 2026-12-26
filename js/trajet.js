@@ -3,6 +3,7 @@
 import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleAt, atmosphere, tasFromCas } from './geo.js';
 
 const cap = (x0, y0, x1, y1) => Math.atan2(x1 - x0, y1 - y0) * DEG;
+const KG = { a320: 6.6, a350: 14.4, falcon8x: 3.1, tbm930: .72, dr400: .28, rafale: 5.5 }; // kg par mille nautique en croisière
 const Z1 = 10000 * FT, PALIER = s => s.cruise > 250 ? (s.id === 'a350' ? 12 : 9) * NM : 0;
 const PENTE = s => Math.tan((s.cruise > 250 ? 2.6 : 3) * RAD); // pente de descente, tenable moteurs réduits
 export const rayon = (v, phi = 21) => v * v / (G * Math.tan(phi * RAD)); // rayon de virage (m) à la vitesse sol v (m/s)
@@ -32,6 +33,22 @@ export function construire(o, P, V, w0 = 0) {
   }
   return { S, L };
 }
+// Plus court chemin fait d'un arc, d'une droite et d'un arc, d'une position et d'un cap à d'autres (Dubins). Rend des segments, longueurs s à recaler.
+export function rejoint(x, y, h, X, Y, H, R, w) {
+  const k = scaleAt((y + Y) / 2), r = R / k, C = (x, y, h, g) => [x + g * r * Math.cos(h * RAD), y - g * r * Math.sin(h * RAD)]; let B = null;
+  for (const g of [1, -1]) for (const e of [1, -1]) { // sens du premier et du second virage
+    const [a, b] = C(x, y, h, g), [c, d] = C(X, Y, H, e), D = Math.hypot(c - a, d - b); let q = cap(a, b, c, d); if (g !== e) { if (D < 2 * r) continue; q += g * Math.asin(2 * r / D) * DEG; } else if (D < 1) q = h;
+    const u = (wrap360((q - h) * g) + 1e-7) % 360, v = (wrap360((H - q) * e) + 1e-7) % 360, l = g === e ? D : Math.sqrt(D * D - 4 * r * r), L = (u + v) * RAD * r + l; if (!B || L < B.L) B = { L, g, e, a, b, c, d, q, u, v, l };
+  }
+  const S = [], arc = (cx, cy, g, h0, da) => da * RAD * R > 1 && S.push({ arc: 1, cx, cy, r, R, sg: g, h0: wrap360(h0), da: da * g, len: da * RAD * R, w, tour: 1 }), n = B.q * RAD, x0 = B.a - B.g * r * Math.cos(n), y0 = B.b + B.g * r * Math.sin(n);
+  arc(B.a, B.b, B.g, h, B.u); if (B.l * k > 1) S.push({ x0, y0, x1: x0 + Math.sin(n) * B.l, y1: y0 + Math.cos(n) * B.l, c: wrap360(B.q), len: B.l * k, w, tour: 1 }); arc(B.c, B.d, B.e, B.q, B.v); return S;
+}
+// Circuit d'attente : p, le point ; c, route de rapprochement ; sg, 1 à droite, -1 à gauche ; R, rayon ; l, longueur des branches. c0 : route à l'arrivée sur le point.
+export function hippodrome(p, c, sg, R, l, c0, w) {
+  const k = scaleAt(p.y), a = c * RAD, u = [Math.sin(a) / k, Math.cos(a) / k], t = [Math.cos(a) * sg / k, -Math.sin(a) * sg / k], A = { x: p.x + t[0] * 2 * R, y: p.y + t[1] * 2 * R }, B = { x: A.x - u[0] * l, y: A.y - u[1] * l }, I = { x: p.x - u[0] * l, y: p.y - u[1] * l }, o = wrap360(c + 180);
+  const vir = (cx, cy, h0) => ({ arc: 1, cx, cy, r: R / k, R, sg, h0, da: 180 * sg, len: Math.PI * R, w, tour: 1 }), dr = (P, Q, c) => ({ x0: P.x, y0: P.y, x1: Q.x, y1: Q.y, c, len: l, w, tour: 1 }), fin = [vir(I.x + t[0] * R, I.y + t[1] * R, o), { ...dr(I, p, c), bout: 1 }];
+  if (Math.abs(wrap180(c0 - c)) < 3) return [vir(p.x + t[0] * R, p.y + t[1] * R, c), dr(A, B, o), ...fin]; return [...rejoint(p.x, p.y, c0, B.x, B.y, o, R, w), ...fin];
+}
 // Point, cap et courbure sur un segment, à u mètres de son début.
 export function sur(g, u) {
   if (!g.arc) { const k = clamp(u / g.len, 0, 1); return { x: lerp(g.x0, g.x1, k), y: lerp(g.y0, g.y1, k), c: g.c, R: 0 }; }
@@ -45,7 +62,7 @@ export function projette(g, x, y) {
 
 export class Trajet {
   constructor(ap) { this.ap = ap; this.dep = null; this.raz(); }
-  raz() { this.T = null; this.P = null; this.k = 0; this.s = this.xt = this.t = 0; this.crs = null; this.V = []; }
+  raz() { this.hold = null; this.T = null; this.P = null; this.k = 0; this.s = this.xt = this.t = 0; this.crs = null; this.V = []; }
   get L() { return this.T ? this.T.L : 0; }
   get reste() { return Math.max(0, this.L - this.s); } // mètres jusqu'au seuil, virages compris
   // altitude (ft) et vitesse sol (m/s) prévues, a : mètres depuis le départ, b : mètres avant l'arrivée
@@ -56,16 +73,29 @@ export class Trajet {
   }
   // repart de la position de l'avion, ou de la piste de départ tant qu'il n'a pas décollé
   part() {
-    const ap = this.ap, f = ap.f, P = ap.plan, sol = f.onGround && !f.touch && this.dep; this.P = P; this.n = P.length; this.w = ap.wp; this.k = 0; this.s = this.xt = 0; if (ap.wp >= P.length || f.onGround && f.touch) { this.T = null; this.crs = null; return; }
+    const ap = this.ap, f = ap.f, P = ap.plan, sol = f.onGround && !f.touch && this.dep; this.P = P; this.n = P.length; this.w = ap.wp; this.k = 0; this.s = this.xt = 0; if (this.hold) this.hold.tour = this.hold.fin = 0; if (ap.wp >= P.length || f.onGround && f.touch) { this.T = null; this.crs = null; return; }
     const o = this.o = sol ? { ...this.dep } : { x: f.x, y: f.y, hdg: f.d.gs > 15 ? f.d.trk : f.d.hdg, v: Math.max(30, f.d.gs) }, R = P.slice(ap.wp), d = R.map((p, i) => i ? between(R[i - 1].x, R[i - 1].y, p.x, p.y).d : between(o.x, o.y, p.x, p.y).d), tot = d.reduce((a, b) => a + b, 0); let a = 0; this.V = []; this.H = [];
     R.forEach((p, i) => { a += d[i]; const q = this.prevu(a, tot - a, sol); this.V[ap.wp + i] = q.v; this.H[ap.wp + i] = q.h; }); if (sol) o.v = Math.max(f.s.vy * .85, f.s.vr + 15) * KT; else this.V[ap.wp] = this.vers(this.V[ap.wp], d[0]); this.w0 = ap.wp; this.bati();
   }
   vers(v, d) { const g = this.ap.f.d.gs, k = clamp((40 * NM - d) / (25 * NM), 0, 1); return g < 30 ? v : lerp(v, Math.max(g, this.ap.f.s.vref * KT * .9), k); } // plus le point est proche, plus la vraie vitesse compte
-  bati() { this.T = construire(this.o, this.P.slice(this.w0), this.V.slice(this.w0), this.w0); this.id = (this.id || 0) + 1; }
+  bati() {
+    const h = this.hold, P = this.P, w0 = this.w0, i = h ? P.indexOf(h.p) : -1; if (h && (i < w0 || i >= P.length - 1)) this.hold = null;
+    if (!this.hold) this.T = construire(this.o, P.slice(w0), this.V.slice(w0), w0);
+    else { // jusqu'au point, entrée et un tour, puis la suite de la route
+      const s = this.ap.f.s, S = h.tour ? [] : construire(this.o, P.slice(w0, i + 1), this.V.slice(w0), w0).S, f = S[S.length - 1], z = f && sur(f, f.len), v = h.tour ? Math.max(35, this.ap.f.d.gs) * 1.05 : Math.max(35, Math.min(this.V[i], 240 * KT * 1.35)); h.R = rayon(v, s.id === 'dr400' ? 18 : 23); h.l = v * (this.ap.f.d.alt > 14000 * FT ? 90 : 60);
+      S.push(...hippodrome(h.p, h.crs, h.sg, h.R, h.l, h.tour ? h.crs : z ? z.c : h.crs, i)); S.push(...construire({ x: h.p.x, y: h.p.y, hdg: h.crs, v }, P.slice(i + 1), this.V.slice(i + 1), i + 1).S); let L = 0; for (const g of S) { g.s = L; L += g.len; } this.T = { S, L };
+    }
+    this.id = (this.id || 0) + 1; }
   cherche() { // segment où se trouve l'avion, toujours vers l'avant
-    const S = this.T.S, f = this.ap.f; let q; if (!S.length) return; while (true) { q = projette(S[this.k], f.x, f.y); if (q.u > S[this.k].len && this.k < S.length - 1) this.k++; else break; }
+    const S = this.T.S, f = this.ap.f; let q; if (!S.length) return; while (true) { q = projette(S[this.k], f.x, f.y); if (q.u > S[this.k].len && this.k < S.length - 1) { if (S[this.k].bout && this.hold) { const h = this.hold; h.tours++; if (h.fin) this.hold = null; else { h.tour = 1; this.w0 = S[this.k].w; this.bati(); this.k = 0; return this.cherche(); } } this.k++; } else break; }
     const g = S[this.k]; this.s = g.s + clamp(q.u, 0, g.len); this.xt = q.xt; this.fini = q.u > g.len; this.crs = sur(g, q.u).c; const w = Math.min(g.w + (g.fin && q.u > g.len / 2 ? 1 : 0), this.P.length - 1); if (w > this.ap.wp) this.ap.wp = this.w = w;
   }
+  // attente sur un point du plan, avant la piste. sg : 1 virages à droite, -1 à gauche ; la route de rapprochement est celle de l'arrivée sur le point
+  attend(p, sg = 1) {
+    const ap = this.ap, i = ap.plan.indexOf(p); if (i < ap.wp || i >= ap.plan.length - 1) return false; if (!this.T) this.part(); let c = null; if (this.T) for (const g of this.T.S) if (g.w === i && !g.arc) c = g.c; const a = i > ap.wp ? ap.plan[i - 1] : ap.f; this.hold = { p, sg, crs: c ?? between(a.x, a.y, p.x, p.y).brg, tours: 0 }; this.part(); return true;
+  }
+  quitte() { const h = this.hold; if (!h) return; if (this.T && this.T.S[this.k] && this.T.S[this.k].tour) h.fin = true; else { this.hold = null; this.part(); } } // dans le circuit, l'avion finit son tour
+  get enAttente() { const g = this.hold && this.T && this.T.S[this.k]; return !!(g && g.tour); }
   a(s) { const S = this.T.S; let i = this.k; while (i < S.length - 1 && s > S[i].s + S[i].len) i++; return sur(S[i], s - S[i].s); }
   step(dt) {
     const ap = this.ap, f = ap.f, P = ap.plan; if (!P.length) { this.T = null; this.P = P; this.crs = null; return; } if (P !== this.P || P.length !== this.n || ap.wp !== this.w) this.part(); if (f.onGround && !f.touch && this.dep) return; if (!this.T) { if (!f.onGround) this.part(); return; }
@@ -73,7 +103,7 @@ export class Trajet {
     if (nav ? X > 2.5 * NM || e > 120 && X > .5 * NM : X > (f.s.id === 'dr400' ? .25 : .5) * NM || e > 50) { // écarté : la route repart de l'avion
       if (!nav) while (ap.wp < P.length - 1) { const p = P[ap.wp], q = P[ap.wp + 1]; if (between(f.x, f.y, p.x, p.y).d < 30 * NM && between(f.x, f.y, q.x, q.y).d < between(p.x, p.y, q.x, q.y).d) ap.wp++; else break; } return this.part();
     }
-    const S = this.T.S, g = S[this.k], n = S[this.k + 1], w = ap.wp; if (g.arc || g.w !== w || !n || !n.arc) return; const d = g.len - (this.s - g.s); if (d < f.d.gs * 8) return; // rayon ajusté à la vitesse réelle, avant le virage
+    const S = this.T.S, g = S[this.k], n = S[this.k + 1], w = ap.wp; if (g.tour || n && n.tour || g.arc || g.w !== w || !n || !n.arc) return; const d = g.len - (this.s - g.s); if (d < f.d.gs * 8) return; // rayon ajusté à la vitesse réelle, avant le virage
     if (!n.fin) { const v = f.d.gs * 1.06; if (this.o.hdg !== undefined && Math.abs(v - this.o.v) > 4) { this.o.v = v; this.bati(); this.k = 0; this.cherche(); } return; }
     const v = this.vers(this.V[w], d); if (Math.abs(v - this.V[w]) > 5) { this.V[w] = v; if (w + 1 < P.length) this.V[w + 1] = this.vers(this.V[w + 1], d + between(P[w].x, P[w].y, P[w + 1].x, P[w + 1].y).d * 1.5); this.o = { x: g.x0, y: g.y0 }; this.w0 = w; this.bati(); this.k = 0; this.cherche(); }
   }
@@ -87,9 +117,9 @@ export class Trajet {
     const put = (g, z) => { const q = sur(g, z), p = [q.x, q.y]; const w = g.w + (g.fin && z > g.len / 2 + .01 ? 1 : 0); if (w > this.ap.wp) { if (!b.length && a.length) b.push(a[a.length - 1]); b.push(p); } else a.push(p); };
     for (let i = this.k; i < T.S.length; i++) { const g = T.S[i], z0 = Math.max(0, u - g.s), m = g.arc ? Math.max(2, 2 * Math.ceil(Math.abs(g.da) / 8)) : 1; if (i === this.k) put(g, z0); for (let j = 1; j <= m; j++) { const z = g.len * j / m; if (z > z0) put(g, z); } } return this.cc = { a, b };
   }
-  // liste des étapes : cap, distance (virages compris) et altitude prévue
+  // liste des étapes : cap, distance (virages compris), altitude, durée (s) et carburant (kg) prévus
   etapes() {
-    const T = this.T, O = []; if (!T) return O; for (let i = this.ap.wp; i < this.P.length; i++) { let e = null, c = null; for (const g of T.S) { if (g.w > i) break; if (g.w === i) { if (!g.arc) c = g.c; e = g.s + (g.fin ? g.len / 2 : g.len); } } if (e !== null) O.push({ i, p: this.P[i], d: Math.max(0, e - this.s), c: c ?? T.S[0].c, h: this.H[i] }); } return O;
+    const T = this.T, O = [], f = this.ap.f; if (!T) return O; let d0 = 0, t = 0, u = 0, h0 = f.d.alt / FT, v0 = f.d.gs > 60 * KT ? f.d.gs : this.V[this.ap.wp]; for (let i = this.ap.wp; i < this.P.length; i++) { let e = null, c = null; for (const g of T.S) { if (g.w > i) break; if (g.w === i) { if (!g.arc) c = g.c; e = g.s + (g.fin ? g.len / 2 : g.len); } } if (e !== null) { const d = Math.max(0, e - this.s), h = this.H[i], v = this.V[i], l = Math.max(0, d - d0), r = (h - h0) / Math.max(1, l / NM); t += l / Math.max(25, (v + v0) / 2); u += l / NM * KG[f.s.id] * clamp(1 + r / (r > 0 ? 260 : 420), .35, 2.2); O.push({ i, p: this.P[i], d, c: c ?? T.S[0].c, h, t, u }); d0 = d; h0 = h; v0 = v; } } return O;
   }
   get pente() { return PENTE(this.ap.f.s); }
   // profil de descente : pente constante, avec un palier de 9 à 12 NM à 10 000 ft pour passer à 250 kt et 8 NM en bas pour sortir train et volets
