@@ -245,6 +245,7 @@ export class Atc {
     if (R.a > D - 1.5 && (X < lead || R.a - 1.75 * X > D - 1.5) || axe) { j = 'inter'; const k = Math.abs(R.xt) < (T ? .4 : .25) ? 0 : !T && Math.abs(R.xt) < (jet ? 1 : .7) ? 15 : 30; des = wrap360(t.hdg - Math.sign(R.xt) * k); reste = R.a; g.side = Math.sign(R.xt) || s; }
     else if (R.a >= D + 2.5) { j = 'base'; const [x, y] = this.pt(t, Math.min(R.a, D + 4), Math.sign(R.xt) * lead * .8); des = R.a < D + 5 ? wrap360(t.hdg - Math.sign(R.xt) * 90) : between(f.x, f.y, x, y).brg; reste = Math.abs(R.xt) + D + 1; }
     else { j = 'arriere'; const [x, y] = this.pt(t, R.a < -10 ? -4 : Math.max(R.a + 6, Math.min(D + 4, R.a + 12)), s * L); des = between(f.x, f.y, x, y).brg; reste = D + 1.5 - R.a + L + D; }
+    g.reste = reste;
     { const w = a.S.wind, v = Math.max(40, f.d.tas); if (w) des += Math.asin(clamp(w.v * KT * Math.sin((w.d - des) * RAD) / v, -.4, .4)) / RAD; } des = Math.round(wrap360(des) / 5) * 5 % 360 || 360;
     const o = {}, neuf = j !== g.jambe; if (neuf && this.t - (c.th || -99) > (j === 'inter' ? 6 : 15) || c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) > 14 && this.t - c.th > (j === 'inter' ? 12 : 35) && (j !== 'inter' || !T)) { if (c.hdg === undefined || Math.abs(wrap180(des - c.hdg)) >= 5 || j === 'inter') o.hdg = des; g.jambe = j; }
     // altitude : profil de descente à 300 pieds par nautique, jamais sous l'altitude minimale de guidage

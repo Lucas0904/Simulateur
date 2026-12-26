@@ -43,3 +43,9 @@ Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. 
 ## Nice
 
 Le contrôle fait arriver sur la 04L et partir de la 04R tant que le vent arrière reste sous 15 kt : dans l'axe des 22, le relief est trop proche pour une arrivée en ligne droite. Le seuil de 15 kt et ce choix de pistes sont une simplification du simulateur, pas une règle publiée.
+
+## Trafic et joueur au roulage
+- Le trafic lit la ligne verte du joueur (600 m devant lui) et s'arrête avant un croisement, sauf s'il a le temps de passer (8 s de marge). Quand la ligne verte change, les avions qui viendraient en face prennent une autre voie s'il y en a une.
+- Si le joueur reste arrêté plus de 20 s, le trafic reprend sa route. Un avion bloqué par lui près d'une minute peut finir par le traverser, sans collision comptée.
+- Un seul avion à la fois est aligné sur une piste.
+- Essai : `node tests/roulage-joueur.mjs [OACI] [avion] [roulages] [-v]`, `GRAINE=` pour un autre tirage. Le pilote simulé suit la ligne verte et ne freine que pour un avion arrêté ou plus lent devant lui.
