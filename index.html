@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Simu France">
 <meta name="theme-color" content="#0c1a26">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css"><link rel="stylesheet" href="atc.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css"><link rel="stylesheet" href="atc.css"><link rel="stylesheet" href="nav.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body><div id="bord"></div><script>if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('app')</script>
@@ -34,7 +34,7 @@
   <button id="cal" data-a="cal" hidden>Recentrer</button>
 </div>
 <div id="panel" hidden></div>
-<div id="mapv" hidden><canvas id="mapc"></canvas><div id="mapb"><button data-a="mapclose">Fermer</button><button data-a="mapme">Centrer</button></div><div id="mapi" hidden></div></div>
+<div id="mapv" hidden><canvas id="mapc"></canvas><div id="mapb"><button id="mapp">Plan de vol</button><button data-a="mapclose">Fermer</button><button data-a="mapme">Centrer</button></div><div id="mapi" hidden></div><div id="mapf" hidden></div></div>
 <div id="home"></div>
 <div id="toast" role="status"></div>
 <div id="load"><div><h1>Simulateur France</h1><p id="loadT">Chargement…</p><i><b id="loadB"></b></i></div></div>
