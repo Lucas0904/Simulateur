@@ -27,6 +27,10 @@ Ne pas utiliser pour la navigation réelle.
 ## Au sol
 Depuis un poste : clairance, repoussage, roulage par les vraies voies, traversées de piste, puis tour. En mode assisté, le copilote fait les demandes ; il reste à toucher « Repoussage » et à suivre la ligne verte.
 
+Points d'attente : quand la carte n'en a pas avant une piste traversée, le simulateur en ajoute un à 35 m du bord. Cette distance est un choix du simulateur, pas une valeur publiée.
+
+Si le pilote se pose malgré l'ordre de remettre les gaz, l'écart est noté et la tour reprend l'avion au sol.
+
 ## Réglages
 Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. Le copilote peut aussi afficher les caps, niveaux et vitesses sur le pilote automatique. Français ou anglais.
 
