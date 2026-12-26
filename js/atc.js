@@ -303,7 +303,7 @@ export class Atc {
   porte() { // au poste : le copilote enchaîne les appels en mode assisté ; sinon, repousser sans accord est une faute
     const h = this.a.hub, ph = this.ph, c = this.cl; if (!h || !this.a.poste && !c.repousse && !h.push) return; const pousse = !!h.push, la = pousse || !!h.auPoste();
     if (pousse && !c.repousse && !this.vfr && this.o.niveau !== 'assiste' && this.une('pousse')) this.fautif('repoussage', 'Repoussage sans autorisation'); if (this.o.niveau !== 'assiste' || !this.calme() || this.t < 5) return;
-    if (ph === 'prevol' && this.une('aclair', 30)) this.demande('clair'); else if (ph === 'repousse' && !this.vfr) { if (!c.repousse && !this.av.push && this.u && this.une('apush', 25)) this.demande('push'); else if (c.repousse && !la && !this.av.aroule) { this.av.aroule = 1; this.demande('roule'); } }
+    if (ph === 'prevol' && this.une('aclair', 30)) this.demande('clair'); else if (ph === 'repousse' && !this.vfr) { if (!c.repousse && !this.av.push && this.u && this.une('apush', 25)) this.demande('push'); else if (c.repousse && (!la || this.a.hub.taille && this.a.hub.taille(this.a.f.s.id) > 2 && this.a.f.eng.every(e => e.on)) && !this.av.aroule) { this.av.aroule = 1; this.demande('roule'); } }
   }
   solPas(q) {
     const f = this.a.f, A = this.A, t = this.axe(A, this.rwD); if (!t || !this.calme()) return; const x = this.traverse && this.traverse[0];

@@ -111,3 +111,13 @@ Programme, numéros de vol, horaires et passagers : inventés, sur des liaisons 
 
 ## Carrière
 `js/carriere.js`, onglet « Carrière ». Les licences (`LIC`) se passent dans l'ordre : DR400, TBM 930, Falcon 8X, A320, A350. Chaque examen est une mission en vol, avec atterrissage à la main et une note minimale. Les contrats viennent du programme des vols de ligne, dans la ville où se trouve le pilote ; la prime dépend de la distance, de l'avion, de la météo, de la réputation et de la note du vol. Les prix, primes et seuils sont inventés pour le jeu. Le Rafale n'a pas de carrière. Tout est gardé sur l'appareil, sous la clé `carriere`. Le vol libre et les missions ne sont pas limités.
+
+## Vols complets de contrôle
+
+`node tests/vol-complet.cjs [avion] [départ] [arrivée]` joue un vol de ligne de la porte à la porte avec un pilote simulé, `node tests/reseaux.mjs [OACI] [-v]` contrôle la ligne verte de tous les aérodromes.
+
+- Sol : quand les voies de la carte ont des trous, la ligne verte du joueur suit la piste ou comble l'écart (600 m au plus). Ces liaisons ne sont pas des voies officielles. Restent sans trajet : quelques pistes de LFBR, LFNH et LFOQ.
+- Avions légers : au départ, garés nez vers la sortie, car ils n'ont pas de repoussage.
+- Descente automatique : à moins de 16 NM de la piste et jusqu'à 3 NM, elle garde 500 ft au-dessus du sol survolé (marge choisie, pas publiée).
+- Carburant du trajet : dix minutes de guidage à l'arrivée et une hausse sur les vols de moins de 250 NM, estimées d'après ces vols.
+- Mémoire : les deux derniers avions restent chargés, un seul sur iPhone.

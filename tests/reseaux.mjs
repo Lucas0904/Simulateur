@@ -1,0 +1,16 @@
+// Contrôle le guidage au sol de tous les aérodromes, de chaque poste à chaque piste et retour : node tests/reseaux.mjs [OACI] [-v]
+import fs from 'fs'; import * as THREE from '../vendor/three.module.min.js';
+import { parseAirports } from '../js/airports.js'; import { Trafic } from '../js/trafic.js'; import { PLANES } from '../js/planes.js';
+const lis = u => JSON.parse(fs.readFileSync(new URL('../' + u, import.meta.url))); globalThis.fetch = async u => ({ ok: true, json: async () => lis(u) });
+const V = process.argv.includes('-v'), seul = process.argv[2] && process.argv[2][0] === 'L' ? process.argv[2] : null, aps = parseAirports(lis('data/airports.json')), T3 = ['a350', 'a320', 'falcon8x', 'dr400']; let n = 0, ko = 0, serre = 0; const champs = new Map(); const par = {};
+for (const A of aps) {
+  if (seul && A.id !== seul || !fs.existsSync(new URL(`../data/aero/${A.id}.json`, import.meta.url))) continue;
+  const f = { x: A.x, y: A.y, d: { agl: 0, gs: 0, hdg: 0 }, s: PLANES.dr400 }, app = { set: {}, world: new THREE.Group(), terrain: { uni: { uCurve: { value: 0 } }, height: () => A.elev }, aps, apv: { near: [A] }, wx: { w: [250, 10] }, f, phase: 'home', ts: 1 };
+  const t = new Trafic(app); t.modele = async () => null; t.dessine = () => { }; await t.ouvre(A); const R = t.R; if (!R || !R.acces.length) continue; R.use.clear();
+  const P = R.postes.filter(p => p.nd >= 0), pas = Math.max(1, Math.floor(P.length / 12));
+  for (let i = 0; i < P.length; i += pas) { const p = P[i], [x, y] = R.merc(p.X, p.Z); f.s = PLANES[T3[p.k]]; if (!f.s) continue; f.x = x; f.y = y; f.d.hdg = p.h;
+    for (const r of A.rw) for (const nom of [r.le, r.he]) { if (r.len < f.s.L * 25 && f.s.fbw || !R.acces.some(q => A.rw[q.rw] === r)) continue; n++; const go = t.route(A, x, y, { rwy: nom }); if (!go) { ko++; (par[A.id] = par[A.id] || new Set()).add('départ ' + nom); if (V) console.log(A.id, p.nom, p.k, 'vers', nom); } else for (const q of P) if (q !== p && !q.etroit) { const [s, d] = go.v.pres(q.cx, q.cz), [X, Z] = go.v.en(s), lim = f.s.b / 2 + 1.5, r = q.h * Math.PI / 180, b = PLANES[['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'][q.k]], u = (X - q.cx) * Math.sin(r) - (Z - q.cz) * Math.cos(r), v = (X - q.cx) * Math.cos(r) + (Z - q.cz) * Math.sin(r); if (Math.abs(u) < b.L / 2 + lim * .6 && Math.abs(v) < 2 + lim || Math.abs(v) < b.b / 2 + lim * .6 && Math.abs(u) < 2 + lim) { serre++; champs.set(A.id, (champs.get(A.id) || 0) + 1); if (V) console.log(A.id, p.nom, 'vers', nom, 'touche', q.nom, 'à', d.toFixed(1), 'm'); break; } } }
+  }
+  for (const r of A.rw) for (const e of [0, 1]) { const Q = R.acces.filter(q => A.rw[q.rw] === r); if (!Q.length || !P.length) continue; for (const q of Q) { [f.x, f.y] = R.merc(R.X[q.nd], R.Z[q.nd]); f.d.hdg = (r.hdg + e * 180) % 360; n++; if (!t.route(A, f.x, f.y, { poste: P[0] })) { ko++; (par[A.id] = par[A.id] || new Set()).add('arrivée ' + (e ? r.he : r.le)); } } }
+}
+console.log(n, 'trajets,', ko, 'sans solution,', serre, 'qui frôlent un avion garé'); console.log([...champs].sort((a, b) => b[1] - a[1]).slice(0, 30).map(q => q.join(' ')).join(', ')); for (const [k, s] of Object.entries(par)) console.log(k, [...s].join(', ')); process.exit(ko > 40 ? 1 : 0);

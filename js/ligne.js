@@ -30,7 +30,8 @@ export class Ligne {
   }
   plan(v) { // calcule la charge et le carburant ; v.pax et v.extra peuvent être réglés
     const d = DATA[v.plane], s = PLANES[v.plane], A = this.a.byId.get(v.de), B = this.a.byId.get(v.vers), nm = between(A.x, A.y, B.x, B.y).d / NM; v.nm = nm * 1.06 + (GROS(v.plane) ? 18 : 6); if (v.pax === undefined) v.pax = clamp(Math.round(d.places * v.taux), 1, d.places); v.extra = v.extra || 0;
-    v.bag = v.pax * d.bag; v.charge = d.div + v.pax * d.pax + v.bag; v.etape = v.nm * d.k * 1.02; v.reserve = v.plane === 'dr400' ? d.h * .5 : d.h * .5 + 80 * d.k; v.marge = v.etape * .05; v.sol = d.sol; v.plein = d.plein;
+    // trajet : consommation de croisière, plus forte sur les vols courts qui restent bas, et dix minutes de guidage à l'arrivée pour les vols contrôlés
+    v.bag = v.pax * d.bag; v.charge = d.div + v.pax * d.pax + v.bag; v.etape = v.nm * d.k * 1.02 * (1 + (v.plane === 'dr400' ? 0 : .35 * Math.max(0, 1 - v.nm / 250))) + (v.plane === 'dr400' ? 0 : d.h / 6); v.reserve = v.plane === 'dr400' ? d.h * .5 : d.h * .5 + 80 * d.k; v.marge = v.etape * .05; v.sol = d.sol; v.plein = d.plein;
     v.fuel = Math.min(d.plein, Math.ceil((v.etape + v.reserve + v.marge + v.sol) / (d.plein > 1000 ? 100 : 1)) * (d.plein > 1000 ? 100 : 1) + v.extra); v.masse = s.empty + v.charge + v.fuel; v.mtow = d.mtow; v.trop = v.masse > d.mtow + v.sol; v.court = v.fuel < v.etape + v.reserve + v.sol; v.duree = (v.nm / d.v * 60 + (d.v > 200 ? 13 : 4) + d.taxi) / 60; v.sta = v.std + v.duree; return v;
   }
   html() {

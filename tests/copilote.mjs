@@ -2,7 +2,7 @@
 import { pilote } from './pilote-main.mjs';
 import { KT, FT, NM, DEG, RAD, clamp, wrap180, scaleAt } from '../js/geo.js';
 export function copilote(app) {
-  const f = app.f, s = f.s, log = [], o = { roll: 0, pitch: 0, yaw: 0, brake: 0 }, rd = app.ctl.read.bind(app.ctl); let P = null, vieux = '', nu = 0, T0 = f.time;
+  const f = app.f, s = f.s, log = [], o = { roll: 0, pitch: 0, yaw: 0, brake: 0 }, rd = app.ctl.read.bind(app.ctl); let P = null, vieux = '', nu = 0, vfr = 0, T0 = f.time;
   const hhmm = () => `${Math.floor(app.hour)}h${String(Math.floor(app.hour % 1 * 60)).padStart(2, '0')}`, dit = t => { if (t !== vieux) { vieux = t; log.push(`${hhmm()} ${t}`); } };
   app.ctl.read = (n, dt) => { const r = rd(n, dt); Object.assign(n, o); if (P && P.main) P.pas(dt, n); return r; };
   const ligne = dt => { // suit la ligne verte au palonnier
@@ -25,13 +25,14 @@ export function copilote(app) {
       const q = app.flat.onRunway(f.x, f.y), t = atc.axe(atc.A, atc.rwD), R = atc.rep(t, f.x, f.y), xt = R.xt * NM, dh = wrap180(t.hdg - d.hdg);
       if (atc.cl.aligne && (!app.hub.r || q && q.r.ap === atc.A && Math.abs(xt) < 60)) { // alignement puis décollage
         o.yaw = clamp((dh - clamp(xt * (d.gs > 12 ? .25 : 1.6), -35, 35)) * (d.gs > 20 ? .06 : .04), -1, 1);
-        if (atc.cl.decolle && Math.abs(dh) < 8 && Math.abs(xt) < 8 || d.gs > 15) { app.thr = 1; o.brake = 0; if (d.cas > s.vr) o.pitch = d.pitch < 10 ? .35 : .05; } else { const v = atc.ph === 'aligne' ? 0 : 4; app.thr = d.gs < v ? .15 : 0; o.brake = d.gs > v + .5 ? .3 : 0; } return;
+        if (atc.cl.decolle && Math.abs(dh) < 8 && Math.abs(xt) < 8 || d.gs > 15) { app.thr = 1; o.brake = 0; if (d.cas > s.vr) o.pitch = d.pitch < 10 ? .35 : .05; } else { const v = atc.ph === 'aligne' && Math.abs(dh) < 8 && Math.abs(xt) < 8 ? 0 : 4; app.thr = d.gs < v ? .15 : 0; o.brake = d.gs > v + .5 ? .3 : 0; } return;
       }
       ligne(dt); return;
     }
-    if (!f.onGround && l.e !== 'arrivee') {
+    if (!f.onGround && l.e !== 'arrivee') {  o.yaw = 0;
       if (l.e === 'montee' && agl < 700) { o.pitch = clamp((10 - d.pitch) * .06, -.2, .3); o.roll = clamp(-d.bank * .03, -.3, .3); if (agl > 80) f.gear = 0; }
-      if (l.e === 'montee' && agl > 700 && !ap.on) { ap.spd = s.vy; ap.set.spd = true; if (!ap.athr) ap.toggle('spd'); const A = ap.alt; ap.engage(); ap.alt = Math.max(A, atc.cl.alt || 0); ap.vs = 2000; ap.route(); if (ap.lat !== 'NAV') { ap.lat = 'NAV'; } dit('pilote automatique'); }
+      if (l.e === 'montee' && agl > 700 && !ap.on) { ap.spd = s.vy; ap.set.spd = true; if (!ap.athr) ap.toggle('spd'); const A = ap.alt; ap.engage(); ap.alt = Math.max(A, atc.cl.alt || 0); ap.vs = s.id === 'dr400' ? 500 : 1800; ap.route(); if (ap.lat !== 'NAV') { ap.lat = 'NAV'; } dit('pilote automatique'); }
+      if (atc.vfr && l.e === 'descente' && !vfr && ap.on) { vfr = 1; const m = ap.descente(null, true), q = ap.approche(); dit(`descente à vue${m ? ', ' + m : ''}${q ? ', ' + q : ''}`); }
       const app_ = ap.app || atc.ph === 'finale' || atc.ph === 'guidage', dist = app.arr ? Math.hypot(ap.dev().along, ap.dev().xt) / NM : 99;
       if (l.e !== 'montee' || agl > 3000) { const n = !app_ || dist > 16 ? 0 : dist > 10 ? 1 : agl > 2200 ? 2 : s.flaps.length - 1; if (n < f.flap || n > f.flap && d.cas < s.flaps[f.flap + 1].v - 3) f.flap += Math.sign(n - f.flap); }
       if (ap.on) { const v = d.alt / FT < 10500 ? 245 : Math.min(s.cruise, 295); let c = !app_ || dist > 25 ? v : dist > 15 ? 210 : dist > 9 ? 175 : s.vref + 5; if (atc.cl.spd && dist > 5) c = Math.min(c, atc.cl.spd); ap.spd = c; ap.athr = true; }

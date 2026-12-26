@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, clamp, lerp, wrap180, wrap360, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
 import { Voie } from './trafic.js';
+import { PLANES } from './planes.js';
 
 const TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
 const VENTS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
@@ -29,7 +30,11 @@ export class Hub {
     this.R = R || null; if (R) this.a.flat.poseAire(R); return !!(R && this.pour(R, p.plane).length);
   }
   place(p, A) { // poste demandé, sinon un poste au hasard
-    const R = this.R, L = this.pour(R, p.plane), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, q = L.find(s => s.nom === p.stand) || H[Math.floor(Math.random() * H.length)], [x, y] = R.merc(q.X, q.Z); return { nom: q.nom, x, y, hdg: q.h, p: q, A };
+    const R = this.R, L = this.pour(R, p.plane), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, q = L.find(s => s.nom === p.stand) || H[Math.floor(Math.random() * H.length)], [x, y] = R.merc(q.X, q.Z);
+    if (this.taille(p.plane) > 2 && this.a.byId.get(p.from) === A) { // avion léger, sans repoussage : garé nez vers la sortie, sinon il devrait faire demi-tour entre les hangars
+      const s = PLANES[p.plane], n = -s.gear.find(g => g.steer).p[2] * 2, r = q.h * RAD, V = R.adj[q.nd] || []; let av = 0; for (const [j] of V) av = Math.max(av, ((R.X[j] - q.cx) * Math.sin(r) - (R.Z[j] - q.cz) * Math.cos(r)) / (Math.hypot(R.X[j] - q.cx, R.Z[j] - q.cz) || 1)); if (V.length && av < .3) { const [x, y] = R.merc(q.X - Math.sin(r) * n, q.Z + Math.cos(r) * n); return { nom: q.nom, x, y, hdg: wrap360(q.h + 180), p: q, A }; }
+    }
+    return { nom: q.nom, x, y, hdg: q.h, p: q, A };
   }
   raz() { this.push = null; this.but = null; this.r = null; this.dit = null; this.ruban.visible = false; this.auto = 0; }
 
@@ -68,7 +73,7 @@ export class Hub {
   update(dt) {
     const a = this.a, f = a.f, R = a.trafic.R; if (!f || a.phase !== 'fly') { this.ruban.visible = false; return; }
     if (!f.onGround) { if (this.but && this.but.rwy && f.d.agl > 30) this.guide(null); this.vol = f.d.agl > 60 ? 1 : this.vol; this.ruban.visible = false; return; }
-    if (this.vol && f.d.gs < 32 && R) { this.vol = 0; const p = a.trafic.posteLibre(R.A, f.s.id); if (p) { this.guide({ poste: p }); a.poste = { ...p, A: R.A }; a.ui.toast(`Suis la ligne verte jusqu'à ta place : ${nomPoste(p.nom)}.`, 0, 7000); } }
+    if (this.vol && f.d.gs < 32 && R) { this.vol = 0; const p = a.trafic.posteJoueur(R.A, f.s.id); if (p) { this.guide({ poste: p }); a.poste = { ...p, A: R.A }; a.trafic.passage(a.poste); a.ui.toast(`Suis la ligne verte jusqu'à ta place : ${nomPoste(p.nom)}.`, 0, 7000); } }
     if ((this.t -= dt) < 0 && this.but && !this.push && R) { this.t = 1; this.calcule(R); } const r = this.r; this.ruban.visible = !!r && a.set.guide !== false && !a.rep.on; if (!r) return; const sc = scaleAt(f.y); this.ruban.position.set((r.bx - f.x) * sc, 0, -(r.by - f.y) * sc); this.ruban.material.color.setScalar(lerp(.55, 1, clamp(a.sky.sun ? a.sky.sun.y * 4 : 1, 0, 1)));
   }
   calcule(R) {
