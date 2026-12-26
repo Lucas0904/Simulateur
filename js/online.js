@@ -163,8 +163,13 @@ export class Online {
     const u = $('onf'); if (!u) return; $('onc').textContent = `Code de la partie : ${this.code}`; const now = performance.now(), h = [...this.F.values()].map(f => { const s = f.L[f.L.length - 1], on = f.fly && s && now - f.at < LOST; return `<li style="--c:${f.col}"><b>${esc(f.name)}</b><span>${!f.fly ? 'Au salon' : !on ? 'Liaison interrompue' : `${esc(PLANES[f.plane].short)}, ${s[FL] & 16 ? 'vol interrompu' : s[FL] & 4 ? 'en pause' : s[FL] & 1 ? 'au sol' : Math.round(s[3] / FT / 100) * 100 + ' ft, ' + Math.round(s[CAS]) + ' kt'}${f.d ? `, à ${dist(f.d)} au cap ${String(Math.round(f.brg) || 360).padStart(3, '0')}°` : ''}`}</span>${on && this.air(f) ? `<button data-o="near" data-id="${esc(f.id)}">Le rejoindre</button>` : ''}</li>`; }).join('') || "<li><span>Personne d'autre pour l'instant.</span></li>"; if (h !== this.lh || !u.innerHTML) { this.lh = h; u.innerHTML = h; }
   }
   frame(dt) { // une fois par image, caméras déjà placées
-    if (!this.on) return; const a = this.app, now = performance.now(); if (this.st === 'ok' && this.F.size && a.phase === 'fly' && !a.pending && !a.rep.on && now - this.sent >= STEP - 4) { this.sent = now; this.net.state(pack(a, now)); }
+    if (!this.on) return; const a = this.app, now = performance.now(); if (this.st === 'ok' && this.F.size && a.phase === 'fly' && !a.pending && now - this.sent >= STEP - 4) { this.sent = now; if (!a.rep.on) this.der = pack(a, now); else if (this.der) { const q = this.der; q[0] = Math.round(now); q[9] = q[10] = q[11] = 0; q[FL] |= 4; } if (this.der) this.net.state(this.der); } // pendant un rembobinage, les amis me voient en pause là où j'étais
     const S = this.scn || (this.scn = { world: a.world, near: a.near }); for (const f of this.F.values()) f.frame(a, dt, now, S);
+  }
+  // avions des amis au sol, pour le trafic et le choix du poste
+  sol() { const now = performance.now(); return this.on ? [...this.F.values()].filter(q => q.fly && q.plane && q.sample(now) && q.pos.h - q.pos.gnd < 1200).map(q => ({ x: q.pos.x, y: q.pos.y, q: q.pos.q, v: q.pos.v, agl: q.pos.h - q.pos.gnd, sol: q.pos.g, s: PLANES[q.plane] })) : []; }
+  poste(L, R) { // postes possibles : ni pris par un ami, ni au choix d'un ami qui partirait au même instant
+    const S = this.sol(), a = this.app.args || this.app.plan, b = PLANES[a.plane], T = L.filter(p => { const [x, y] = R.merc(p.cx, p.cz), sc = scaleAt(y); return !S.some(q => Math.hypot(q.x - x, q.y - y) * sc < (Math.max(q.s.b, q.s.L) + Math.max(b.b, b.L)) / 2 + 3); }), ids = [this.net.id || '', ...this.F.keys()].sort(), r = ids.indexOf(this.net.id || ''), V = T.filter((_, i) => i % ids.length === r); return { libres: T, miens: V.length ? V : T };
   }
   // place au départ : chacun son créneau, pour ne pas commencer l'un dans l'autre
   spot(p) {

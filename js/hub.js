@@ -21,16 +21,16 @@ export class Hub {
   geo() { const g = this.a.f.s.gear, nez = -g.find(q => q.steer).p[2], roues = Math.max(...g.map(q => q.p[2])); return { nez, roues, wb: nez + roues }; }
 
   // --- choix du poste
-  async postes(A, plane) { const R = await this.a.trafic.donnees(A); return R ? this.pour(R, plane) : []; }
-  pour(R, plane) { // postes convenant à l'avion, les mieux adaptés d'abord
-    const k = this.taille(plane), L = R.postes.filter(p => p.nd >= 0 && !p.etroit && p.k <= k && (k > 2 || p.k >= k - 1)); const e = L.filter(p => p.k === k); return (e.length ? e : L).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+  async postes(A, plane) { const R = await this.a.trafic.donnees(A); return R ? this.pour(R, plane, this.a.plan && this.a.plan.rw) : []; }
+  pour(R, plane, rw) { // postes convenant à l'avion, les mieux adaptés d'abord, sans ceux d'où il toucherait un bâtiment (vers toute piste, ou vers la piste rw)
+    const k = this.taille(plane), T = R.postes.filter(p => p.nd >= 0 && !p.etroit && p.k <= k && (k > 2 || p.k >= k - 1) && !p.non.includes(plane)), M = rw ? T.filter(p => !p.non.includes(plane + ':' + rw)) : T, L = M.length ? M : T; const e = L.filter(p => p.k === k); return (e.length ? e : L).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
   }
   async prepare(p) { // charge le terrain avant de placer l'avion ; rend faux si aucun poste ne convient
     const A = this.a.byId.get(p.from); let R = A && await this.a.trafic.donnees(A); for (let i = 0; R === null && i < 40; i++) { await new Promise(r => setTimeout(r, 100)); R = await this.a.trafic.donnees(A); }
     this.R = R || null; if (R) this.a.flat.poseAire(R); return !!(R && this.pour(R, p.plane).length);
   }
   place(p, A) { // poste demandé, sinon un poste au hasard
-    const R = this.R, L = this.pour(R, p.plane), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, q = L.find(s => s.nom === p.stand) || H[Math.floor(Math.random() * H.length)], [x, y] = R.merc(q.X, q.Z);
+    const R = this.R, L = this.pour(R, p.plane, this.pisteDepart()), N = L.filter(s => /^[A-Z]\d/.test(s.nom)), H = N.length ? N : L, O = this.a.online && this.a.online.on ? this.a.online.poste(L, R) : null, V = O && O.miens.length ? O.miens : H, q = (O ? O.libres : L).find(s => s.nom === p.stand) || V[Math.floor(Math.random() * V.length)], [x, y] = R.merc(q.X, q.Z); if (O && p.stand && q.nom !== p.stand && L.some(s => s.nom === p.stand)) this.a.ui.toast(`Le poste ${p.stand} est pris par un ami : départ du poste ${q.nom}.`, 0, 9000);
     if (this.taille(p.plane) > 2 && this.a.byId.get(p.from) === A) { // avion léger, sans repoussage : garé nez vers la sortie, sinon il devrait faire demi-tour entre les hangars
       const s = PLANES[p.plane], n = -s.gear.find(g => g.steer).p[2] * 2, r = q.h * RAD, V = R.adj[q.nd] || []; let av = 0; for (const [j] of V) av = Math.max(av, ((R.X[j] - q.cx) * Math.sin(r) - (R.Z[j] - q.cz) * Math.cos(r)) / (Math.hypot(R.X[j] - q.cx, R.Z[j] - q.cz) || 1)); if (V.length && av < .3) { const [x, y] = R.merc(q.X - Math.sin(r) * n, q.Z + Math.cos(r) * n); return { nom: q.nom, x, y, hdg: wrap360(q.h + 180), p: q, A }; }
     }
