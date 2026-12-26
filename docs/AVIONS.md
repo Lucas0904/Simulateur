@@ -117,6 +117,7 @@ Programme, numéros de vol, horaires et passagers : inventés, sur des liaisons 
 `node tests/vol-complet.cjs [avion] [départ] [arrivée]` joue un vol de ligne de la porte à la porte avec un pilote simulé, `node tests/reseaux.mjs [OACI] [-v]` contrôle la ligne verte de tous les aérodromes.
 
 - Sol : quand les voies de la carte ont des trous, la ligne verte du joueur suit la piste ou comble l'écart (600 m au plus). Ces liaisons ne sont pas des voies officielles. Restent sans trajet : quelques pistes de LFBR, LFNH et LFOQ.
+- Bâtiments : `tools/degagements.py` lit les bâtiments de la BD TOPO près des voies, `tools/degagements.mjs` fait rouler chaque avion de chaque poste à chaque piste, repoussage compris, et `tools/degagements-ecrit.mjs` écrit `data/degagements.json`. La ligne verte évite les voies trop étroites pour l'avion ; un poste d'où il toucherait un mur n'est plus proposé (marge de 1 m). Sans poste possible, le vol commence sur la piste. À refaire quand `data/aero` change.
 - Avions légers : au départ, garés nez vers la sortie, car ils n'ont pas de repoussage.
 - Descente automatique : à moins de 16 NM de la piste et jusqu'à 3 NM, elle garde 500 ft au-dessus du sol survolé (marge choisie, pas publiée).
 - Carburant du trajet : dix minutes de guidage à l'arrivée et une hausse sur les vols de moins de 250 NM, estimées d'après ces vols.

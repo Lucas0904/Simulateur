@@ -5,7 +5,7 @@ APP.push('nav.css', 'data/nav.json', 'js/nav.js', 'js/trajet.js', 'js/plan-ui.js
 APP.push('js/pannes.js', 'js/pannes-ui.js'); // pannes et procédures
 APP.push('js/alarmes.js'); // alarmes sonores
 APP.push('js/flotte.js'); // tous les avions du trafic
-APP.push('atc.css', 'data/frequences.json', 'js/atc.js', 'js/atc-donnees.js', 'js/atc-phrases.js', 'js/atc-ui.js');
+APP.push('data/degagements.json', 'atc.css', 'data/frequences.json', 'js/atc.js', 'js/atc-donnees.js', 'js/atc-phrases.js', 'js/atc-ui.js');
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(APP.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== V && n !== T).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 let n = 0;
