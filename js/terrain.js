@@ -11,6 +11,17 @@ const key = (z, x, y) => z * 4398046511104 + x * 2097152 + y;
 const tx = (z, mx) => (mx / WORLD + 0.5) * 2 ** z, ty = (z, my) => (0.5 - my / WORLD) * 2 ** z;
 
 // File de téléchargement : priorité recalculée, annulation des tuiles devenues inutiles.
+// Le relief libre contient de faux pics et de faux puits d'un à quelques points (1 800 m au bord de la mer près de Bastia) :
+// un point très au-dessus ou très au-dessous d'au moins 7 des 8 points situés à `R` cases prend leur altitude médiane. Seuil plus bas près de la mer et en plaine.
+export function lisse(d, z) {
+  const T = z < 9 ? 900 : z === 9 ? 700 : z === 10 ? 420 : z === 11 ? 280 : 200, B = Math.min(T, 150), R = 5, c = v => v < 0 ? 0 : v > 255 ? 255 : v, V = new Float32Array(8), fix = [];
+  for (let y = 0, i = 0; y < 256; y++) for (let x = 0; x < 256; x++, i++) {
+    const h = d[i], a = h - d[y * 256 + c(x - R)], b = h - d[y * 256 + c(x + R)], e = h - d[c(y - R) * 256 + x], f = h - d[c(y + R) * 256 + x]; let p = (a > B) + (b > B) + (e > B) + (f > B), m = (a < -T) + (b < -T) + (e < -T) + (f < -T);
+    if (p < 3 && m < 3) continue; let k = 0; for (const j of [-R, 0, R]) for (const q of [-R, 0, R]) if (j || q) V[k++] = d[c(y + j) * 256 + c(x + q)];
+    V.sort(); const M = (V[3] + V[4]) / 2; if (h - V[6] > (V[6] < 60 ? B : T) && M < 250 || V[1] - h > T) fix.push(i, M); // en montagne, une aiguille est vraie
+  }
+  for (let k = 0; k < fix.length; k += 2) d[fix[k]] = fix[k + 1]; return fix.length / 2;
+}
 // Au-delà de la frontière, la photo détaillée (niveaux 13 et plus) est blanche, mais l'image satellite existe jusqu'au niveau 12.
 // Tuile toute blanche : null, la terre garde l'image du niveau 12. Tuile à cheval : le blanc est rempli avec cette image.
 const petit = document.createElement('canvas'), sat = new Map(); petit.width = petit.height = 16; const petitC = petit.getContext('2d', { willReadFrequently: true });
@@ -181,7 +192,7 @@ export class Terrain {
       this.cx.globalCompositeOperation = 'copy'; this.cx.drawImage(b, 0, 0); b.close && b.close();
       const p = this.cx.getImageData(0, 0, 256, 256).data, d = new Float32Array(65536);
       for (let i = 0, j = 0; i < 65536; i++, j += 4) d[i] = p[j] * 256 + p[j + 1] + p[j + 2] / 256 - 32768;
-      t.d = d; this.onHeight && this.onHeight(t);
+      lisse(d, z); t.d = d; this.onHeight && this.onHeight(t);
       for (const n of this.nodes.values()) if (n.mesh && n.hz < z && z <= this.hzFor(n.z) && this.inside(n, t)) n.dirty = true;
     });
     return t;
