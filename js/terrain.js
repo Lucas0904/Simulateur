@@ -45,7 +45,7 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet;
+uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet; uniform vec4 uMer;
 varying vec2 vUv, vMk; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 #include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -63,8 +63,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   proc = mix(proc, vec3(.45,.43,.40), smoothstep(.22, .42, sl)); proc = mix(proc, vec3(.93,.95,.98), smoothstep(2500., 3000., vH + 400. * n2) * (1. - smoothstep(.3,.5,sl)));
   proc *= .82 + .3 * n2;
   vec3 c = proc;
-  float ph = 0.; // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
-  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); ph = 1. - smoothstep(.975, .995, min(a.r, min(a.g, a.b))); c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
+  float ph = 0., bdp = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
+  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = 1. - smoothstep(.975, .995, bl0); if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
   // matières relevées par l'IGN : routes, voies d'aérodrome, eau
   float road = 0., taxi = 0., eau = 0., aire = 0., fr0 = 1. - smoothstep(900., 2600., d);
   if (hasMk > .5) { vec3 k = texture2D(mk, vMk).rgb; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
@@ -82,6 +82,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   float sea = smoothstep(-.3, -2.5, vRaw);
   if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));
   if (ph > .5 && vRaw < .6) sea = max(sea, smoothstep(.0, .05, c.b - c.r) * (1. - smoothstep(.22, .34, lum)) * step(vH, 1.5));
+  if (ph > .5 && vRaw < .3 && vH < .6) sea = max(sea, smoothstep(.3, .05, vRaw) * (1. - smoothstep(.30, .42, dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.015, .055, flou.r - flou.b)) * (1. - smoothstep(.02, .06, flou.g - flou.b))); // eau sombre ou grise que sa couleur ne trahit pas
+  if (hasMap > .5 && vRaw < .6 && vH < .6) sea = max(sea, 1. - smoothstep(.55, .98, bdp));
+  if (ph > .5 && vRaw >= .3 && vRaw < 5. && vH < 5.) sea = max(sea, smoothstep(.02, .04, flou.b - flou.r) * (1. - smoothstep(.13, .18, dot(flou, vec3(.3,.6,.1))))); // baies que le relief a comblées
   sea = max(sea, eau * step(.3, vRaw));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
@@ -91,16 +94,18 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     vec3 wn = normalize(vec3(ns(w*1.7 + t) - ns(w*1.7 - t + 9.), 7. + d * .002, ns(w*1.9 - t + 4.) - ns(w*1.9 + t + 17.)));
     float fd = 1. - smoothstep(300., 5000., d); vec2 w2 = g * .11, w3 = g * .47; wn = normalize(wn + fd * .16 * vec3(ns(w2 + t * 2.) - ns(w2 + 31. - t * 1.6) + .6 * (ns(w3 - t * 3.) - ns(w3 + 11. + t * 2.6)), 0., ns(w2 + 57. - t * 1.8) - ns(w2 + 83. + t * 2.) + .6 * (ns(w3 + 23. + t * 3.) - ns(w3 + 71. - t * 2.4))));
     vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
-    vec3 deep = mix(vec3(.02,.12,.19), vec3(.07,.28,.34), smoothstep(-25., -1., vRaw)) * (uAmb + sC * .7);
+    float gros = ns(g * .00023) * .6 + ns(g * .0011) * .4; vec3 deep = uMer.rgb * (.86 + .28 * gros) * (uAmb + sC * .7);
     deep = mix(deep, mix(vec3(.055,.075,.06), c, .35) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
-    if (ph > .5) deep = mix(deep, col, smoothstep(-12., -1., vRaw) * step(.02, sat) * .8 * (1. - eau));
+    if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * (1. - smoothstep(.36, .5, lum)) * (1. - eau)); } // hauts-fonds clairs : ceux de la photo
     vec3 wcol = mix(deep, uFogC, fr) + sC * pow(max(dot(r, uSun), 0.), 110.) * .75;
+    float mt = smoothstep(5.5, 16., uMer.w) * (1. - eau) * (1. - smoothstep(2500., 9000., d)); if (mt > 0.) { vec2 m = g * vec2(.11, .05); float e = ns(m + vec2(t * .5, t * .2)) * .5 + ns(g * .37 + t * .6) * .5; e = smoothstep(.90 - .20 * mt, .98 - .16 * mt, e) * ns(g * 1.3 + 7.); wcol = mix(wcol, vec3(.72, .78, .8) * (uAmb + sC * .7), e * mix(.75, .35, smoothstep(600., 5000., d))); } // moutons, dès 6 m/s
     col = mix(col, wcol, sea);
   }
   if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
     float urb = smoothstep(.09,.24, lum) * (1. - smoothstep(.025,.075, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
     if (ph < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
-    urb *= 1. - taxi; float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
+    urb *= 1. - taxi; if (hasMk > .5) urb *= smoothstep(.012, .06, texture2D(mk, vMk, 5.).r); else if (hasMk < -.5) urb = 0.; // pas de lampadaires loin de toute route
+    float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
     if (aire > 0.) { // parkings : nappes de lumière des mâts d'éclairage
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
@@ -120,7 +125,7 @@ export class Terrain {
     this.detail = 2.0 * quality; this.maxZ = quality > .7 ? 19 : 18; this.quality = quality;
     this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
-    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
+    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uMer: { value: new THREE.Vector4(.04, .13, .165, 0) }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
     if (typeof document !== 'undefined') { const h = new THREE.TextureLoader().load('assets/sol/herbe.webp'); h.wrapS = h.wrapT = THREE.RepeatWrapping; h.colorSpace = THREE.SRGBColorSpace; h.anisotropy = 8; this.uni.herbe.value = h; }
     this.frame = 0; this.frustum = new THREE.Frustum(); this.blank = new THREE.DataTexture(new Uint8Array([90, 110, 70, 255]), 1, 1); this.blank.needsUpdate = true;
     // indices partagés, jupe comprise
@@ -212,7 +217,7 @@ export class Terrain {
     });
   }
   applyMk(n) { // carte des matières, commune aux tuiles de niveau 15 et plus fines
-    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
+    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : this.sol && n.z >= 15 && this.sol.vide.has(Math.floor(n.x / 2 ** (n.z - 15)) + '/' + Math.floor(n.y / 2 ** (n.z - 15))) ? -1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
   }
   remask(k) { for (const n of this.nodes.values()) if (n.mesh && n.z >= 15) { const s = 2 ** (n.z - 15); if (Math.floor(n.x / s) + '/' + Math.floor(n.y / s) === k) this.applyMk(n); } }
   applyTex(n) {
@@ -235,7 +240,7 @@ export class Terrain {
       const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = this.frustum.intersectsBox(box);
       if (!n.mesh || n.dirty) { if (budget > 0 || !n.mesh && n.z < 9) { if (this.build(n)) budget--; } }
       if (!n.mesh) return false;
-      if (d < s * this.detail * (n.vis ? 1 : .45) && n.z < this.maxZ) {
+      if (d < s * this.detail * (n.vis ? 1 : .45) * (n.z < 13 && n.mesh ? 1 + .9 * smooth(400, 1500, n.mx - n.mn) : 1) && n.z < this.maxZ) {
         const ch = []; let ok = true;
         for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (budget > 0 && this.build(c)) budget--; else ok = false; } }
         if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
