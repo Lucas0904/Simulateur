@@ -115,6 +115,9 @@ export class Autopilot {
     } else if (this.altOn && this.ver === 'DES') {
       const h = this.tr.profil(), e = h - d.alt, k = clamp(1 - e / (300 * FT), 0, 1); if (!this.latOn || this.lat === 'HDG' || !this.tr.T) { this.ver = 'VS'; this.vsOn = true; this.vs = Math.min(-500, this.now('vs')); } // hors de la route, plus de profil
       vsC = Math.max(-20, lerp(this.tot ? -1000 * FT / 60 : clamp(((this.pal ?? d.alt) - d.alt) * .11, -3, 3), -d.gs * this.tr.pente + clamp(e * .08, -6, 6), k)); { const x = d.cas - this.spd - 15; if (this.athr && x > 0) vsC *= clamp(1 - x / 60, .35, 1); } // trop vite : pente adoucie, à rattraper avec les aérofreins
+      if (!(Math.abs(f.time - this.tr0) < 2)) { this.tr0 = f.time; this.mini = 0; if (this.carreau && this.tr.T) for (let q = 0; q <= 12; q += 2) if (this.tr.reste - q * NM > 16 * NM) { const p = this.tr.a(this.tr.s + q * NM); this.mini = Math.max(this.mini, this.carreau(p.x, p.y)); } } // relief sur la route à venir, jusqu'à l'approche
+      const z = this.mini * FT; this.bute = vsC < 0 && z > 0 && d.alt - z < Math.max(3, Math.abs(vsC)) * 9 && this.mini > this.alt + 50; if (this.bute) vsC = clamp((z - d.alt) * .11, vsC, 2);
+      if (this.athr && !s.supersonic && this.spd > 250 && d.alt < 10300 * FT) this.spd = 250; // limite sous 10 000 ft
       const r = this.alt * FT - d.alt; if (r > 0 || k > 0 && Math.abs(r) < Math.abs(vsC) * 9) this.ver = 'ALT';
     } else {
       vsC = this.vs * FT / 60;
