@@ -24,6 +24,7 @@ const CMD = {
   frein: (a, k) => ({ n: 'Freinage automatique', tap: () => { a.ab = k === undefined ? (a.ab + 1) % 4 : a.ab === +k ? 0 : +k; }, v: () => ['coupé', 'faible', 'moyen', 'maximum'][a.ab || 0] }),
   qnh: a => ({ n: 'Calage altimètre', tap: () => { }, v: () => Math.round(a.S.std ? 1013 : a.S.qnh || 1013) + ' hPa, automatique' }),
   radio: a => ({ n: 'Radio', tap: () => a.act.atc(), muet: 1 }),
+  hud: a => ({ n: 'Tête haute', tap: () => a.act.hud(), v: () => a.hudOn() ? 'affichée' : 'masquée' }),
   carte: a => ({ n: 'Carte', tap: () => a.act.map(), muet: 1 }),
   liste: a => ({ n: 'Check-list', tap: () => a.act.check(), muet: 1 }),
   mot: (a, k) => ({ n: a.f.eng.length > 1 ? 'Moteur ' + (+k + 1) : 'Moteur', tap: () => { const e = a.f.eng[k]; return e.on || e.dem ? a.arreter(+k) : a.demarrer(+k); }, v: () => { const e = a.f.eng[k]; return e.on ? 'en marche' : e.dem ? 'démarrage' : 'arrêté'; } }),
@@ -53,7 +54,7 @@ export class Toucher {
   }
   trouve(x, y) { let b = null, k = 1e9; for (const z of this.liste()) { const p = this.pixel(z); if (!p) continue; const d = Math.hypot(p[0] - x, p[1] - y), R = Math.min(70, Math.max(20, p[2] * 1.25)); if (d > R) continue; const s = d - p[2] * .3 + p[3] * 2; if (s < k) { k = s; b = z; } } return b; }
   debut(x, y) {
-    const z = this.trouve(x, y); if (!z) return false; const [n, k] = z.a.split(':'); this.z = z; this.c = CMD[n](this.app, k); this.x0 = this.x = x; this.y0 = this.y = y; this.acc = 0; this.nb = 0; this.bouge_ = false; this.montre(); return true;
+    const z = this.trouve(x, y); if (!z || /^(echt|carte)/.test(z.a) && this.app.grand.sous(x, y)) return false; const [n, k] = z.a.split(':'); this.z = z; this.c = CMD[n](this.app, k); this.x0 = this.x = x; this.y0 = this.y = y; this.acc = 0; this.nb = 0; this.bouge_ = false; this.montre(); return true;
   }
   bouge(x, y) { // rend false si la commande ne se règle pas en glissant : le doigt sert alors à regarder autour
     const c = this.c; if (!this.bouge_) { if (Math.hypot(x - this.x0, y - this.y0) < 7) return true; if (!c.pas && !c.glisse) { this.lache(); return false; } this.bouge_ = true; this.x = x; this.y = y; return true; }

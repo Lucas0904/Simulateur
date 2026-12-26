@@ -22,6 +22,8 @@ function grain(kind, n = 256) {
 }
 const GR = {}; const gr = k => GR[k] || (GR[k] = grain(k));
 
+// Dalle d'écran : l'image réduite est prise un peu plus fine que d'ordinaire, pour garder des chiffres nets.
+export function dalle(t, o = {}) { const m = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, ...o }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -1.);'); }; m.customProgramCacheKey = () => 'dalle'; return m; }
 export class Kit {
   constructor(o) { // o.eye : œil dans le repère de la planche ; o.sol, o.jour : hauteurs du plancher et des vitres pour l'ombre d'ambiance
     this.eye = o.eye; this.root = new THREE.Group(); this.C = new THREE.Group(); this.C.rotation.y = Math.PI; this.C.position.set(o.eye[0], -o.eye[1], o.eye[2]); this.root.add(this.C);
@@ -102,7 +104,7 @@ export class Kit {
   }
   // Écran vivant ; dalle posée dans un groupe face au pilote.
   ecran(L, p, tilt, w, h, draw, px, o = {}) {
-    const cv = canvas(px, px * h / w), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const G = o.G || this.mob(p, tilt), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.set(o.x || 0, o.y || 0, o.z ?? .001); G.add(m); const s = { cv, c: cv.getContext('2d'), t, draw, m, ...(o.rare ? { rare: 1 } : {}) }; L.push(s); return s;
+    const cv = canvas(px, px * h / w), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const G = o.G || this.mob(p, tilt), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), dalle(t)); m.position.set(o.x || 0, o.y || 0, o.z ?? .001); G.add(m); const s = { cv, c: cv.getContext('2d'), t, draw, m, ...(o.rare ? { rare: 1 } : {}) }; L.push(s); return s;
   }
   tick(f, S, dt, night) { this.root.updateWorldMatrix(true, false); this.C.updateWorldMatrix(true, false); this.u.uCI.value.copy(this.C.matrixWorld).invert(); for (const a of this.anim) a(f, S, dt); for (const m of this.glow) m.emissiveIntensity = night * .42; }
 }

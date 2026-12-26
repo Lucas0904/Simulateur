@@ -5,11 +5,11 @@ import { VILLE } from './ligne.js';
 const nf = n => Math.round(n).toLocaleString('fr-FR'), eur = n => nf(n) + ' €', hh = h => { const m = Math.round(((h % 24 + 24) % 24) * 60) % 1440; return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }, plur = (n, s) => `${nf(n)} ${s}${n > 1 ? 's' : ''}`, alea = (g => () => (g = (g * 16807) % 2147483647) / 2147483647);
 
 // Licences, dans l'ordre : prix de la formation, vols et réputation demandés, examen (mission en vol) et note minimale.
-const LIC = {
+export const LIC = {
   dr400: { n: 'Licence de pilote privé', prix: 0, vols: 0, rep: 0, min: 55, ex: 'Un tour de piste complet à Toussus-le-Noble.', p: { from: 'LFPN', to: 'LFPN', start: 'rwy', wx: 'beau', hour: 10 }, d: 'Examen : décolle, fais un tour de piste et repose-toi à Toussus-le-Noble. Finale à 65 kt.' },
-  tbm930: { n: 'Licence professionnelle et vol aux instruments, TBM 930', prix: 1500, vols: 4, rep: 25, min: 60, ex: 'Une approche aux instruments sous les nuages à Tours.', p: { from: 'LFOT', to: 'LFOT', start: 'f10', wx: 'couvert', hour: 14 }, d: 'Examen : approche aux instruments à Tours, nuages bas et pluie. Finale à 85 kt, volets LDG.' },
+  tbm930: { n: 'Licence professionnelle et vol aux instruments, TBM 930', prix: 1500, vols: 4, rep: 25, min: 50, ex: 'Une approche aux instruments sous les nuages à Tours.', p: { from: 'LFOT', to: 'LFOT', start: 'f10', wx: 'couvert', hour: 14 }, d: 'Examen : approche aux instruments à Tours, nuages bas et pluie. Finale à 85 kt, volets LDG.' },
   falcon8x: { n: 'Qualification Falcon 8X', prix: 4500, vols: 9, rep: 40, min: 65, ex: 'Un atterrissage par vent de travers à Bordeaux.', p: { from: 'LFBD', to: 'LFBD', rwTo: '23', start: 'f10', wx: 'nuages', wind: [310, 20], hour: 16 }, d: 'Examen : vent de travers de 20 nœuds à Bordeaux, piste 23. Garde le nez dans le vent, puis aligne-toi juste avant le toucher.' },
-  a320: { n: 'Qualification A320', prix: 9000, vols: 15, rep: 55, min: 65, ex: 'Une approche avec un moteur en panne à Toulouse.', p: { from: 'LFBO', to: 'LFBO', start: 'f10', wx: 'nuages', hour: 11, panne: 1 }, d: 'Examen : le moteur 1 est en panne. Pose-toi à Toulouse avec le moteur restant.' },
+  a320: { n: 'Qualification A320', prix: 9000, vols: 15, rep: 55, min: 60, ex: 'Une approche avec un moteur en panne à Toulouse.', p: { from: 'LFBO', to: 'LFBO', start: 'f10', wx: 'nuages', hour: 11, panne: 1 }, d: 'Examen : le moteur 1 est en panne. Pose-toi à Toulouse avec le moteur restant.' },
   a350: { n: 'Qualification A350', prix: 20000, vols: 24, rep: 70, min: 70, ex: 'Une arrivée de nuit, sous la pluie et le vent, à Roissy.', p: { from: 'LFPG', to: 'LFPG', start: 'f10', wx: 'couvert', hour: 21, day: 285 }, d: 'Examen : arrivée de nuit à Roissy, pluie et vent. Finale à 140 kt environ.' },
 };
 const ORDRE = Object.keys(LIC), TAUX = { dr400: 1, tbm930: 2.5, falcon8x: 5, a320: 6, a350: 8 };
