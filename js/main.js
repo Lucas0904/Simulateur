@@ -13,6 +13,7 @@ import { CabineTBM } from './cabine-tbm.js';
 import { Toucher } from './toucher.js';
 import { Ligne } from './ligne.js';
 import { Image3D } from './image.js';
+import { RELIEF } from './approches.js';
 import { EcranGrand } from './ecran-grand.js';
 import { Carriere } from './carriere.js';
 import { CabineRafale } from './cabine-rafale.js';
@@ -87,7 +88,7 @@ class App {
 
   // --- mise en place d'un vol
   bestEnd(a, rwName, arr) { // piste demandée, sinon la plus longue face au vent
-    if (!rwName && this.atc) rwName = this.atc.piste(a, arr); let b = null, s = -1e9; for (const r of a.rw) for (const e of [0, 1]) { const n = e ? r.he : r.le; if (rwName) { if (n === rwName) return { r, e }; continue; } const h = e ? r.hdg + 180 : r.hdg, q = Math.min(r.len, 3000) + Math.cos((h - this.wx.w[0]) * RAD) * this.wx.w[1] * 60 + (r.surf === 'H' ? 700 : 0); if (q > s) { s = q; b = { r, e }; } } return b || this.bestEnd(a);
+    if (!rwName && this.atc) rwName = this.atc.piste(a, arr); let b = null, s = -1e9; for (const r of a.rw) for (const e of [0, 1]) { const n = e ? r.he : r.le; if (rwName) { if (n === rwName) return { r, e }; continue; } const h = e ? r.hdg + 180 : r.hdg, q = Math.min(r.len, 3000) + Math.cos((h - this.wx.w[0]) * RAD) * this.wx.w[1] * 60 + (r.surf === 'H' ? 700 : 0) - (arr ? clamp((RELIEF[a.id + n] || 3) - 3.4, 0, 3) * 1200 : 0); if (q > s) { s = q; b = { r, e }; } } return b || this.bestEnd(a);
   }
   setPlane(id) {
     const s = PLANES[id]; if (this.f && this.f.s === s && this.model && this.model.s === s) return; if (this.model) this.holder.remove(this.model.root); if (this.duo) this.holder.remove(this.duo.in.root, this.duo.out.root); this.duo = null; if (this.cock) this.holder.remove(this.cock.g); this.model = this.models[id] || (this.models[id] = new AircraftModel(s)); if (this.model.fg && FG[id].ext && !CABINES[id]) { this.duo = { out: this.model, in: this.basic || (this.basic = new AircraftModel(s)) }; this.holder.add(this.duo.in.root); } this.cock = this.model.fg && !FG[id].ext ? { eye: this.model.eye, pitch0: this.model.pitch0, fov: this.model.fov, g: new THREE.Group() } : this.cockpits[id] || (this.cockpits[id] = new (CABINES[id] || Cockpit)(s)); this.holder.add(this.model.root, this.cock.g); if (FG[id] && !this.models[id].fg) this.need3D(id);
