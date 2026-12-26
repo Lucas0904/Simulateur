@@ -2,16 +2,17 @@
 // d'aérodrome (vert), eau douce (bleu). Dessinée une fois à partir de la BD TOPO de l'IGN.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, scaleAt } from './geo.js';
+import { PHOTO } from './terrain.js';
 
 const LARG = { 'Type autoroutier': 14, 'Route à 2 chaussées': 8, 'Bretelle': 5.5, 'Rond-point': 8, 'Route à 1 chaussée': 5.5 };
-export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|surface_hydrographique|equipement_de_transport)$/;
+export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|aerodrome|surface_hydrographique|equipement_de_transport)$/;
 export const dedans = (r, x, y) => { let k = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
 const taxi = f => f.L === 'piste_d_aerodrome' && /dur/i.test(f.P.nature || '');
 
 export class Sol {
   constructor(terrain) { this.t = terrain; terrain.sol = this; this.map = new Map(); this.max = 1024; }
   get(z, x, y) { const s = 2 ** (z - 15); return z < 15 ? null : this.map.get(Math.floor(x / s) + '/' + Math.floor(y / s)); }
-  drop(k) { const m = this.map.get(k); if (!m) return; this.map.delete(k); m.tex.dispose(); this.t.remask(k); }
+  drop(k) { const m = this.map.get(k); if (!m) return; this.map.delete(k); m.tex.dispose(); m.ton && m.ton.dispose(); this.t.remask(k); }
   // chemins d'un élément, en pixels
   path(c, G, N, close) { c.beginPath(); for (const r of G) { c.moveTo(r[0] * N, r[1] * N); for (let i = 2; i < r.length; i += 2) c.lineTo(r[i] * N, r[i + 1] * N); if (close) c.closePath(); } }
   build(t, F, flat) {
@@ -26,7 +27,24 @@ export class Sol {
     }
     c.lineCap = 'round'; if (tx.length) { c.fillStyle = '#008000'; for (const f of tx) { this.path(c, f.G, N, 1); c.fill('evenodd'); } }
     const x = new THREE.CanvasTexture(cv); x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.onUpdate = () => { cv.width = cv.height = 1; x.onUpdate = null; };
-    const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx }); this.t.remask(key);
+    const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
+  }
+  // Teinte propre des aires et des voies : la photo aérienne y porte des ombres et des avions figés. On garde, par carreau d'environ
+  // 9 m, la couleur médiane du revêtement dans un rayon de 28 m ; le terrain s'en sert à la place des taches.
+  async teinte(t, tx, key) {
+    try {
+      const b = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => fetch(PHOTO(t.z, t.x + i % 3 - 1, t.y + (i / 3 | 0) - 1)).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b)).catch(e => { if (i === 4) throw e; }))), B = 6, N = 256 + 2 * B, M = 128, R = 6, lit = f => { const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d', { willReadFrequently: true }); f(c); const d = c.getImageData(0, 0, N, N).data; cv.width = cv.height = 1; return d; };
+      const I = lit(c => b.forEach((q, i) => q && c.drawImage(q, B + 256 * (i % 3 - 1), B + 256 * ((i / 3 | 0) - 1), 256, 256))), K = lit(c => { c.translate(B, B); c.fillStyle = '#fff'; for (const f of tx) { this.path(c, f.G, 256, 1); c.fill('evenodd'); } }); for (const q of b) q && q.close && q.close();
+      const O = new Uint8Array(M * M * 4), vu = [], H = new Uint32Array(64), lum = i => (I[i] * 77 + I[i + 1] * 150 + I[i + 2] * 29) >> 10;
+      const A = new Uint32Array((N + 1) * (N + 1)), Q = 20; for (let y = 0; y < N; y++) for (let x = 0, r = 0; x < N; x++) { r += K[(y * N + x) * 4] > 200 ? 1 : 0; A[(y + 1) * (N + 1) + x + 1] = A[y * (N + 1) + x + 1] + r; } // part de revêtement à 90 m à la ronde : large sur un parking, faible sur une piste
+      const part = (x, y) => { const a = Math.max(0, x - Q), b = Math.max(0, y - Q), c = Math.min(N, x + Q), d = Math.min(N, y + Q), k = N + 1; return (A[d * k + c] - A[b * k + c] - A[d * k + a] + A[b * k + a]) / ((c - a) * (d - b)); };
+      for (let y = 0; y < M; y++) { if (y % 16 === 15) await new Promise(r => setTimeout(r, 4)); for (let x = 0; x < M; x++) {
+        const L = []; H.fill(0); for (let v = B + y * 2 + 1 - R; v < B + y * 2 + 1 + R; v++) for (let u = B + x * 2 + 1 - R; u < B + x * 2 + 1 + R; u++) { const i = (v * N + u) * 4; if (K[i] < 200) continue; L.push(i); H[lum(i)]++; }
+        if (L.length < 10) continue; let a = 0, q = 0; const n = L.length; while (a < 63 && (q += H[a]) < n * .58) a++; let r = 0, g = 0, bl = 0, w = 0; for (const i of L) if (Math.abs(lum(i) - a) <= 1) { r += I[i]; g += I[i + 1]; bl += I[i + 2]; w++; } const o = (y * M + x) * 4; O[o] = r / w; O[o + 1] = g / w; O[o + 2] = bl / w; O[o + 3] = 128 + 127 * Math.min(1, Math.max(0, part(B + x * 2 + 1, B + y * 2 + 1) * 1.6 - .8)); vu.push(y * M + x);
+      } }
+      if (!vu.length || !this.map.has(key)) return; let F = vu; for (let k = 0; k < 6 && F.length; k++) { const G = []; for (const j of F) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = j % M + dx, y = (j / M | 0) + dy, q = y * M + x; if (x < 0 || y < 0 || x >= M || y >= M || O[q * 4 + 3]) continue; for (let c = 0; c < 4; c++) O[q * 4 + c] = O[j * 4 + c]; G.push(q); } F = G; } // bords : on prolonge la teinte voisine
+      const x = new THREE.DataTexture(O, M, M); x.colorSpace = THREE.SRGBColorSpace; x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; this.map.get(key).ton = x; this.t.remask(key);
+    } catch (e) { /* sans photo, le revêtement garde son aspect d'origine */ }
   }
   shift(c, G, N, o) { c.beginPath(); for (const r of G) for (let i = 0; i + 3 < r.length; i += 2) { const ax = r[i] * N, ay = r[i + 1] * N, bx = r[i + 2] * N, by = r[i + 3] * N, l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l * o, ny = (bx - ax) / l * o; if (!i || o) c.moveTo(ax + nx, ay + ny); c.lineTo(bx + nx, by + ny); } c.stroke(); }
 }

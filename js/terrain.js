@@ -45,7 +45,7 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe, mk; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet;
+uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet;
 varying vec2 vUv, vMk; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 #include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -66,11 +66,11 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   float ph = 0.; // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
   if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); ph = 1. - smoothstep(.975, .995, min(a.r, min(a.g, a.b))); c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
   // matières relevées par l'IGN : routes, voies d'aérodrome, eau
-  float road = 0., taxi = 0., eau = 0., fr0 = 1. - smoothstep(900., 2600., d);
+  float road = 0., taxi = 0., eau = 0., aire = 0., fr0 = 1. - smoothstep(900., 2600., d);
   if (hasMk > .5) { vec3 k = texture2D(mk, vMk).rgb; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
     road = smoothstep(.16, .34, k.r + e1 * .5) * fr0; taxi = smoothstep(.16, .34, k.g) * fr0; float nr = 1. - smoothstep(40., 260., d), g1 = ns(gl * .31), g2 = ns(gl * 7.) * .6 + ns(gl * 23.) * .4;
     if (road > 0.) { vec3 as = mix(vec3(.115,.118,.122), vec3(lu), .42) * (.86 + .2 * g1) * (1. + nr * .5 * (g2 - .5)); c = mix(c, as, road * .85); c = mix(c, vec3(.62), smoothstep(.62, .84, k.r) * road * (.35 + .4 * (1. - smoothstep(100., 900., d)))); }
-    if (taxi > 0.) { float cl = smoothstep(.17, .24, lu); vec2 sl = abs(fract(gl / 7.5) - .5) * 7.5; float jw = max(.05, fwidth(gl.x) + fwidth(gl.y)), jt = (1. - smoothstep(.02, .03 + jw, 3.75 - max(sl.x, sl.y))) * (1. - smoothstep(.15, 1.1, jw)); vec3 su = mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl); su = mix(su, c, .45) * (.86 + .22 * g1) * (1. + nr * .45 * (g2 - .5)) * (.93 + .1 * h21(floor(gl / 7.5)) * cl); su *= 1. - jt * mix(.12, .42, cl); c = mix(c, su, taxi * .9); } }
+    if (taxi > 0.) { float cl = smoothstep(.17, .24, lu); vec2 sl = abs(fract(gl / 7.5) - .5) * 7.5; float jw = max(.05, fwidth(gl.x) + fwidth(gl.y)), jt = (1. - smoothstep(.02, .03 + jw, 3.75 - max(sl.x, sl.y))) * (1. - smoothstep(.15, 1.1, jw)); vec3 su = mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl); float pr = .45; if (hasTon > .5) { vec4 b = texture2D(ton, vMk); aire = clamp(b.a * 2. - 1., 0., 1.) * taxi; b.a = smoothstep(.1, .45, b.a); vec3 bt = pow(b.rgb, vec3(1.05)) * 1.04; float bl = dot(bt, vec3(.3,.6,.1)); bt = mix(vec3(bl) * vec3(1.02, 1., .965), bt, .35); float ec = log(max(lu, .004) / max(bl, .004)); cl = mix(cl, smoothstep(.17, .24, bl), b.a); su = mix(su, mix(bt, mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl), .25), b.a); pr = mix(.45, .55 * (1. - smoothstep(.16, .5, ec > 0. ? ec * .7 : -ec)), b.a); } su = mix(su, c, pr) * (.86 + .22 * g1) * (1. + nr * .45 * (g2 - .5)) * (.93 + .1 * h21(floor(gl / 7.5)) * cl); su *= 1. - jt * mix(.12, .42, cl); c = mix(c, su, taxi * (hasTon > .5 ? 1. : .9)); } }
   float near = 1. - smoothstep(60., 420., d); near *= 1. - max(road, taxi);
   if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
@@ -100,8 +100,11 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
     float urb = smoothstep(.09,.24, lum) * (1. - smoothstep(.025,.075, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
     if (ph < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
-    float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
+    urb *= 1. - taxi; float lamp = smoothstep(.80,.97, ns(g * .055)) + .10;
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
+    if (aire > 0.) { // parkings : nappes de lumière des mâts d'éclairage
+      vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
+      col += uNight * aire * c * (.16 + .75 * s) * vec3(1., .87, .66); }
   }
   vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
@@ -193,7 +196,7 @@ export class Terrain {
     if (!n.mesh) {
       const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('uv', this.uv);
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('nrm', new THREE.BufferAttribute(nr, 3)); g.setAttribute('raw', new THREE.BufferAttribute(raw, 1));
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, ton: { value: this.blank }, hasTon: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
       n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; this.group.add(n.mesh); this.applyTex(n); this.applyMk(n);
     } else for (const a of ['position', 'nrm', 'raw']) n.mesh.geometry.attributes[a].needsUpdate = true;
     return true;
@@ -209,7 +212,7 @@ export class Terrain {
     });
   }
   applyMk(n) { // carte des matières, commune aux tuiles de niveau 15 et plus fines
-    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : 0; u.mk.value = m ? m.tex : this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
+    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
   }
   remask(k) { for (const n of this.nodes.values()) if (n.mesh && n.z >= 15) { const s = 2 ** (n.z - 15); if (Math.floor(n.x / s) + '/' + Math.floor(n.y / s) === k) this.applyMk(n); } }
   applyTex(n) {
