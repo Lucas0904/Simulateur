@@ -194,8 +194,8 @@ export class Flight {
       if (this.flap === 1 && this.slats && s.slat1.ext && d.cas < s.slat1.ext) this.slats = false; // A350 : sortie automatique
       this.flapF += clamp((this.flap === 1 && this.slats ? 0 : 1) - this.flapF, -dt / s.flapT, dt / s.flapT);
     }
-    this.flapPos += clamp(this.flap - this.flapPos, -dt / s.flapT, dt / s.flapT);
-    if (!s.fixedGear) this.gearPos += clamp(this.gear - this.gearPos, -dt / s.gearT[1], dt / s.gearT[0]);
+    const B = this.bloc; if (!(B && B.volets)) this.flapPos += clamp(this.flap - this.flapPos, -dt / s.flapT, dt / s.flapT);
+    if (!s.fixedGear && !(B && (B.train && this.gear || B.gravite && !this.gear))) this.gearPos += clamp(this.gear - this.gearPos, -dt / s.gearT[1], dt / s.gearT[0]);
     // Aide au pilotage (avions sans commandes électriques) : quand les volets bougent, l'assiette tenue suit la portance
     // gagnée ou perdue et le compensateur accompagne, comme un pilote qui garde sa trajectoire.
     if (this.assist && !s.fbw && !(this.law && this.law.q !== undefined) && !this.onGround) {
@@ -304,7 +304,7 @@ export class Flight {
       const has = this.fuel > 0 && en.on && !en.fail;
       const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) * (E.spool || 1) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);
-      let T = has ? this.thrust(k, en.n, u, M, atm) * (1 - 0.18 * (this.ice || 0)) : -E.drag * Q;
+      let T = has ? this.thrust(k, en.n, u, M, atm) * (1 - 0.18 * (this.ice || 0)) * (1 - (this.carb || 0)) : -E.drag * Q;
       if (this.reverse && onG && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
       en.T = T;
       _f.z -= T;
@@ -339,7 +339,7 @@ export class Flight {
       _fw.set(Math.sin(st), 0, -Math.cos(st)).applyQuaternion(this.q); _fw.addScaledVector(_n, -_fw.dot(_n)).normalize();
       _sd.crossVectors(_fw, _n);
       const vf = _v.dot(_fw), vs = _v.dot(_sd), hard = w.surface ? w.surface(gx, gy) : 1;
-      const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake + (inp.brake ? 0 : 0) + gr.p[0] / Math.abs(gr.p[0] || 1) * 0, 0, 1)) : 0;
+      const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1), 0, 1)) : 0;
       const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * 0.62;
       const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
       const Fy = -N * mu * clamp(slip / 0.14, -1, 1);
