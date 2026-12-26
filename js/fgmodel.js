@@ -43,6 +43,10 @@ export const loadFG = (id, tick) => cache[id] || (cache[id] = new Promise(async 
   } catch (e) { delete cache[id]; ko(e); }
 }));
 
+export const oublie = id => { delete cache[id]; };
+// Libère géométries, matières et textures d'un objet retiré de la scène (sans danger s'il resservait : tout est renvoyé à la carte graphique)
+export const jette = g => g.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } if (o.shadow && o.shadow.map) o.shadow.dispose(); });
+
 // Certains serveurs décompressent déjà le fichier : on regarde les deux premiers octets.
 const unzip = async r => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
 const interp = (t, v) => { if (v <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (v <= t[i][0]) { const a = t[i - 1], b = t[i]; return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); } return t[t.length - 1][1]; };
