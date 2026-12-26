@@ -54,9 +54,14 @@ vec3 brNappe(vec3 C, vec3 V, float T, float k){ // couleur d'une nappe : sombre 
     float g = acos(clamp(dot(V, uBrA), -1., 1.)) * 57.3; // gloire autour de l'ombre de l'avion
     if (g < 9.) { vec3 w = (vec3(g) - vec3(3.1, 2.6, 2.1)) / .55, w2 = (vec3(g) - vec3(6.2, 5.2, 4.3)) / .8; c += up * uBrG.z * uBrS * (exp(-w * w) * .10 + exp(-w2 * w2) * .045 + exp(-g * g * .5) * .06); } }
   return c; }
+vec3 brLoin(vec3 V, float L){ // l'air lointain : au crépuscule, il prend la lueur du ciel qui le borde, sinon l'horizon se découpe
+  vec3 c = mix(uFogC, uFogS, pow(max(dot(V, uSun), 0.), 8.)); float tw = smoothstep(-.27, -.05, uSun.y) * (1. - smoothstep(.02, .16, uSun.y)); if (tw < .01) return c;
+  float az = dot(normalize(V.xz + 1e-5), normalize(uSun.xz + 1e-5)), bas = smoothstep(-.02, -.2, uSun.y), cl = smoothstep(.0, .06, max(uFogS.r - uFogC.r, 0.)); // ciel couvert : pas de lueur
+  float op = pow(max(-az * .5 + .5, 0.), 3.) * tw * (1. - bas) * cl * (1. - exp(-L / 26000.)); c = (c + op * vec3(.018, .009, .010)) * (1. - op * .28);
+  return c + tw * cl * mix(1., .42, bas) * pow(max(az * .5 + .5, 0.), mix(3., 5., bas)) * vec3(.78, .34, .12) * (1. - exp(-L / 26000.)) * exp(min(V.y, 0.) * 5.); }
 vec4 brumeD(vec3 C, vec3 V, float L, float haze){
   vec2 o = brOD(C, V, L); float af = 1. - exp(-haze * brA), ah = 1. - exp(-haze * (1. - brA)), an = 1. - exp(-o.x - o.y);
-  vec4 r = vec4(mix(uFogC, uFogS, pow(max(dot(V, uSun), 0.), 8.)), 1. - (1. - af) * (1. - ah));
+  vec4 r = vec4(brLoin(V, L), 1. - (1. - af) * (1. - ah));
   if (an > .002) { vec3 cb = o.x > .001 ? brNappe(C, V, uBr.y, uBr.x) : vec3(0.), cn = o.y > .001 ? brNappe(C, V, uNu.z, uNu.x) : vec3(0.); vec3 c = (cb * o.x + cn * o.y) / max(o.x + o.y, 1e-4); float a = 1. - (1. - r.a) * (1. - an); r = vec4((r.rgb * af + (1. - af) * (c * an + (1. - an) * r.rgb * ah)) / max(a, 1e-4), a); // brume devant, nappe, brume derrière
   }
   return r; }

@@ -33,7 +33,7 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d
    vec3 cc = mix(uHor * 1.02 + uSunC * .10, uSunC * .85, .25 + .5 * pow(s, 8.)); c = mix(c, cc, k * .72 * (1. - uOver) * (1. - uNight * .93)); }
  c += vec3(.55, .6, .75) * uCt * (.35 + .65 * exp(-y * 2.));
  c = mix(uFogC, c, exp(-uVb / max(y, .012)));
- if (d.y < 0.) c = mix(uFogC, uFogS, pow(max(dot(d, uSun), 0.), 8.));
+ if (d.y < 0.) c = brLoin(d, 6e4);
  { vec4 b = brumeD(vec3(0., uBrG.w, 0.), d, 60000., 0.); c = mix(c, mix(b.rgb, uFogC, 1. - exp(-60000. * brA * uFog)), b.a); }
  gl_FragColor = vec4(c, 1.);
  #include <photo>
