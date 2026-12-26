@@ -64,6 +64,19 @@ Sources : manuel de vol du DR400/180 (tables pour hélice à pas fixe), [essai d
 
 **Estimé, faute de chiffre publié trouvé** : temps de montée et consommation de l'A320neo et de l'A350 (environ 18 min et 1,3 t pour monter à 35 000 ft à 70 t en A320), poussée de montée réduite en bas (75 % des gaz pour l'A320, 80 % pour l'A350, complète vers 33 000 ft, automanette seulement), débit au ralenti des réacteurs, durée du ralenti à la pleine poussée (de 3 s sur le Rafale à 6 s sur l'A350), taux de roulis du DR400 et du TBM, toutes les performances du Rafale.
 
+## Sons et alarmes
+Fichiers : `js/sound.js`, `js/alarmes.js`, `tools/sons.py`. Contrôle : `node tests/alarmes.mjs [avion]`, qui vérifie aussi que les alarmes restent muettes pendant une montée et une approche ILS normales.
+
+- **Moteurs** : enregistrements des modèles FlightGear (CFM56 pour tous les réacteurs, donc une approximation pour les LEAP, Trent, PW307 et M88), rendus plus graves ou plus aigus. S'y ajoute le bourdonnement de la soufflante à forte puissance, calculé d'après le nombre d'aubes et la vitesse de rotation : 18 aubes et environ 3 900 tr/min pour le LEAP-1A, 22 aubes et 2 700 tr/min pour le Trent XWB. Valeurs écrites de mémoire, à confirmer ; celles du Falcon sont estimées.
+- **TBM 930** : hélice à cinq pales, constante à 2 000 tr/min dès que la puissance monte, donc une note fixe de 167 Hz.
+- **Air** : souffle du train sorti, des aérofreins et des volets en cabine, plus fort avec la vitesse. Volumes estimés.
+- **TBM 930, alarmes** : « airspeed, airspeed » puis « stall, stall » à l'approche du décrochage ([document Daher](https://www.tbm.aero/documents/file/61)). Signal d'altitude à 200 ft : habitude Garmin, écrite de mémoire.
+- **A320 et A350, alarmes** : accord d'altitude à 750 ft de l'altitude affichée sans pilote automatique et à plus de 250 ft d'écart, « speed, speed, speed », « hundred above » et « minimum » vers 300 et 200 ft en approche ILS à la main. Seuils écrits de mémoire ou simplifiés.
+- **Alarmes de sol** (sauf DR400 et Rafale) : relief, perte de hauteur après le décollage, sol trop proche, sous le plan de l'ILS. Courbes simplifiées par rapport aux systèmes réels.
+- **Trafic** : annonce « traffic » 40 secondes avant un croisement proche. Pas d'ordre d'évitement.
+- **Falcon 8X** : reprend les alarmes communes, faute de liste publiée trouvée.
+- Les voix ne viennent pas des avions réels.
+
 ## Train et volets
 Contrôle : `node tests/volets.mjs`.
 - **A320neo, mesuré sur l'avion réel** : traînée du train 0,030 (étude du DLR de 2025 sur 804 sorties de train), trappes +14 % pendant la manœuvre, environ 16 s pour sortir. Limites : sortie 250 kt, rentrée 220 kt, train sorti 280 kt ; CONF 1 230 kt, 1+F 215, 2 200, 3 185, FULL 177.
