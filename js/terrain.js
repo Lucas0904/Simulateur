@@ -72,7 +72,7 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet; uniform vec4 uMer;
+uniform sampler2D map, herbe, mk, ton; uniform float hasTon; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec4 uSais; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet; uniform vec4 uMer;
 varying vec2 vUv, vMk; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 #include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -100,8 +100,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       c = mix(c, mix(vec3(l), c, .82) * .88, k); c *= 1. + k * mix(a1 * .22 + a2 * .22 + a3 * .20, ar * -.42 + .16 + a3 * .5, vert); }
   }
   // matières relevées par l'IGN : routes, voies d'aérodrome, eau
-  float road = 0., taxi = 0., eau = 0., aire = 0., fr0 = 1. - smoothstep(900., 2600., d);
-  if (hasMk > .5) { vec3 k = texture2D(mk, vMk).rgb; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
+  float road = 0., taxi = 0., eau = 0., aire = 0., mka = 1., fr0 = 1. - smoothstep(900., 2600., d);
+  if (hasMk > .5) { vec4 k = texture2D(mk, vMk); mka = k.a; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
     road = smoothstep(.16, .34, k.r + e1 * .5) * fr0; taxi = smoothstep(.16, .34, k.g) * fr0; float nr = 1. - smoothstep(40., 260., d), g1 = ns(gl * .31), g2 = ns(gl * 7.) * .6 + ns(gl * 23.) * .4;
     if (road > 0.) { vec3 as = mix(vec3(.115,.118,.122), vec3(lu), .42) * (.86 + .2 * g1) * (1. + nr * .5 * (g2 - .5)); c = mix(c, as, road * .85); c = mix(c, vec3(.62), smoothstep(.62, .84, k.r) * road * (.35 + .4 * (1. - smoothstep(100., 900., d)))); }
     if (taxi > 0.) { float cl = smoothstep(.17, .24, lu); vec2 sl = abs(fract(gl / 7.5) - .5) * 7.5; float jw = max(.05, fwidth(gl.x) + fwidth(gl.y)), jt = (1. - smoothstep(.02, .03 + jw, 3.75 - max(sl.x, sl.y))) * (1. - smoothstep(.15, 1.1, jw)) * min(1., .08 / jw); vec3 su = mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl); float pr = .45; if (hasTon > .5) { vec4 b = texture2D(ton, vMk); aire = clamp(b.a * 2. - 1., 0., 1.) * taxi; b.a = smoothstep(.1, .45, b.a); vec3 bt = pow(b.rgb, vec3(1.05)) * 1.04; float bl = dot(bt, vec3(.3,.6,.1)); bt = mix(vec3(bl) * vec3(1.02, 1., .965), bt, .35); float ec = log(max(lu, .004) / max(bl, .004)); cl = mix(cl, smoothstep(.17, .24, bl), b.a); su = mix(su, mix(bt, mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl), .25), b.a); pr = mix(.45, .55 * (1. - smoothstep(.16, .5, ec > 0. ? ec * .7 : -ec)), b.a); } su = mix(su, c, pr) * (.86 + .22 * g1) * (1. + nr * .45 * (g2 - .5)) * (.93 + .1 * h21(floor(gl / 7.5)) * cl); su *= 1. - jt * mix(.12, .42, cl); { float ls = dot(su, vec3(.3,.6,.1)); su = mix(vec3(ls) * vec3(1.01, 1., .975), su, .7) * (1. - .30 * smoothstep(.20, .50, ls)); } c = mix(c, su, taxi * (hasTon > .5 ? 1. : .9)); } }
@@ -109,6 +109,20 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b));
     float grit = 1. + .16 * (ns(gl * 9.) * .5 + ns(gl * 31.) * .5 - .5); c *= mix(1., mix(grit, clamp(k, .45, 1.6), green * .85 + .15), near); c = mix(c, mix(vec3(dot(c, vec3(.3,.6,.1))), c, .8) * vec3(1.05, 1.0, .86), green * near * .6);
+  }
+  if (ph > .5 && vRaw > .8 && uSais.x + uSais.y + uSais.z > .01) { // saisons : la photo est prise en été ; bois et champs changent de couleur (x hiver, y automne, z printemps, w part de feuillage persistant)
+    vec3 m2 = c; if (d < 3500.) m2 = mix(texture2D(map, vUv, 2.5).rgb, c, smoothstep(2200., 3500., d)); float lm = dot(m2, vec3(.3,.6,.1)), ls = dot(c, vec3(.3,.6,.1)), libre = (1. - max(road, max(taxi, eau))) * step(.8, vRaw), sur = smoothstep(.97, .88, mka);
+    float foret = libre * max(sur, (1. - smoothstep(.050, .070, lm)) * smoothstep(.02, .11, (max(c.g, m2.g) - max(m2.r, .001)) / max(m2.g, .004)));
+    if (foret > .02) {
+      vec2 gs = vW.xz + mod(uOff, 5000.); float gr = ns(gs / 9.), gg = ns(gs / 110.), pin = max(uSais.w, smoothstep(900., 1500., vH) * .8);
+      if (hasMk > .5) { if (sur < .5) foret *= smoothstep(.85, .6, lm / max(dot(texture2D(map, vUv, 5.).rgb, vec3(.3,.6,.1)), .01)); pin = mix(pin, max(uSais.w, smoothstep(.62, .75, mka)), sur); } // bois relevés par l'IGN ; ailleurs, seulement les haies plus sombres que le champ
+      float feu = foret * (1. - smoothstep(-.12, .12, pin - (gg * .7 + gr * .3) - .02 + (pin - .5) * .5));
+      if (uSais.y > .01) { vec3 roux = mix(mix(vec3(1.25, 1.02, .30), vec3(1.55, .88, .24), smoothstep(.3, .6, gr)), vec3(1.42, .76, .30), smoothstep(.45, .75, gg)); roux = mix(roux, vec3(.85, 1.02, .45), smoothstep(.62, .35, gg) * .55); c = mix(c, roux * (ls * 1.25 + .008), feu * uSais.y * .85); }
+      c = mix(c, vec3(1.07, .98, .89) * (ls * 1.25 + .022) * (.88 + .24 * gr), feu * uSais.x * .9); c = mix(c, vec3(.92, 1.10, .42) * (ls * 1.35 + .006), feu * uSais.z * .6);
+    } else if (lm > .12 && vH < 900.) { // chaumes et blés mûrs
+      float te = (m2.r - m2.g) / lm, sa = (max(m2.r, m2.g) - m2.b) / lm, champ = libre * smoothstep(.12, .18, lm) * smoothstep(.12, .24, sa) * (1. - smoothstep(500., 900., vH)) * (1. - smoothstep(.12, .25, sl)) * smoothstep(4., 9., vRaw);
+      if (champ > .02) { if (hasMk > .5) champ *= 1. - smoothstep(.03, .07, texture2D(mk, vMk, 5.).r); vec3 terre = vec3(1.28, .93, .66), ble = vec3(.80, 1.13, .42); float vert = max(1. - smoothstep(.02, .12, te), smoothstep(.40, .46, lm)), h = max(uSais.x, uSais.y * .8);
+        c = mix(c, mix(terre, ble, vert) * (ls * .24 + .045), champ * h * .85); c = mix(c, mix(ble, vec3(1.32, 1.0, .10) * 1.25, smoothstep(.03, .06, te) * (1. - smoothstep(.10, .13, te))) * (ls * .42 + .07), champ * uSais.z * .8); } } // au printemps, blé en herbe et colza
   }
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
   if (snowl > 0.) { // la neige garde le dessin du sol : haies et bois percent, routes et pistes dégagées, congères
@@ -183,7 +197,7 @@ export class Terrain {
     this.detail = 2.0 * quality; this.maxZ = quality > .7 ? 19 : 18; this.quality = quality;
     this.cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (this.cv) { this.cv.width = this.cv.height = 256; this.cx = this.cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); }
-    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uMer: { value: new THREE.Vector4(.04, .13, .165, 0) }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
+    this.uni = { uNight: { value: 0 }, uFog: { value: 1e-5 }, uTime: { value: 0 }, uSnow: { value: 9000 }, uSais: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.4, .45, .5) }, uFogC: { value: new THREE.Color(.7, .8, .9) }, uFogS: { value: new THREE.Color(1, .9, .8) }, uCurve: { value: 6.7e-8 }, uOff: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uWet: { value: 0 }, uMer: { value: new THREE.Vector4(.04, .13, .165, 0) }, uShF: { value: 1 }, herbe: { value: null } }; this.brume = new Brume(this);
     if (typeof document !== 'undefined') { const h = new THREE.TextureLoader().load('assets/sol/herbe.webp'); h.wrapS = h.wrapT = THREE.RepeatWrapping; h.colorSpace = THREE.SRGBColorSpace; h.anisotropy = 8; this.uni.herbe.value = h; }
     this.frame = 0; this.frustum = new THREE.Frustum(); this.blank = new THREE.DataTexture(new Uint8Array([90, 110, 70, 255]), 1, 1); this.blank.needsUpdate = true;
     // indices partagés, jupe comprise

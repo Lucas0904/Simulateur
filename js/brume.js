@@ -17,11 +17,11 @@ export const BR = {
   uBr: { value: new THREE.Vector4(0, 0, 10, 0) },   // extinction (1/m), altitude du sommet, douceur du sommet, part de bancs 0..1
   uNu: { value: new THREE.Vector4(0, 0, 1, 20) },   // extinction, base, sommet, douceur de la couche nuageuse
   uBrG: { value: new THREE.Vector4(6.7e-8, 20, 0, 0) }, // courbure, relief du sommet, soleil 0..1, altitude de la caméra
-  uBrO: { value: new THREE.Vector2() }, uBrL: { value: new THREE.Color() }, uBrH: { value: new THREE.Color() }, uBrS: { value: new THREE.Color() }, uBrA: { value: new THREE.Vector3(0, -1, 0) }, uBrN: { value: null },
+  uBrC: { value: new THREE.Vector2() }, /* place de la caméra, pour le ciel qui n'a pas de position */ uBrO: { value: new THREE.Vector2() }, uBrL: { value: new THREE.Color() }, uBrH: { value: new THREE.Color() }, uBrS: { value: new THREE.Color() }, uBrA: { value: new THREE.Vector3(0, -1, 0) }, uBrN: { value: null },
 };
 // Épaisseur optique seule (utilisable dans un vertex shader).
 THREE.ShaderChunk.brume_od = `
-uniform vec4 uBr, uNu, uBrG; uniform vec2 uBrO; uniform sampler2D uBrN;
+uniform vec4 uBr, uNu, uBrG; uniform vec2 uBrO, uBrC; uniform sampler2D uBrN;
 float brP(float x){ return x > 18. ? x : log(1. + exp(max(x, -18.))); }
 float brF(float y, float T, float s){ return y - s * brP((y - T) / s); }
 float brN(vec2 p){ return texture2D(uBrN, p / ${PER}. + uBrO).r; }
@@ -33,7 +33,7 @@ vec2 brOD(vec3 C, vec3 V, float L){ // x : brouillard, y : couche nuageuse
       vec2 h = V.xz * L; float m = brN(C.xz + h * mix(a, b, .06)) * .45 + brN(C.xz + h * mix(a, b, .3)) * .33 + brN(C.xz + h * mix(a, b, .7)) * .22;
       float T = uBr.y + (m - .5) * uBrG.y * 2., q = mix(1., .06 + 1.9 * smoothstep(.34, .66, m), uBr.w);
       o.x = uBr.x * q * L * max((brF(y0 + ady, T, uBr.z) - brF(y0, T, uBr.z)) / ady, 0.); } }
-  if (uNu.x > 0.) { float n = (brN(C.xz * .7 + V.xz * min(L, 900.) * .4) - .5) * uNu.w * 2.4, B = uNu.y + n, y = y0 + ady; o.y = uNu.x * L * max(((brF(y, uNu.z, uNu.w) - brF(y0, uNu.z, uNu.w)) - (brF(y, B, uNu.w) - brF(y0, B, uNu.w))) / ady, 0.); if (o.y > .01) brA = min(brA, y0 > uNu.z ? clamp((y0 - uNu.z) / max(y0 - y1, .5), 0., 1.) : y0 < B ? clamp((B - y0) / max(y1 - y0, .5), 0., 1.) : 0.) * exp(-1500. * uNu.x * max(1. / (1. + exp(clamp((y0 - uNu.z) / uNu.w, -18., 18.))) - 1. / (1. + exp(clamp((y0 - B) / uNu.w, -18., 18.))), 0.)); }
+  if (uNu.x > 0.) { float n = (brN(C.xz * .7 + V.xz * min(L, 900.) * .4) - .5) * uNu.w * 2.4, B = uNu.y + n, y = y0 + ady; o.y = uNu.x * L * max(((brF(y, uNu.z, uNu.w) - brF(y0, uNu.z, uNu.w)) - (brF(y, B, uNu.w) - brF(y0, B, uNu.w))) / ady, 0.); if (o.y > .01) brA = min(brA, y0 > uNu.z ? clamp((y0 - uNu.z) / max(y0 - y1, .5), 0., 1.) : y0 < B ? clamp((B - y0) / max(y1 - y0, .5), 0., 1.) : 0.) * exp(-6000. * uNu.x * max(1. / (1. + exp(clamp((y0 - uNu.z) / uNu.w, -18., 18.))) - 1. / (1. + exp(clamp((y0 - B) / uNu.w, -18., 18.))), 0.)); }
   return o; }
 `;
 // Neige posée sur ce qui regarde le ciel : toits, arbres. ny : composante verticale de la normale.
@@ -90,7 +90,7 @@ export class Brume {
       b.set(3.912 / w.vis, this.g + w.h, Math.max(4, w.h * .14), w.patch || 0); BR.uBrG.value.y = w.wave ?? w.h * .3;
     } else { b.x = 0; this.g = null; }
     const nu = wx.cover > .85 && !wx.sansCouche; n.set(nu ? .035 : 0, wx.base, Math.max(wx.top, wx.base + 60), Math.min(22, (wx.top - wx.base) * .08));
-    BR.uBrG.value.w = camY;
+    BR.uBrG.value.w = camY; BR.uBrC.value.set(app.cam.position.x, app.cam.position.z);
   }
   // part de lumière perdue autour de la caméra, pour le ciel, le son et l'avion vu de l'extérieur
   local(y) { const b = BR.uBr.value, n = BR.uNu.value, f = (T, s) => 1 / (1 + Math.exp(clamp((y - T) / s, -18, 18))); return b.x * f(b.y, b.z) + n.x * (f(n.z, n.w) - f(n.y, n.w)); }
