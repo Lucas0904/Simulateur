@@ -91,7 +91,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   proc *= .82 + .3 * n2;
   vec3 c = proc;
   float ph = 0., bdp = 0., blc = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
-  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = 1. - smoothstep(.975, .995, bl0); if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = texture2D(map, vUv, 1.8).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
+  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = max(1. - smoothstep(.975, .995, bl0), smoothstep(1200., 1600., vH)); /* en altitude, le blanc pur est de la vraie neige */ if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = texture2D(map, vUv, 1.8).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
   if (hasMap > .5 && ph > .5 && d < 14000.) { // image satellite étirée (hors de France) : parcelles, bosquets et grain dessinés à la place du flou
     float tx = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., k = smoothstep(9., 16., tx) * (1. - smoothstep(5000., 14000., d));
     if (k > 0.) { vec2 gl = vW.xz + mod(uOff, 5000.); float px = length(fwidth(gl)), l = dot(c, vec3(.3,.6,.1)), vert = smoothstep(-.01, .03, c.g - max(c.r, c.b)) * (1. - smoothstep(.10, .22, l));
@@ -113,7 +113,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   float snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1) * (1. - smoothstep(.35,.6,sl));
   if (snowl > 0.) { // la neige garde le dessin du sol : haies et bois percent, routes et pistes dégagées, congères
     float l0 = dot(c, vec3(.3,.6,.1)), l1 = clamp(l0 * 1.6 / (l0 + .16), .3, 1.15), bois = 1. - smoothstep(.035, .105, l0); vec3 ng = vec3(.86,.89,.94) * mix(1., mix(.74, 1.05, l1) * (.95 + .10 * n3), smoothstep(-.5, .5, ph)) ; vec3 sale = mix(c * .9, vec3(.50,.51,.53), .30);
-    c = mix(c, mix(mix(ng, sale, max(road * .85, taxi * .8)), c * .8 + .045, bois * .72), snowl * .94); }
+    c = mix(c, mix(mix(ng, sale, max(road * .85, taxi * .8)), c * mix(.8, 1., smoothstep(1700., 2200., vH)) + mix(.045, .012, smoothstep(1700., 2200., vH)), bois * mix(.72, .95, smoothstep(1700., 2200., vH))), snowl * .94); }
   float lum = dot(c, vec3(.3,.6,.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
   float sea = smoothstep(-.3, -2.5, vRaw);
   if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));
@@ -128,6 +128,11 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (ph > .5) eau *= 1. - smoothstep(.15, .25, dot(flou, vec3(.3,.6,.1))) * (1. - smoothstep(5., 8., vH)) * step(vRaw, 8.); // estran : le chenal du plan ne suit plus les bancs de sable
   eau *= 1. - smoothstep(700., 1750., d); // plus loin, la photo suffit : pas de marche de couleur au bord des tuiles détaillées
   sea = max(sea, eau * step(.3, vRaw));
+  float nev = 0.; if (vH > 1300. && sea < .5) nev = smoothstep(.42, .70, lum) * (1. - smoothstep(.06, .14, sat)) * smoothstep(1300., 1800., vH);
+  if (nev > 0.) { // névés et glaciers : la photo y est brûlée, on redonne du modelé (creux, vagues de vent, crevasses)
+    vec2 q = g + (ns(g * .004) - .5) * 60.; float f1 = 1. - smoothstep(60., 170., length(fwidth(g))), f2 = 1. - smoothstep(14., 45., length(fwidth(g))), f3 = 1. - smoothstep(3., 11., length(fwidth(g))); vec2 e1 = vec2(24., 0.), e2 = vec2(7., 0.), e3 = vec2(2., 0.); vec2 u1 = q * .0068, u2 = q * .024, u3 = q * vec2(.12, .05);
+    vec2 pt = vec2(ns(u1 + e1 * .0068) - ns(u1 - e1 * .0068), ns(u1 + e1.yx * .0068) - ns(u1 - e1.yx * .0068)) * 1.1 * f1 + vec2(ns(u2 + e2 * .024) - ns(u2 - e2 * .024), ns(u2 + e2.yx * .024) - ns(u2 - e2.yx * .024)) * .55 * f2 + vec2(ns(u3 + e3 * .12) - ns(u3 - e3 * .12), ns(u3 + e3.yx * .05) - ns(u3 - e3.yx * .05)) * .16 * f3;
+    n = normalize(n - vec3(pt.x, 0., pt.y) * nev * .8); c = mix(c, min(c, vec3(.80, .83, .87)) * (.93 + .10 * ns(u1 * 2.3)), nev); }
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
   vec3 col = c * (uAmb + sC * mix(dl, dl / flatL * flatL, .5));

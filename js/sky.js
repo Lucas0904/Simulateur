@@ -120,7 +120,7 @@ export class Sky {
     }
     const L = this.list, cx = cam.x, cy = cam.y, cz = cam.z; let near = 0; for (const c of L) { const X = c[0] - ex, Z = c[2] - ez; c[7] = (X - cx) ** 2 + (c[1] - cy) ** 2 + (Z - cz) ** 2; const R = c[3] * .72; if (wx.cover <= .85 && c[7] < R * R) near += 1 - c[7] / (R * R); } this.puff = lerp(this.puff || 0, clamp(near * .9, 0, 1), Math.min(1, dt * 2.5));
     if (!this.n || ++this.n % 6 === 1) { L.sort((a, b) => b[7] - a[7]); this.n = this.n || 1; }
-    const A = this.inst.array, B = this.info.array; L.forEach((c, i) => { A[i * 4] = c[0] - ex; A[i * 4 + 1] = c[1]; A[i * 4 + 2] = c[2] - ez; A[i * 4 + 3] = c[3]; B[i * 4] = c[4]; B[i * 4 + 1] = c[5]; B[i * 4 + 2] = c[6]; });
+    const A = this.inst.array, B = this.info.array; const N = this.n || 0, T = this.t; L.forEach((c, i) => { if (c[8] === undefined || (N + i) % 180 === 0) { const X = mx + (c[0] - ex) / sc, Y = my - (c[2] - ez) / sc, t = c[1] < 5200 && T.best(9, X, Y, false); c[8] = t ? T.sample(t, X, Y) : 0; } /* un nuage qui toucherait un versant rétrécit : sinon le relief le coupe net */ const z = wx.cover > .85 ? c[3] : Math.min(c[3], Math.max(0, (c[1] - c[8]) / .5)); A[i * 4] = c[0] - ex; A[i * 4 + 1] = c[1]; A[i * 4 + 2] = c[2] - ez; A[i * 4 + 3] = z < c[3] * .3 ? 0 : z; B[i * 4] = c[4]; B[i * 4 + 1] = c[5]; B[i * 4 + 2] = c[6]; });
     this.clouds.geometry.instanceCount = L.length; this.inst.needsUpdate = this.info.needsUpdate = true;
   }
 }
