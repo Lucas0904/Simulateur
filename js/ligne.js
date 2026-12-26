@@ -69,7 +69,7 @@ export class Ligne {
 
   // ---------- pendant le vol ----------
   tod() { const f = this.a.f, B = this.a.arr ? this.a.arr.A : this.a.byId.get(this.v.vers), D = this.reste(); return D - ((f.d.alt - B.elev) / FT - (GROS(this.v.plane) ? 6000 : 3000)) / 318 - (this.court ? 14 : 30); } // milles avant le début de descente
-  reste() { const f = this.a.f, P = this.a.ap.plan.slice(this.a.ap.wp); let x = f.x, y = f.y, d = 0; for (const w of P) { d += between(x, y, w.x, w.y).d; x = w.x; y = w.y; } if (!P.length) { const B = this.a.byId.get(this.v.vers); d = between(x, y, B.x, B.y).d; } return d / NM; }
+  reste() { const f = this.a.f, T = this.a.ap.tr, P = this.a.ap.plan.slice(this.a.ap.wp); if (T.T && P.length) return T.reste / NM; let x = f.x, y = f.y, d = 0; for (const w of P) { d += between(x, y, w.x, w.y).d; x = w.x; y = w.y; } if (!P.length) { const B = this.a.byId.get(this.v.vers); d = between(x, y, B.x, B.y).d; } return d / NM; }
   perd(k, n, max = 22) { const c = this.conf; c[k] = Math.min(max, (c[k] || 0) + n); }
   confort() { return Math.round(clamp(100 - Object.values(this.conf).reduce((a, b) => a + b, 0), 0, 100)); }
   step(dt, ts) {
@@ -103,7 +103,7 @@ export class Ligne {
   // avancer dans la croisière : l'avion suit sa route, l'heure et le carburant changent comme s'il avait volé
   peutAvancer() { const f = this.a.f, ap = this.a.ap; if (!['montee', 'croisiere'].includes(this.e) || f.onGround) return 'Disponible en croisière'; if (!(ap.latOn && ap.lat === 'NAV' && ap.altOn)) return "Mets le pilote automatique sur la route et l'altitude"; if (Math.abs(f.d.vs) > 2.5) return "Attends d'être en palier"; if (this.tod() < 18) return 'La descente est proche'; return null; }
   avance() {
-    const m = this.peutAvancer(), a = this.a, f = a.f, ap = a.ap; if (m) return a.ui.toast(m, 1); let r = (this.tod() - 9) * NM, x = f.x, y = f.y, hdg = f.d.hdg; const t = r / Math.max(60, f.d.gs), P = ap.plan; while (ap.wp < P.length) { const w = P[ap.wp], q = between(x, y, w.x, w.y); hdg = q.brg; if (q.d > r) { x = lerp(x, w.x, r / q.d); y = lerp(y, w.y, r / q.d); break; } r -= q.d; x = w.x; y = w.y; ap.wp++; }
+    const m = this.peutAvancer(), a = this.a, f = a.f, ap = a.ap; if (m) return a.ui.toast(m, 1); let r = (this.tod() - 9) * NM, x = f.x, y = f.y, hdg = f.d.hdg; const t = r / Math.max(60, f.d.gs), T = ap.tr; if (!T.T) return a.ui.toast('Route indisponible', 1); { const g = T.T.S.find(g => g.s + g.len > T.s + r) || T.T.S[T.T.S.length - 1], q = T.a(T.s + r); x = q.x; y = q.y; hdg = q.c; ap.wp = T.w = Math.min(g.w + (g.fin && T.s + r > g.s + g.len / 2 ? 1 : 0), ap.plan.length - 1); T.k = T.T.S.indexOf(g); }
     const cas = f.d.cas, alt = f.pos.y, u = f.fuel - f.flow * t, S = { ab: a.ab }; f.placeInAir(x, y, alt, hdg, cas); f.fuel = Math.max(0, u); a.hour += t / 3600; a.trafic.saute(t); a.ab = S.ab; ap.hdg = Math.round(hdg); a.ts = 1; a.pending = { air: 1 }; f.freeze = true; a.rep.clear(); this.e = 'croisiere'; a.ui.pk = null; $('panel').hidden = true; $('load').classList.remove('off'); a.prog('Avance dans la croisière…', 20); a.wait(9000).then(() => { $('load').classList.add('off'); a.ui.toast(`Il est ${hh(a.hour)}. Descente dans environ ${nf(Math.max(1, this.tod()))} NM.`, 0, 6000); });
   }
 

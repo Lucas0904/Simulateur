@@ -1,5 +1,6 @@
 // Contrôle aérien : contrôleurs successifs, clairances, guidage radar, séparation et surveillance du pilote.
 // Données : js/atc-donnees.js. Phrases : js/atc-phrases.js. Écran radio : js/atc-ui.js. Sources : docs/ATC.md
+import { planifie } from './nav.js';
 import { RAD, KT, FT, NM, clamp, wrap180, wrap360, between, offset, scaleAt } from './geo.js';
 import { dire, fausser, ALPHA, TA, p3 } from './atc-phrases.js';
 import { PT, TERRAINS, nomDe, organe, atisDe, service, centre, meilleur, cote, espace, attente, frequences } from './atc-donnees.js';
@@ -56,7 +57,7 @@ export class Atc {
     const TD = A && TERRAINS[A.id], TB = TERRAINS[B.id]; if (TD && !loc) { const L = A.id === 'LFPG' ? TD.sid[cote(A, this.rwD)] : TD.sid.sud; this.sid = meilleur(A, L, B.x, B.y); } if (TB && (!loc || !A) && D.d > 45 * NM) this.iaf = meilleur(B, TB.iaf, o.x, o.y);
     const n = D.d / NM, impair = D.brg >= 90 && D.brg < 270; let r = n < 60 ? 9000 : n < 100 ? 14000 : n < 160 ? 20000 : n < 260 ? 28000 : n < 400 ? 34000 : 38000; r = Math.min(r, s.cruiseAlt, s.ceil - 2000); r = Math.floor(r / 1000) * 1000; if ((r / 1000 % 2 === 1) !== impair) r -= 1000; if (loc && A) r = Math.max(mille((A.elev / FT) + 4000), 5000);
     this.rfl = A ? Math.max(r, this.mva(A.x, A.y)) : r; const base = A ? Math.max(mille(A.elev / FT + 4000), this.mva(A.x, A.y)) : 0; this.premier = A ? Math.min(this.rfl, A.id === 'LFPO' && /^2/.test(this.rwD) ? 7000 : TD ? 8000 : Math.max(6000, base)) : 0;
-    if (a.ap.plan.length && !loc) { const P = a.ap.plan.filter(w => w.id !== (this.oldS && this.oldS.id) && w.id !== (this.oldI && this.oldI.id)); if (this.iaf) { const i = P.findIndex(w => w.id.startsWith('IAF')); if (i >= 0) P[i] = { ...this.iaf }; else P.unshift({ ...this.iaf }); } if (this.sid && this.A && a.f.onGround) P.unshift({ ...this.sid }); a.ap.plan = P; a.ap.wp = 0; this.oldS = this.sid; this.oldI = this.iaf; }
+    if (a.ap.plan.length && !loc) planifie(a, { nav: 1, sid: this.sid, iaf: this.iaf }); a.ap.rfl = this.rfl;
   }
   mva(x, y, r = 6) { // altitude minimale de guidage, d'après le relief chargé
     const T = this.a.terrain; let m = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = r * NM / 2 / scaleAt(y), X = x + i * k, Y = y + j * k, t = T.best(9, X, Y, false); if (t) m = Math.max(m, T.sample(t, X, Y)); } return Math.max(3000, mille((m / FT) + (m > 1500 ? 2000 : 1000)));
@@ -111,7 +112,7 @@ export class Atc {
   typeApp() { const r = this.a.arr && this.a.arr.t.rw; return r && (r.ap.size === 2 || r.len > 1900) && r.lit ? 'ILS' : 'RNP'; }
   applique(o) { // la clairance entre en vigueur ; le copilote règle le pilote automatique si on le veut
     const c = this.cl, a = this.a, ap = a.ap, f = a.f; if (o.hdg !== undefined) { c.hdg = o.hdg; c.dir = null; c.th = this.t; } if (o.direct) { c.dir = o.direct; c.hdg = undefined; } if (o.alt) { c.alt = o.alt; c.ta = this.t; } if (o.spd) { c.spd = o.spd; c.tv = this.t; } if (o.libre) c.spd = undefined; if (o.app) { c.app = this.rwA; } if (!this.o.copilote) return;
-    if (o.hdg !== undefined && ap.lat !== 'LOC') { ap.hdg = o.hdg; ap.lat = 'HDG'; if (!ap.latOn) ap.set.hdg = true; } if (o.direct) { let i = ap.plan.findIndex(w => w.id === o.direct.id); if (i < 0) { ap.plan.splice(ap.wp, 0, { ...o.direct }); i = ap.wp; } ap.wp = i; if (ap.on && ap.lat !== 'LOC') ap.lat = 'NAV'; }
+    if (o.hdg !== undefined && ap.lat !== 'LOC') { ap.hdg = o.hdg; ap.lat = 'HDG'; if (!ap.latOn) ap.set.hdg = true; } if (o.direct) { let i = ap.plan.findIndex(w => w.id === o.direct.id); if (i < 0) { ap.plan.splice(ap.wp, 0, { ...o.direct }); i = ap.wp; } ap.direct(i); if (ap.on && ap.lat !== 'LOC') ap.lat = 'NAV'; }
     if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (!ap.altOn) ap.set.alt = true; else if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vsOn = true; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) { ap.spd = o.spd; if (!ap.athr) ap.set.spd = true; } if (o.app && ap.ils) { ap.app = true; }
   }
 
@@ -210,7 +211,7 @@ export class Atc {
     if (this.u.role !== 'acc' && D > 75) return this.vers(u, { contact: () => this.bonjourAcc(1) }); if (c.alt < this.rfl && D > M + 60 && this.u.role === 'acc') this.ordre({ alt: this.rfl });
   }
   attribue() { // piste d'arrivée selon le côté d'où l'on vient
-    const B = this.B, f = this.a.f, n = this.piste(B, 1, f.x, f.y); if (!n || n === this.rwA) return; const P = this.a.ap.plan.slice(0, 0); this.rwA = n; this.a.arrival(B.id, n, true); this.rwA = n; this.a.ap.plan = [...P, ...this.a.ap.plan];
+    const B = this.B, f = this.a.f, n = this.piste(B, 1, f.x, f.y); if (!n || n === this.rwA) return; this.rwA = n; this.a.arrival(B.id, n, true); this.rwA = n;
   }
   // Guidage radar : vent arrière, base, interception
   guide(alt) {

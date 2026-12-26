@@ -1,5 +1,6 @@
 // Pilote automatique : cap, navigation, altitude, vitesse verticale, automanette, approche ILS et atterrissage auto.
 import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleAt } from './geo.js';
+import { Trajet } from './trajet.js';
 
 export class Autopilot {
   constructor(f) {
@@ -7,7 +8,7 @@ export class Autopilot {
     this.set = {};                    // valeurs réglées à la main avant d'activer un mode
     this.hdg = 0; this.alt = 5000; this.vs = 0; this.spd = f.s.vy;
     this.lat = 'HDG'; this.ver = 'ALT'; this.app = false; this.gsCap = false; this.land = null;
-    this.plan = []; this.wp = 0; this.ils = null; this.log = [];
+    this.plan = []; this.wp = 0; this.ils = null; this.log = []; this.tr = new Trajet(this); this.radio = null; // tr : trajectoire arrondie du plan ; radio : récepteurs VOR et ADF
   }
   get on() { return this.latOn || this.altOn || this.vsOn; }
   set on(v) { this.latOn = this.altOn = this.vsOn = !!v; }
@@ -41,6 +42,12 @@ export class Autopilot {
     if (k === 'alt' && this.vsOn && this.altOn && !this.gsCap && Math.sign(this.vs) !== Math.sign(this.alt - f.d.alt / FT)) { this.vsOn = false; this.ver = 'ALT'; this.vs = 0; }
   }
   route() { if (!this.plan.length) return 'Choisis une destination sur la carte'; if (this.latOn && this.lat === 'NAV') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } else if (this.f.d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft'; else { this.lat = 'NAV'; this.latOn = true; } return null; }
+  direct(i) { if (i < 0 || i >= this.plan.length) return; this.wp = i; this.tr.part(); }
+  // suit la radiale réglée sur le VOR 1
+  radiale() {
+    const r = this.radio && this.radio.r[0]; if (this.latOn && this.lat === 'VOR') { this.lat = 'HDG'; this.hdg = this.now('hdg'); return null; } if (!r || !r.b) return 'Aucun VOR à portée. Choisis une balise sur la carte.'; if (!r.ok) return `${r.b.id} est hors de portée : monte ou rapproche-toi`; if (this.f.d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft';
+    r.auto = false; this.lat = 'VOR'; this.latOn = true; this.app = this.gsCap = false; return null;
+  }
   approche() {
     if (!this.ils) return "Pas d'approche aux instruments sur ce terrain"; this.app = !this.app; if (this.app && !this.full) { const L = this.lat; if (this.engage()) { this.app = false; return 'Pilote auto disponible au-dessus de 100 ft'; } if (L === 'NAV') this.lat = L; }
     if (!this.app) { this.gsCap = false; if (this.lat === 'LOC') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } } return null;
@@ -58,7 +65,7 @@ export class Autopilot {
   }
 
   update(dt) {
-    const f = this.f, d = f.d, s = f.s, dv = this.dev();
+    const f = this.f, d = f.d, s = f.s, dv = this.dev(); this.tr.step(dt); if (this.radio) this.radio.step(dt);
     // --- automanette
     if (this.athr && !f.crashed) {
       const flare = this.land === 'FLARE' || this.land === 'ROLL';
@@ -74,16 +81,16 @@ export class Autopilot {
     if (!this.on) { f.law = null; return; }
     const V = Math.max(30, d.tas), gv = G / V;
     // --- latéral
-    let bankC = 0, rud, trkT = null;
+    let bankC = 0, rud, trkT = null, ff = 0;
     if (this.app && this.lat !== 'LOC' && dv && dv.along > 0 && dv.along < 40000 && Math.abs(dv.loc) < 2.2 && Math.abs(wrap180(d.trk - this.ils.hdg)) < 100) this.lat = 'LOC';
     if (this.lat === 'LOC' && dv) {
       trkT = this.ils.hdg - clamp(dv.xt / Math.max(250, V * 9) * DEG, -35, 35);
     } else if (this.lat === 'NAV' && this.plan.length) {
-      let w = this.plan[this.wp], b = between(f.x, f.y, w.x, w.y);
-      if (b.d < Math.max(700, d.gs * 14) && this.wp < this.plan.length - 1) { this.wp++; w = this.plan[this.wp]; b = between(f.x, f.y, w.x, w.y); }
-      trkT = b.brg; this.toGo = b.d;
+      if (this.tr.T && !this.tr.fini) { const q = this.tr.consigne(); trkT = q.trk; ff = q.bank; } else trkT = between(f.x, f.y, this.plan[this.wp].x, this.plan[this.wp].y).brg;
+    } else if (this.lat === 'VOR' && this.radio) { // axe VOR, cap tenu dans le cône de silence au-dessus de la balise
+      const r = this.radio.r[0]; if (!r.b || !r.ok) { this.lat = 'HDG'; this.hdg = this.now('hdg'); this.msg = 'VOR perdu : le pilote auto garde le cap'; } else trkT = r.crs - (r.cone ? 0 : clamp(r.d * Math.sin(r.ecart * RAD) / Math.max(600, V * 12) * DEG, -45, 45));
     }
-    if (trkT !== null) bankC = clamp(wrap180(trkT - d.trk) * 1.3, -25, 25);
+    if (trkT !== null) { const m = ff && s.fbw ? 30 : ff ? 27 : 25; bankC = clamp(ff + wrap180(trkT - d.trk) * 1.3, -m, m); }
     else bankC = clamp(wrap180(this.hdg - d.hdg) * 1.2, -25, 25);
     if (d.cas < s.vs1 * 1.15) bankC = clamp(bankC, -15, 15);
     this.bankCmd = bankC;

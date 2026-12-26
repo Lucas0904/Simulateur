@@ -1,0 +1,7 @@
+#mapf{position:absolute;left:12px;top:calc(10px + var(--T));width:min(440px,56vw);max-height:calc(var(--H,100vh) - var(--T) - var(--B) - 24px);overflow:auto;touch-action:pan-y;background:rgba(11,24,36,.95);border-radius:14px;padding:14px}
+#mapf h2{margin:0 0 4px;font-size:19px}#mapf p{margin:4px 0 8px;color:var(--dim);font-size:14px;overflow-wrap:anywhere}
+.et{display:grid;width:100%;height:auto;grid-template-columns:78px 46px 1fr 1fr 1fr;gap:1px 6px;align-items:baseline;text-align:right;padding:7px 10px;margin-bottom:5px;font-variant-numeric:tabular-nums;font-weight:500;font-size:14px}
+.et b{text-align:left;font-size:16px}.et small{grid-column:1/-1;text-align:left;opacity:.75;font-size:12.5px}
+.rn h3{margin:12px 0 6px;font-size:15px}.rn>div{display:flex;align-items:center;gap:6px;border-top:1px solid var(--l);padding:5px 0;font-size:13.5px}.rn b{white-space:nowrap}.rn span{flex:1;color:var(--dim);line-height:1.25}.rn i{font-style:normal;min-width:38px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}.rn button{padding:0 11px;font-size:14px}.rn .rs{width:100%;margin-top:4px}
+.tel #mapf{left:var(--sl);top:calc(8px + var(--T));max-height:calc(var(--H,100vh) - 24px)}
+#mapv:has(#mapf:not([hidden])) #mapi{left:auto;right:12px;max-width:calc(100vw - min(440px,56vw) - 36px)}.tel #mapv:has(#mapf:not([hidden])) #mapi{right:var(--sr);max-width:calc(100vw - min(440px,56vw) - var(--sl) - var(--sr) - 12px)}
