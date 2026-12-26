@@ -86,19 +86,35 @@ def build(r):
     # accès : chaînes qui partent de la piste ; point d'attente à la distance réglementaire
     # un accès peut s'arrêter au bord : on garde le noeud le plus proche de l'axe de chaque branche
     holds, acc = [], []; DH = lambda k: 90 if math.dist(RW[k][0], RW[k][1]) > 1500 and RW[k][3] == 'H' else 50 if RW[k][3] == 'H' else 35
-    for n, (k, u, d) in sorted(onrw.items(), key=lambda t: RW[t[1][0]][3] != 'H'):  # les pistes en dur d'abord : leur point d'attente vaut pour l'herbe voisine
-        for m, e in adj[n]:
-            if m in onrw and abs(uv(k, nodes[m])[1]) <= abs(d) + 1: continue
-            if m in onrw and not (RW[k][3] == 'H' and RW[onrw[m][0]][3] != 'H'): continue  # une bande en herbe le long d'une piste en dur se traverse
-            a, b, q, seen, D, ok, length = n, m, e, {n}, DH(k), None, 0
-            for _ in range(200):
-                da, db = abs(uv(k, nodes[a])[1]), abs(uv(k, nodes[b])[1]); length += dist(a, b)
-                if db >= D and b not in onrw: t = 1 if a in onrw and a != n else (D - da) / max(db - da, .1); ok = [nodes[a][i] + (nodes[b][i] - nodes[a][i]) * max(0, min(1, t)) for i in (0, 1)]; hd = math.degrees(math.atan2(nodes[a][0] - nodes[b][0], -(nodes[a][1] - nodes[b][1]))) % 360; break
-                nx = [(j, w) for j, w in adj[b] if j not in seen and j != a and abs(uv(k, nodes[j])[1]) > db - 3]
-                if not nx or length > 500: break
-                dr = math.atan2(nodes[b][1] - nodes[a][1], nodes[b][0] - nodes[a][0]); nx.sort(key=lambda t: abs((math.atan2(nodes[t[0]][1] - nodes[b][1], nodes[t[0]][0] - nodes[b][0]) - dr + math.pi) % (2 * math.pi) - math.pi)); seen.add(b); a, (b, q2) = b, nx[0]; q = q2 if refs[q2] else q
-            if ok and not any(math.dist(ok, h[0]) < 12 for h in holds): holds.append((ok, hd, k, u, q, a, b))
-            if ok: acc.append((n, k, u))
+    def acces(DH, only=None):
+        for n, (k, u, d) in sorted(onrw.items(), key=lambda t: RW[t[1][0]][3] != 'H'):  # les pistes en dur d'abord : leur point d'attente vaut pour l'herbe voisine
+            if only is not None and k != only: continue
+            for m, e in adj[n]:
+                if m in onrw and abs(uv(k, nodes[m])[1]) <= abs(d) + 1: continue
+                if m in onrw and not (RW[k][3] == 'H' and RW[onrw[m][0]][3] != 'H'): continue  # une bande en herbe le long d'une piste en dur se traverse
+                a, b, q, seen, D, ok, length = n, m, e, {n}, DH(k), None, 0
+                for _ in range(200):
+                    da, db = abs(uv(k, nodes[a])[1]), abs(uv(k, nodes[b])[1]); length += dist(a, b)
+                    if db >= D and b not in onrw: t = 1 if a in onrw and a != n else (D - da) / max(db - da, .1); ok = [nodes[a][i] + (nodes[b][i] - nodes[a][i]) * max(0, min(1, t)) for i in (0, 1)]; hd = math.degrees(math.atan2(nodes[a][0] - nodes[b][0], -(nodes[a][1] - nodes[b][1]))) % 360; break
+                    nx = [(j, w) for j, w in adj[b] if j not in seen and j != a and abs(uv(k, nodes[j])[1]) > db - 3]
+                    if not nx or length > 500: break
+                    dr = math.atan2(nodes[b][1] - nodes[a][1], nodes[b][0] - nodes[a][0]); nx.sort(key=lambda t: abs((math.atan2(nodes[t[0]][1] - nodes[b][1], nodes[t[0]][0] - nodes[b][0]) - dr + math.pi) % (2 * math.pi) - math.pi)); seen.add(b); a, (b, q2) = b, nx[0]; q = q2 if refs[q2] else q
+                if ok and not any(math.dist(ok, h[0]) < 12 for h in holds): holds.append((ok, hd, k, u, q, a, b))
+                if ok: acc.append((n, k, u))
+    acces(DH)
+    for k, w in enumerate(RW): # piste en dur sans accès : point d'attente plus près du bord, ou voie dessinée jusqu'à la piste
+        if w[3] != 'H' or not edges or any(x[1] == k for x in acc): continue
+        pres = lambda q: w[2] / 2 + 14
+        acces(pres, k)
+        if any(x[1] == k for x in acc): continue
+        c = []
+        for n in range(len(nodes)):
+            u, d, l = uv(k, nodes[n])
+            if n in onrw or not adj[n] or not -60 < u < l + 60 or abs(d) > w[2] / 2 + 130: continue
+            t = max(8, min(l - 8, u)) / l; P = [w[0][i] + (w[1][i] - w[0][i]) * t for i in (0, 1)]; g = LineString([nodes[n], P])
+            if libre(g, 5): c.append((g.length + (0 if len(adj[n]) == 1 else 25), n, P))
+        if not c: continue
+        _, n, P = min(c); m = node(P); e = ref(''); edges.append((n, m, e)); adj[n].append((m, e)); adj[m].append((n, e)); onrw[m] = (k, uv(k, P)[0], 0); lines.append(LineString([nodes[n], P])); acces(pres, k)
     # postes : extrémités libres des lignes, loin des pistes
     deg = {n: len({j for j, _ in adj[n]}) for n in adj}; LT = STRtree(lines) if lines else None; stands = []; gates = [(geo(f), f['tags'].get('ref', '')) for f in near if f['class'] == 'airport_gate']
     lim = lambda p, D: all(abs(uv(k, p)[1]) > D or not -200 < uv(k, p)[0] < uv(k, p)[2] + 200 for k in range(len(RW))); com = bool(iata) and size >= 1 and max(math.dist(w[0], w[1]) for w in RW if w[3] == 'H') > 1600 if hard else False
