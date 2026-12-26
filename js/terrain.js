@@ -104,7 +104,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     col += uNight * urb * lamp * mix(vec3(1.,.66,.28), vec3(1.,.9,.7), h21(floor(g/300.))) * 1.1;
     if (aire > 0.) { // parkings : nappes de lumière des mâts d'éclairage
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
-      col += uNight * aire * c * (.16 + .75 * s) * vec3(1., .87, .66); }
+      col += uNight * aire * c * (.10 + .62 * s) * vec3(1., .87, .66); }
   }
   vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
