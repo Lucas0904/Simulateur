@@ -11,6 +11,17 @@ const key = (z, x, y) => z * 4398046511104 + x * 2097152 + y;
 const tx = (z, mx) => (mx / WORLD + 0.5) * 2 ** z, ty = (z, my) => (0.5 - my / WORLD) * 2 ** z;
 
 // File de téléchargement : priorité recalculée, annulation des tuiles devenues inutiles.
+// Le relief libre contient de faux pics et de faux puits d'un à quelques points (1 800 m au bord de la mer près de Bastia) :
+// un point très au-dessus ou très au-dessous d'au moins 7 des 8 points situés à `R` cases prend leur altitude médiane. Seuil plus bas près de la mer et en plaine.
+export function lisse(d, z) {
+  const T = z < 9 ? 900 : z === 9 ? 700 : z === 10 ? 420 : z === 11 ? 280 : 200, B = Math.min(T, 150), R = 5, c = v => v < 0 ? 0 : v > 255 ? 255 : v, V = new Float32Array(8), fix = [];
+  for (let y = 0, i = 0; y < 256; y++) for (let x = 0; x < 256; x++, i++) {
+    const h = d[i], a = h - d[y * 256 + c(x - R)], b = h - d[y * 256 + c(x + R)], e = h - d[c(y - R) * 256 + x], f = h - d[c(y + R) * 256 + x]; let p = (a > B) + (b > B) + (e > B) + (f > B), m = (a < -T) + (b < -T) + (e < -T) + (f < -T);
+    if (p < 3 && m < 3) continue; let k = 0; for (const j of [-R, 0, R]) for (const q of [-R, 0, R]) if (j || q) V[k++] = d[c(y + j) * 256 + c(x + q)];
+    V.sort(); const M = (V[3] + V[4]) / 2; if (h - V[6] > (V[6] < 60 ? B : T) && M < 250 || V[1] - h > T) fix.push(i, M); // en montagne, une aiguille est vraie
+  }
+  for (let k = 0; k < fix.length; k += 2) d[fix[k]] = fix[k + 1]; return fix.length / 2;
+}
 // Au-delà de la frontière, la photo détaillée (niveaux 13 et plus) est blanche, mais l'image satellite existe jusqu'au niveau 12.
 // Tuile toute blanche : null, la terre garde l'image du niveau 12. Tuile à cheval : le blanc est rempli avec cette image.
 const petit = typeof document === 'undefined' ? {} : document.createElement('canvas'), sat = new Map(); petit.width = petit.height = 16; const petitC = petit.getContext && petit.getContext('2d', { willReadFrequently: true }); // sans document : essais en ligne de commande
@@ -20,7 +31,11 @@ async function comble(b, z, x, y) {
   if (!n) return b; if (n === 256) { b.close(); return null; }
   const s = 2 ** (z - 12), f = await satellite(Math.floor(x / s), Math.floor(y / s)); if (!f) return b;
   const c = document.createElement('canvas'), w = c.width = c.height = b.width, g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const im = g.getImageData(0, 0, w, w), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const m = Math.min(d[i], d[i + 1], d[i + 2]); if (m > 246) d[i + 3] = Math.max(0, (255 - m) * 28 - 28); }
+  let A = new Float32Array(w * w), B = new Float32Array(w * w); for (let i = 0; i < A.length; i++) A[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 250 ? 1 : 0;
+  // du blanc isolé (toit, neige) reste ; le bord du vrai blanc s'élargit de 4 points, puis se fond sur une dizaine
+  const passe = (a, b, r, f) => { for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let v = 0, n = 0; for (let k = -r; k <= r; k++) if (x + k >= 0 && x + k < w) { const q = a[y * w + x + k]; v = f ? Math.max(v, q) : v + q; n++; } b[x * w + y] = f ? v : v / n; } }; // rend l'image transposée : deux passages la remettent droite
+  passe(A, B, 3, 0); passe(B, A, 3, 0); for (let i = 0; i < A.length; i++) A[i] = A[i] > .9 ? 1 : 0; passe(A, B, 9, 1); passe(B, A, 9, 1); passe(A, B, 4, 0); passe(B, A, 4, 0);
+  for (let i = 0; i < A.length; i++) d[i * 4 + 3] = Math.min(d[i * 4 + 3], 255 * (1 - A[i]));
   g.putImageData(im, 0, 0); g.globalCompositeOperation = 'destination-over'; const l = f.width / s; g.drawImage(f, (x % s) * l, (y % s) * l, l, l, 0, 0, w, w); b.close(); return createImageBitmap(c);
 }
 class Loader {
@@ -107,8 +122,11 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (hasMap > .5 && vRaw < .6 && vH < .6) sea = max(sea, 1. - smoothstep(.55, .98, bdp));
   if (ph > .5 && vRaw >= .3 && vRaw < 5. && vH < 5.) sea = max(sea, smoothstep(.02, .04, flou.b - flou.r) * (1. - smoothstep(.13, .18, dot(flou, vec3(.3,.6,.1)))) * (1. - max(taxi, road)) * smoothstep(.012, .03, texture2D(map, vUv, 7.).b - texture2D(map, vUv, 7.).r)); // baies que le relief a comblées
   if (hasMap > .5 && vRaw < .6 && vH < .6) sea = max(sea, step(.01, ph) * step(ph, .97));
-  if (hasMap > .5 && vRaw < .6 && vH < .6 && lum > .16) { float bl = 0., R = 9. * max(length(fwidth(vUv)), 1. / 256.); for (int a = 0; a < 4; a++) { vec2 o = a == 0 ? vec2(R, 0.) : a == 1 ? vec2(-R, 0.) : a == 2 ? vec2(0., R) : vec2(0., -R); vec3 q = texture2D(map, vUv + o).rgb; bl = max(bl, min(q.r, min(q.g, q.b))); } sea = max(sea, smoothstep(.93, .97, bl)); } // liseré clair au bord de la photo : du blanc pur juste à côté
+  float pur = 0.; // bord de la photo, au large : du blanc pur à côté
+  if (hasMap > .5 && vRaw < .6 && vH < .6 && lum > .10) { float bl = 0., R = 9. * max(length(fwidth(vUv)), 1. / 256.); for (int a = 0; a < 4; a++) { vec2 o = a == 0 ? vec2(R, 0.) : a == 1 ? vec2(-R, 0.) : a == 2 ? vec2(0., R) : vec2(0., -R); vec3 q = texture2D(map, vUv + o).rgb; bl = max(bl, min(q.r, min(q.g, q.b))); } pur = smoothstep(.70, .92, bl); sea = max(sea, smoothstep(.93, .97, bl)); } // liseré clair au bord de la photo : du blanc pur juste à côté
   sea = max(sea, blc); // liseré presque blanc au bord de la photo, au large
+  if (ph > .5) eau *= 1. - smoothstep(.15, .25, dot(flou, vec3(.3,.6,.1))) * (1. - smoothstep(5., 8., vH)) * step(vRaw, 8.); // estran : le chenal du plan ne suit plus les bancs de sable
+  eau *= 1. - smoothstep(700., 1750., d); // plus loin, la photo suffit : pas de marche de couleur au bord des tuiles détaillées
   sea = max(sea, eau * step(.3, vRaw));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
@@ -119,8 +137,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     float fd = 1. - smoothstep(300., 5000., d); vec2 w2 = g * .11, w3 = g * .47; wn = normalize(wn + fd * .16 * vec3(ns(w2 + t * 2.) - ns(w2 + 31. - t * 1.6) + .6 * (ns(w3 - t * 3.) - ns(w3 + 11. + t * 2.6)), 0., ns(w2 + 57. - t * 1.8) - ns(w2 + 83. + t * 2.) + .6 * (ns(w3 + 23. + t * 3.) - ns(w3 + 71. - t * 2.4))));
     vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
     float gros = ns(g * .00023) * .6 + ns(g * .0011) * .4; vec3 deep = uMer.rgb * (.86 + .28 * gros) * (uAmb + sC * .7);
-    deep = mix(deep, mix(vec3(.055,.075,.06), c, .35) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
-    if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * step(.97, ph) * (1. - smoothstep(.03, .09, lum - dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.36, .5, lum)) * (1. - eau)); } // hauts-fonds clairs : ceux de la photo
+    deep = mix(deep, mix(vec3(.055,.075,.06), hasMap > .5 ? min(texture2D(map, vUv, 3.).rgb, vec3(.16)) : c, .72) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
+    if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * step(.97, ph) * (1. - smoothstep(.03, .09, lum - dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.36, .5, lum)) * (1. - eau) * (1. - pur)); } // hauts-fonds clairs : ceux de la photo
     vec3 wcol = mix(deep, uFogC, fr) + sC * (pow(max(dot(r, uSun), 0.), mix(120., 40., smoothstep(200., 3500., d))) * mix(.5, .06, smoothstep(40., 900., d)) + pow(max(dot(reflect(V, normalize(vec3(wn.x * .3, 1., wn.z * .3))), uSun), 0.), 26.) * mix(.14, .32, smoothstep(40., 900., d)) * (.55 + .9 * ns(g * .035 + t) * ns(g * .013 - t)));
     float mt = smoothstep(5.5, 16., uMer.w) * (1. - eau) * (1. - smoothstep(2500., 9000., d)); if (mt > 0.) { vec2 m = g * vec2(.11, .05); float e = ns(m + vec2(t * .5, t * .2)) * .5 + ns(g * .37 + t * .6) * .5; e = smoothstep(.90 - .20 * mt, .98 - .16 * mt, e) * ns(g * 1.3 + 7.); wcol = mix(wcol, vec3(.72, .78, .8) * (uAmb + sC * .7), e * mix(.75, .35, smoothstep(600., 5000., d))); } // moutons, dès 6 m/s
     col = mix(col, wcol, sea);
@@ -142,6 +160,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
       col += uNight * aire * c * (.10 + .62 * s) * vec3(1., .87, .66); }
   }
+  if (ph > .5 && vRaw < .6 && vH < .6 && sea < .95) { // estuaires limoneux et sable découvert : luisants, le ciel s'y reflète
+    float t3 = uTime * .3, lu = (1. - sea) * (1. - max(taxi, road)) * smoothstep(.6, .2, vH); vec2 g3 = vW.xz + mod(uOff, 5000.); float rd = ns(g3 * .021 + t3 * .1) * .5 + ns(g3 * .11 - t3) * .5;
+    col = mix(col, uFogC, lu * (.10 + .50 * pow(1. - max(-V.y, 0.), 3.)) * (.75 + .5 * rd)); vec3 r3 = reflect(V, normalize(vec3((rd - .5) * .09, 1., (ns(g3 * .13 + 40. + t3) - .5) * .09))); col += sC * lu * pow(max(dot(r3, uSun), 0.), 90.) * .35; }
   if (uWet > .02 && max(taxi, road) > .05) { float f5 = pow(1. - max(-V.y, 0.), 5.), fl = smoothstep(.38, .72, ns(g * .11) * .6 + ns(g * .47) * .4); col = mix(col, uFogC, uWet * max(taxi, road * .7) * f5 * mix(.25, .72, fl)); } // enrobé mouillé : le ciel s'y reflète
   vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
@@ -181,7 +202,7 @@ export class Terrain {
       this.cx.globalCompositeOperation = 'copy'; this.cx.drawImage(b, 0, 0); b.close && b.close();
       const p = this.cx.getImageData(0, 0, 256, 256).data, d = new Float32Array(65536);
       for (let i = 0, j = 0; i < 65536; i++, j += 4) d[i] = p[j] * 256 + p[j + 1] + p[j + 2] / 256 - 32768;
-      t.d = d; this.onHeight && this.onHeight(t);
+      lisse(d, z); t.d = d; this.onHeight && this.onHeight(t);
       for (const n of this.nodes.values()) if (n.mesh && n.hz < z && z <= this.hzFor(n.z) && this.inside(n, t)) n.dirty = true;
     });
     return t;

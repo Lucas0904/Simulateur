@@ -32,9 +32,9 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d
  if (uCi > .01 && d.y > .015) { vec2 q = d.xz / (d.y + .045) * .75 + uCo, w = vec2(q.x * .8 + q.y * .6, (q.y * .8 - q.x * .6) * 3.2); w += (vn(q * 1.7) - .5) * 1.3; float n = vn(w * .8) * .5 + vn(w * 1.9 + 7.) * .27 + vn(w * 4.3 + 3.) * .15 + vn(w * 9.1) * .08; float k = smoothstep(.62 - uCi * .42, .9 - uCi * .25, n) * smoothstep(.015, .22, d.y) * uCi;
    vec3 cc = mix(uHor * 1.02 + uSunC * .10, uSunC * .85, .25 + .5 * pow(s, 8.)); c = mix(c, cc, k * .72 * (1. - uOver) * (1. - uNight * .93)); }
  c += vec3(.55, .6, .75) * uCt * (.35 + .65 * exp(-y * 2.));
- c = mix(uFogC, c, exp(-uVb / max(y, .012)));
- if (d.y < 0.) c = mix(uFogC, uFogS, pow(max(dot(d, uSun), 0.), 8.));
- { vec4 b = brumeD(vec3(0., uBrG.w, 0.), d, 60000., 0.); c = mix(c, mix(b.rgb, uFogC, 1. - exp(-60000. * brA * uFog)), b.a); }
+ c = mix(brLoin(d, 6e4), c, exp(-uVb / max(y, .012)));
+ if (d.y < 0.) c = brLoin(d, 6e4);
+ { vec4 b = brumeD(vec3(0., uBrG.w, 0.), d, 60000., 0.); c = mix(c, mix(b.rgb, brLoin(d, 6e4), 1. - exp(-60000. * brA * uFog)), b.a); }
  gl_FragColor = vec4(c, 1.);
  #include <photo>
  #include <colorspace_fragment>
