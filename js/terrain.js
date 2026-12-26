@@ -63,8 +63,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   proc = mix(proc, vec3(.45,.43,.40), smoothstep(.22, .42, sl)); proc = mix(proc, vec3(.93,.95,.98), smoothstep(2500., 3000., vH + 400. * n2) * (1. - smoothstep(.3,.5,sl)));
   proc *= .82 + .3 * n2;
   vec3 c = proc;
-  float ph = 0., bdp = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
-  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = 1. - smoothstep(.975, .995, bl0); if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
+  float ph = 0., bdp = 0., blc = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
+  if (hasMap > .5) { vec3 a = texture2D(map, vUv, 4.).rgb, p0 = texture2D(map, vUv).rgb; p0 = max(p0 * .35, p0 + (p0 - texture2D(map, vUv, 1.6).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = 1. - smoothstep(.975, .995, bl0); if (vRaw < 5. && vH < 5.) flou = texture2D(map, vUv, 4.5).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = texture2D(map, vUv, 1.8).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = texture2D(map, vUv, 2.5).rgb; vec3 b7 = texture2D(map, vUv, 7.).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ c = mix(proc, pow(p0, vec3(1.05)) * 1.04, ph); }
   // matières relevées par l'IGN : routes, voies d'aérodrome, eau
   float road = 0., taxi = 0., eau = 0., aire = 0., fr0 = 1. - smoothstep(900., 2600., d);
   if (hasMk > .5) { vec3 k = texture2D(mk, vMk).rgb; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = (ns(gl * .9) - .5) * .12;
@@ -87,6 +87,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (ph > .5 && vRaw < .3 && vH < .6) sea = max(sea, smoothstep(.3, .05, vRaw) * (1. - smoothstep(.30, .42, dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.015, .055, flou.r - flou.b)) * (1. - smoothstep(.02, .06, flou.g - flou.b))); // eau sombre ou grise que sa couleur ne trahit pas
   if (hasMap > .5 && vRaw < .6 && vH < .6) sea = max(sea, 1. - smoothstep(.55, .98, bdp));
   if (ph > .5 && vRaw >= .3 && vRaw < 5. && vH < 5.) sea = max(sea, smoothstep(.02, .04, flou.b - flou.r) * (1. - smoothstep(.13, .18, dot(flou, vec3(.3,.6,.1)))) * (1. - max(taxi, road)) * smoothstep(.012, .03, texture2D(map, vUv, 7.).b - texture2D(map, vUv, 7.).r)); // baies que le relief a comblées
+  if (hasMap > .5 && vRaw < .6 && vH < .6) sea = max(sea, step(.01, ph) * step(ph, .97));
+  if (hasMap > .5 && vRaw < .6 && vH < .6 && lum > .16) { float bl = 0., R = 9. * max(length(fwidth(vUv)), 1. / 256.); for (int a = 0; a < 4; a++) { vec2 o = a == 0 ? vec2(R, 0.) : a == 1 ? vec2(-R, 0.) : a == 2 ? vec2(0., R) : vec2(0., -R); vec3 q = texture2D(map, vUv + o).rgb; bl = max(bl, min(q.r, min(q.g, q.b))); } sea = max(sea, smoothstep(.93, .97, bl)); } // liseré clair au bord de la photo : du blanc pur juste à côté
+  sea = max(sea, blc); // liseré presque blanc au bord de la photo, au large
   sea = max(sea, eau * step(.3, vRaw));
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
@@ -98,7 +101,7 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     vec3 r = reflect(V, wn); float fr = .03 + .42 * pow(1. - max(-V.y, 0.), 5.);
     float gros = ns(g * .00023) * .6 + ns(g * .0011) * .4; vec3 deep = uMer.rgb * (.86 + .28 * gros) * (uAmb + sC * .7);
     deep = mix(deep, mix(vec3(.055,.075,.06), c, .35) * (uAmb + sC * .6), eau * step(.3, vRaw)); // rivières et lacs : plus sombres et verts que la mer
-    if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * (1. - smoothstep(.36, .5, lum)) * (1. - eau)); } // hauts-fonds clairs : ceux de la photo
+    if (ph > .5) { float fond = smoothstep(.10, .24, lum) * .75 + .15; deep = mix(deep, col, smoothstep(-12., -1., vRaw) * fond * bdp * step(.97, ph) * (1. - smoothstep(.03, .09, lum - dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.36, .5, lum)) * (1. - eau)); } // hauts-fonds clairs : ceux de la photo
     vec3 wcol = mix(deep, uFogC, fr) + sC * (pow(max(dot(r, uSun), 0.), mix(120., 40., smoothstep(200., 3500., d))) * mix(.5, .06, smoothstep(40., 900., d)) + pow(max(dot(reflect(V, normalize(vec3(wn.x * .3, 1., wn.z * .3))), uSun), 0.), 26.) * mix(.14, .32, smoothstep(40., 900., d)) * (.55 + .9 * ns(g * .035 + t) * ns(g * .013 - t)));
     float mt = smoothstep(5.5, 16., uMer.w) * (1. - eau) * (1. - smoothstep(2500., 9000., d)); if (mt > 0.) { vec2 m = g * vec2(.11, .05); float e = ns(m + vec2(t * .5, t * .2)) * .5 + ns(g * .37 + t * .6) * .5; e = smoothstep(.90 - .20 * mt, .98 - .16 * mt, e) * ns(g * 1.3 + 7.); wcol = mix(wcol, vec3(.72, .78, .8) * (uAmb + sC * .7), e * mix(.75, .35, smoothstep(600., 5000., d))); } // moutons, dès 6 m/s
     col = mix(col, wcol, sea);
