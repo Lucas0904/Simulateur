@@ -25,5 +25,9 @@ await Promise.all(Array.from({ length: 10 }, async () => {
   }
 }));
 for (const [n, l] of Object.entries(S)) console.log(n, l.length, l.slice(0, 40).join(' ; '));
+for (const a of A) for (const r of a[8]) for (const h of a[8]) { // bande en herbe qui mord sur une piste en dur parallèle : on ne garde que le dur
+  if (r === h || r.x || h.x || r[7] === 'H' || h[7] !== 'H') continue; const m = 111195, c = Math.cos(a[5] * Math.PI / 180), P = [2, 4].map(i => [r[i + 1] * m * c, r[i] * m]), Q = [2, 4].map(i => [h[i + 1] * m * c, h[i] * m]), L = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]), d = P.map(p => ((p[0] - Q[0][0]) * (Q[1][1] - Q[0][1]) - (p[1] - Q[0][1]) * (Q[1][0] - Q[0][0])) / L), l = P.map(p => ((p[0] - Q[0][0]) * (Q[1][0] - Q[0][0]) + (p[1] - Q[0][1]) * (Q[1][1] - Q[0][1])) / L);
+  if (Math.max(...l) > 0 && Math.min(...l) < L && d.every(x => Math.abs(x) < (r[6] + h[6]) / 2 - 4)) { r.x = 1; console.log('mord', a[0], r[0], r[1], 'sur', h[0], h[1], d.map(Math.round).join(), r[6]); }
+}
 for (const a of A) a[8] = a[8].filter(r => !r.x); // piste sans extrémités connues, absente de l'IGN et couverte de bâtiments
 if (process.argv[2] === 'ecrire') writeFileSync('data/airports.json', '[\n' + A.map(o => JSON.stringify(o)).join(',\n') + '\n]\n');

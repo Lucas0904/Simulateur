@@ -86,7 +86,7 @@ def build(r):
     # accès : chaînes qui partent de la piste ; point d'attente à la distance réglementaire
     # un accès peut s'arrêter au bord : on garde le noeud le plus proche de l'axe de chaque branche
     holds, acc = [], []; DH = lambda k: 90 if math.dist(RW[k][0], RW[k][1]) > 1500 and RW[k][3] == 'H' else 50 if RW[k][3] == 'H' else 35
-    for n, (k, u, d) in onrw.items():
+    for n, (k, u, d) in sorted(onrw.items(), key=lambda t: RW[t[1][0]][3] != 'H'):  # les pistes en dur d'abord : leur point d'attente vaut pour l'herbe voisine
         for m, e in adj[n]:
             if m in onrw and abs(uv(k, nodes[m])[1]) <= abs(d) + 1: continue
             if m in onrw and not (RW[k][3] == 'H' and RW[onrw[m][0]][3] != 'H'): continue  # une bande en herbe le long d'une piste en dur se traverse
