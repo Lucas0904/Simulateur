@@ -3,6 +3,7 @@
 ## Ce que fait l'appli
 - La route relie les deux terrains par les voies aériennes et les points publiés. Le DR400 et les vols courts vont de balise en balise.
 - Chaque virage est un arc tangent aux deux branches. Son rayon vient de la vitesse sol prévue et d'une inclinaison de 21°, resserrée si deux points sont trop proches (`js/trajet.js`). Le virage commence avant le point, comme avec un vrai système de gestion de vol. La carte, les écrans de bord et le pilote automatique utilisent la même courbe.
+- La descente automatique garde l'altitude jusqu'au point de début de descente, puis suit une pente de 2,6° (jets rapides) ou 3° (TBM). Elle prévoit un palier à 10 000 ft où la vitesse passe seule à 250 kt (sauf Rafale), et 8 NM en bas pour sortir train et volets. Avant l'approche, elle fait un palier si le relief sur la route l'exige (1 000 ft de marge, 2 000 ft en montagne). Ces valeurs sont des choix du simulateur.
 - Deux récepteurs VOR et un ADF se règlent seuls sur la balise utile, ou à la main. Ils tiennent compte de la portée, de l'horizon radio et du cône de silence au-dessus de la balise. Le DME donne la distance oblique.
 - Le pilote automatique peut suivre une radiale du VOR 1.
 - L'ILS porte la fréquence, l'indicatif et la pente publiés du terrain.
@@ -18,4 +19,6 @@
 - Les départs et arrivées passent par les points publiés que le contrôle aérien connaît à Roissy et Orly (voir `ATC.md`). Ailleurs, l'arrivée est construite par l'appli : vent arrière (VA), base (BA), interception (CI) et début de finale (FF). Ces noms ne sont pas des points publiés.
 
 ## Essais
+`node tests/formes.mjs [nombre] [graine]` : forme de routes tirées au hasard (angles, virages serrés, demi-tours, détours).
+
 `node tests/route.mjs [0 à 8]` : neuf vols du décollage à la finale, écart à la courbe, inclinaison et axe de piste contrôlés.

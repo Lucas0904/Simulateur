@@ -126,7 +126,7 @@ export class Atc {
   applique(o) { // la clairance entre en vigueur ; le copilote règle le pilote automatique si on le veut
     const c = this.cl, a = this.a, ap = a.ap, f = a.f; if (o.hdg !== undefined) { c.hdg = o.hdg; c.dir = null; c.th = this.t; } if (o.direct) { c.dir = o.direct; c.hdg = undefined; } if (o.alt) { c.alt = o.alt; c.ta = this.t; } if (o.spd) { c.spd = o.spd; c.tv = this.t; } if (o.libre) c.spd = undefined; if (o.app) { c.app = this.rwA; } if (!this.o.copilote) return;
     if (o.hdg !== undefined && ap.lat !== 'LOC') { ap.hdg = o.hdg; ap.lat = 'HDG'; if (!ap.latOn) ap.set.hdg = true; } if (o.direct) { let i = ap.plan.findIndex(w => w.id === o.direct.id); if (i < 0) { ap.plan.splice(ap.wp, 0, { ...o.direct }); i = ap.wp; } ap.direct(i); if (ap.on && ap.lat !== 'LOC') ap.lat = 'NAV'; }
-    if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (!ap.altOn) ap.set.alt = true; else if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vsOn = true; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) { ap.spd = o.spd; if (!ap.athr) ap.set.spd = true; } if (o.app && ap.ils) { ap.app = true; }
+    if (o.alt && !ap.gsCap) { const d = o.alt - f.d.alt / FT; ap.alt = o.alt; if (!ap.altOn) ap.set.alt = true; else if (d < 0 && ap.ver === 'DES') ap.tot = true; else if (Math.abs(d) > 100) { ap.ver = 'VS'; ap.vsOn = true; ap.vs = d > 0 ? (f.s.fbw ? f.d.alt > 6500 ? 1200 : 2000 : 1100) : (f.s.fbw ? -1500 : -900); } } if (o.spd) { ap.spd = o.spd; if (!ap.athr) ap.set.spd = true; } if (o.app && ap.ils) { ap.app = true; }
   }
 
   // ---------- trafic ----------

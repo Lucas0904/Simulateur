@@ -38,7 +38,7 @@ export const gabarit = s => s.id === 'dr400' ? { ci: 5, ff: 2.5, l: 2, tour: [.9
 export function arrivee(E, t, s, id, court) {
   const g = gabarit(s), R = rel(t, E.x, E.y), P = [], pt = (n, a, xt) => P.push({ id: n + t.name, k: 'A', ...local(t, a, xt) }), D = Math.hypot(R.a, R.xt), piste = { id, k: 'A', x: t.x, y: t.y };
   if (court && R.a > 0 && Math.abs(R.xt) < R.a * .3 && R.a < g.ci + 3) { if (R.a > g.ff + 1.5) pt('FF', g.ff, 0); return [...P, piste]; } // déjà en finale
-  const c = between(E.x, E.y, ...Object.values(local(t, g.ci, 0))).brg, e = Math.abs(wrap180(c - t.hdg)), sg = Math.sign(R.xt) || 1; if (e > 100) { if (R.a < g.ci * .55) pt('VA', Math.max(0, g.ci * .15), sg * g.l); pt('BA', g.ci, sg * g.l); } if (D > g.ff || e > 100) pt('CI', g.ci, 0); pt('FF', g.ff, 0); return [...P, piste];
+  const c = between(E.x, E.y, ...Object.values(local(t, g.ci, 0))).brg, e = Math.abs(wrap180(c - t.hdg)), sg = Math.sign(R.xt) || 1; if (e > 100) { if (R.a < g.ci * .55) pt('VA', Math.max(0, g.ci * .15), sg * g.l); pt('BA', g.ci, sg * g.l); if (P.length > 1 && Math.abs(wrap180(between(E.x, E.y, P[0].x, P[0].y).brg - between(P[0].x, P[0].y, P[1].x, P[1].y).brg)) > 125) P.shift(); } if (D > g.ff || e > 100) pt('CI', g.ci, 0); pt('FF', g.ff, 0); return [...P, piste];
 }
 // Tour de piste : montée dans l'axe, vent arrière à gauche, base, finale.
 const tour = (t, s, id) => { const [l, f] = gabarit(s).tour, m = -(t.len / NM + (s.id === 'dr400' ? .7 : s.id === 'tbm930' ? 1.2 : 3)); return [['VT', m, -l], ['VA', 0, -l], ['BA', f, -l], ['FF', f, 0]].map(([n, a, xt]) => ({ id: n + t.name, k: 'A', ...local(t, a, xt) })).concat({ id, k: 'A', x: t.x, y: t.y }); };
@@ -50,7 +50,9 @@ export function planifie(app, o = {}) {
   let mid = []; if (ap.dest === A.id && (ap.perso || !sol)) mid = ap.plan.slice(ap.wp).filter(p => p.er && !(o.sid && p.id === o.sid.id) && !(o.iaf && p.id === o.iaf.id));
   else { ap.perso = false; const a = o.sid || S, b = o.iaf || t, L = between(a.x, a.y, b.x, b.y).d / NM, q = { min1: o.iaf ? 12 : undefined, min0: o.sid ? 12 : undefined, eviter: [o.sid && o.sid.id, o.iaf && o.iaf.id] }; if (N && L > (vfr ? 22 : 45)) { mid = vfr || L < 90 ? N.route(a, b, { ...q, bas: 1 }) : N.route(a, b, q); if (!mid.length && !vfr) mid = N.route(a, b, { ...q, bas: 1 }); } }
   const P = []; if (o.sid && sol) P.push({ k: 'P', ...o.sid, er: 1, fixe: 1 }); P.push(...mid); if (o.iaf) P.push({ k: 'P', ...o.iaf, er: 1, fixe: 1 }); const E = P[P.length - 1] || S; if (P.length > 1 && !ap.perso) while (P.length > 1 && P[P.length - 1].er && !P[P.length - 1].fixe) { const u = P[P.length - 2], w = P[P.length - 1]; if (between(u.x, u.y, t.x, t.y).d < between(w.x, w.y, t.x, t.y).d) P.pop(); else break; }
-  P.push(...arrivee(P[P.length - 1] || E, t, s, A.id, !P.length)); ap.dest = A.id; ap.wp = 0; return ap.plan = P;
+  const F = () => arrivee(P[P.length - 1] || S, t, s, A.id, !P.length); let fin = F(); for (let u; (u = P[P.length - 1]) && u.er && !u.fixe && !ap.perso;) { // un dernier point trop près de l'arrivée obligerait à faire demi-tour
+    const L = [P.length > 1 ? P[P.length - 2] : S, u, ...fin], c = i => between(L[i].x, L[i].y, L[i + 1].x, L[i + 1].y).brg, v = i => Math.abs(wrap180(c(i + 1) - c(i))); if (L.length > 3 && (Math.max(v(0), v(1)) > 118 || fin.length > 2 && between(u.x, u.y, fin[0].x, fin[0].y).d < gabarit(s).l * NM * .9)) { P.pop(); fin = F(); } else break; }
+  P.push(...fin); ap.dest = A.id; ap.wp = 0; return ap.plan = P;
 }
 // Route écrite comme sur un plan de vol déposé : points et voies aériennes.
 export function texteRoute(P) { const O = []; P.forEach((p, i) => { const n = P[i + 1]; if (p.k === 'A') return; if (p.via && O[O.length - 1] !== p.via) O.push(p.via); if (!(p.via && n && n.via === p.via)) O.push(p.id); }); return O.join(' '); }
