@@ -64,6 +64,17 @@ Sources : manuel de vol du DR400/180 (tables pour hélice à pas fixe), [essai d
 
 **Estimé, faute de chiffre publié trouvé** : temps de montée et consommation de l'A320neo et de l'A350 (environ 18 min et 1,3 t pour monter à 35 000 ft à 70 t en A320), poussée de montée réduite en bas (75 % des gaz pour l'A320, 80 % pour l'A350, complète vers 33 000 ft, automanette seulement), débit au ralenti des réacteurs, durée du ralenti à la pleine poussée (de 3 s sur le Rafale à 6 s sur l'A350), taux de roulis du DR400 et du TBM, toutes les performances du Rafale.
 
+## Pannes et procédures d'urgence
+Fichiers : `js/pannes.js` (logique et procédures), `js/pannes-ui.js`. Contrôle : `node tests/pannes.mjs [avion]`. Aucune panne sans demande : vol libre (« Pannes »), pause (« Choisir une panne »), missions prévues pour et examen de l'A320.
+
+- **DR400** : manuel de vol. Feu moteur en vol, givrage du carburateur, atterrissage de fortune, plané à 150 km/h, limites des essais moteur.
+- **TBM 930** : [manuel d'information du TBM 850](https://tbm.aero/documents/file/128), section 3, faute d'avoir pu lire celle du 930. Plané à 120 kt, finale moteur coupé à 80 ou 85 kt selon la masse (seuil 6 250 lb), volets bloqués à 95 à 105 kt, descente rapide à 266 kt. La sortie de secours du train n'y a pas été lue : étape simplifiée.
+- **A320neo et A350** : notes de pilotes et fiches d'étude publiques, pas le manuel de la compagnie. Vitesse douteuse (15° et TOGA, 10°, 5°) et délais des extincteurs (10 et 30 secondes) écrits de mémoire. L'A350 reprend l'A320.
+- **Falcon 8X** : [protection incendie du Falcon 7X](https://www.smartcockpit.com/docs/Falcon_7X-Fire_Protection.pdf), deux extincteurs par moteur. Le reste est générique.
+- **Rafale** : tout est générique, le manuel n'est pas public.
+- **Conséquences, estimées** : feu ignoré pendant 5 minutes ou cabine sans masque au-dessus de 14 000 ft pendant 80 secondes, vol perdu. Efficacité des extincteurs tirée au sort (six fois sur dix, le premier suffit). Montée de la cabine, baisse de puissance du carburateur givré et freinage de secours : estimés.
+- **Vitesse douteuse** : calcul d'une prise de pression totale bouchée. La vitesse affichée monte quand l'avion monte et baisse quand il descend.
+
 ## Sons et alarmes
 Fichiers : `js/sound.js`, `js/alarmes.js`, `tools/sons.py`. Contrôle : `node tests/alarmes.mjs [avion]`, qui vérifie aussi que les alarmes restent muettes pendant une montée et une approche ILS normales.
 

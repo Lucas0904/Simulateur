@@ -100,7 +100,7 @@ export class Sound {
     const S = this, t = this.a.currentTime, d = f.d, s = f.s, inn = !!INSIDE[view], jet = !!TONE[id], P = this.prev; this.n = (this.n || 0) + 1;
     if (!this.quiet) { this.quiet = true; for (const n of [this.wind, this.jet, this.roll, this.w1, this.w2, this.p1, this.p2, this.horn, this.motor]) n.g.gain.setTargetAtTime(0, t, .2); }
     this.out.gain.setTargetAtTime(this.on && !paused && !f.crashed ? .55 : 0, t, .12);
-    const roll = f.onGround ? clamp(d.gs / 45, 0, 1) : 0, moving = v => v > .01 && v < .99, flaps = Math.abs(f.flap - f.flapPos) > .02, gear = !s.fixedGear && moving(f.gearPos);
+    const roll = f.onGround ? clamp(d.gs / 45, 0, 1) : 0, moving = v => v > .01 && v < .99, flaps = Math.abs(f.flap - f.flapPos) > .02 && !(f.bloc && f.bloc.volets), gear = !s.fixedGear && moving(f.gearPos);
     // caméra : distance, effet Doppler, avant ou arrière de l'avion
     let k = 1, dop = 1, back = .5; if (!inn && app) { const c = this.cv = this.cv || new THREE.Vector3(); c.copy(app.cam.position); c.y -= f.pos.y; const D = Math.max(1, c.length()), ref = 18 + s.b * .9; k = ref / Math.max(ref, D); if (view === 'tour' || view === 'passage' || app.cams.tower) dop = clamp(343 / (343 - f.vel.dot(c) / D), .55, 2.2); back = clamp(.5 - c.applyQuaternion(this.qi = (this.qi || new THREE.Quaternion()).copy(f.q).invert()).z / D * -.5, 0, 1); this.far.frequency.setTargetAtTime(clamp(19000 * Math.exp(-D / 1100), 350, 19000), t, .1); }
 
@@ -131,7 +131,7 @@ export class Sound {
     if (P.id === id) { if (P.flap !== f.flap) S.play(jet ? 'levier' : 'clic', .6); if (P.park !== f.park) S.play('tirette', .7); if (P.gear !== f.gear) S.play(jet ? 'levier' : 'clic', .6); if (P.gm && !gear) S.play('verrou', .5); if (P.spoil !== f.spoil && jet) S.play('levier', .4); if (P.ap && app && !app.ap.on && BANK[id].includes('ap-off')) S.play('ap-off', .5); }
     P.id = id; P.flap = f.flap; P.park = f.park; P.gear = f.gear; P.gm = gear; P.spoil = f.spoil; P.ap = app && app.ap.on;
     S.loop('accord', this.voice && this.acc && !paused ? .3 : 0);
-    if (BANK[id].includes('crc')) S.loop('crc', f.overspeed ? .5 : 0);
+    if (BANK[id].includes('crc')) S.loop('crc', f.overspeed || app && app.pnu && app.pnu.sonne ? .5 : 0); else if (app && app.pnu && app.pnu.sonne && !paused && t - (this.sn || 0) > 1.3) { this.sn = t; this.play('carillon', .8, 1.25); }
     for (const q in this.loops) if (this.loops[q].seen !== this.n) this.loop(q, 0);
   }
   warn(k, text) { if (!this.voice) return; if (!this.ready || !this.play(k, .9)) this.say(text); }
