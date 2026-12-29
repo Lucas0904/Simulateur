@@ -5,7 +5,7 @@ import { brumer } from './brume.js';
 import { Voie } from './trafic.js';
 import { PLANES } from './planes.js';
 
-const TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
+const TYPE = { a320: 'A320', a350: 'A350', falcon8x: 'Falcon', tbm930: 'TBM', rafale: 'Rafale', dr400: 'DR400' }, TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
 const VENTS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
 export const versCap = h => VENTS[Math.round(wrap360(h) / 45) % 8];
 export const nomPoste = n => /^(Poste|Aviation)/.test(n) ? n : 'Poste ' + n;
@@ -74,7 +74,7 @@ export class Hub {
     const a = this.a, f = a.f, R = a.trafic.R; if (!f || a.phase !== 'fly') { this.ruban.visible = false; return; }
     if (!f.onGround) { if (this.but && this.but.rwy && f.d.agl > 30) this.guide(null); this.vol = f.d.agl > 60 ? 1 : this.vol; this.ruban.visible = false; return; }
     if (this.vol && f.d.gs < 32 && R) { this.vol = 0; const p = a.trafic.posteJoueur(R.A, f.s.id); if (p) { this.guide({ poste: p }); a.poste = { ...p, A: R.A }; a.trafic.passage(a.poste); a.ui.toast(`Suis la ligne verte jusqu'à ta place : ${nomPoste(p.nom)}.`, 0, 7000); } }
-    if ((this.t -= dt) < 0 && this.but && !this.push && R) { this.t = 1; this.calcule(R); } const r = this.r; this.ruban.visible = !!r && a.set.guide !== false && !a.rep.on; if (!r) return; const sc = scaleAt(f.y); this.ruban.position.set((r.bx - f.x) * sc, 0, -(r.by - f.y) * sc); this.ruban.material.color.setScalar(lerp(.55, 1, clamp(a.sky.sun ? a.sky.sun.y * 4 : 1, 0, 1)));
+    if ((this.t -= dt) < 0 && this.but && !this.push && R) { this.t = 1; this.calcule(R); } { const c = this.r && !this.push && R && a.trafic.C ? a.trafic.C.aCeder() : null, k = c ? c.a.id : null; this.cede = c; if (k !== (this.kc || null)) { this.kc = k; if (this.r) this.trace(); } } const r = this.r; this.ruban.visible = !!r && a.set.guide !== false && !a.rep.on; if (!r) return; const sc = scaleAt(f.y); this.ruban.position.set((r.bx - f.x) * sc, 0, -(r.by - f.y) * sc); this.ruban.material.color.setScalar(lerp(.55, 1, clamp(a.sky.sun ? a.sky.sun.y * 4 : 1, 0, 1)));
   }
   calcule(R) {
     const f = this.a.f, [X, Z] = R.loc(f.x, f.y); if (this.but.poste && this.auPoste()) { this.a.ui.toast(`${nomPoste(this.but.poste.nom)} : tu es arrivé. Serre le frein de parc.`, 0, 6000); this.guide(null); return; }
@@ -83,7 +83,7 @@ export class Hub {
   }
   trace() { // ruban à chevrons posé sur le sol, 700 m devant l'avion
     const r = this.r, T = this.a.terrain, v = r.v, P = [], C = [], I = [], s0 = Math.max(0, r.s - 5), s1 = Math.min(v.L, r.s + 760), W = .55, put = (X, Z, c) => { const [x, y] = r.R.merc(X, Z), k = r.R.s, [bx, bz] = [(x - r.bx) * k, -(y - r.by) * k]; P.push(bx, T.height(x, y) + .06, bz); C.push(...c); return P.length / 3 - 1; };
-    r.fait = r.s; r.frais = this.a.trafic.t + 6; const g = [.12, .85, .35], o = [1, .55, .05]; let n = 0; const stops = r.arrets.map(h => v.pres(...r.R.loc(h.x, h.y))[0]);
+    r.fait = r.s; r.frais = this.a.trafic.t + 6; const g = [.12, .85, .35], o = [1, .55, .05]; let n = 0; const stops = r.arrets.map(h => v.pres(...r.R.loc(h.x, h.y))[0]); if (this.cede) stops.push(this.cede.s - 12);
     for (let s = s0; s < s1; s += 4) { const a = v.en(s), b = v.en(s + 1), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, px = -dz / l, pz = dx / l, c = stops.some(q => s > q - 45 && s < q + 2) ? o : g; const i = put(a[0] + px * W, a[1] + pz * W, c), j = put(a[0] - px * W, a[1] - pz * W, c); if (n++) I.push(i - 2, i, j, i - 2, j, j - 2); }
     const nr = P.length / 3; for (let s = Math.ceil(s0 / 24) * 24; s < s1 - 4; s += 24) { const a = v.en(s), b = v.en(s + 1), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, e = [dx / l, dz / l], c = [.75, 1, .8]; const A = put(a[0] + e[0] * 3, a[1] + e[1] * 3, c), B = put(a[0] - e[1] * 1.7, a[1] + e[0] * 1.7, c), D = put(a[0] + e[1] * 1.7, a[1] - e[0] * 1.7, c); I.push(A, B, D); }
     const G = this.ruban.geometry; G.dispose(); const N = this.ruban.geometry = new THREE.BufferGeometry(); N.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); N.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); N.setIndex(I); this.ruban.material.side = THREE.DoubleSide;
@@ -92,6 +92,7 @@ export class Hub {
     const r = this.r; if (!r || !this.but || this.push) return null; const v = r.v, m = d => d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
     const h = r.arrets.map(q => [v.pres(...r.R.loc(q.x, q.y))[0] - r.s, q]).find(q => q[0] > -4 && !(this.a.atc && this.a.atc.franchit(q[1].rwy))), t = r.voies.find(q => q.s > r.s + 5), cap = s => { const a = v.en(s), b = v.en(s + 4); return Math.atan2(b[0] - a[0], -(b[1] - a[1])) * DEG; }; const L = [];
     if (h && h[0] < 90) return { t: `Arrête-toi avant la piste ${h[1].rwy}, dans ${m(Math.max(0, h[0]))}`, o: 1 };
+    const c = this.cede, sens = c && (Math.abs(c.cote) < 25 ? 'devant toi' : c.cote > 0 ? 'à droite' : 'à gauche'); if (c) return { t: c.suit ? `Garde tes distances : ${TYPE[c.a.type] || 'avion'} devant toi` : `Cède le passage : ${TYPE[c.a.type] || 'avion'} ${sens}`, o: 1 };
     if (t) { const d = wrap180(cap(t.s + 45) - cap(Math.max(0, t.s - 45))); L.push(`Dans ${m(t.s - r.s)}, ${d > 25 ? 'à droite' : d < -25 ? 'à gauche' : 'tout droit'} sur ${t.nom}`); } else L.push(this.but.rwy ? `Piste ${this.but.rwy} dans ${m(v.L - r.s)}` : `${nomPoste(this.but.poste.nom)} dans ${m(v.L - r.s)}`);
     return { t: L[0] };
   }

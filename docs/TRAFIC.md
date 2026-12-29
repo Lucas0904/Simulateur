@@ -14,3 +14,7 @@
 
 ## Essais
 `node tests/trafic-vol.mjs LFPO LFMN 2` suit un vol entier et compte les apparitions, disparitions, changements et sauts. Il doit y en avoir zéro.
+
+## Petits terrains
+
+Quand la carte ne relie pas les parkings d'aviation légère aux voies, `herbe()` (`js/trafic.js`) trace des chemins **estimés** jusqu'à la voie ou la piste la plus proche, en évitant les bâtiments (`data/degagements.json`). Ce ne sont pas des cheminements publiés. Les terrains à piste en herbe dont les parkings sont connus s'animent à 6 km ; ils ne deviennent le terrain principal qu'à moins de 3 km. Leur trafic reste au parking.

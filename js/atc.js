@@ -193,7 +193,7 @@ export class Atc {
   decolle(n, avant) { this.cl.decolle = n; }
   ifrPas(dt, air, q) {
     const a = this.a, f = a.f, d = f.d, alt = d.alt / FT, A = this.A, B = this.B, c = this.cl, ph = this.ph;
-    if (ph === 'repousse' || ph === 'roulage' || ph === 'attente') this.solPas(q);
+    if (ph === 'roulage' || ph === 'arrivee') this.passage(); if (ph === 'repousse' || ph === 'roulage' || ph === 'attente') this.solPas(q);
     if (ph === 'aligne') {
       if (!c.decolle && this.t > 3 && this.calme() && !air) this.autoriseDecollage();
       if (air) { this.ph = 'depart'; this.t0 = this.t; this.dep.set(A.id + this.rwD, { t: this.heure(), type: f.s.id, id: 'moi' }); if (!c.decolle) { this.file = []; this.due = null; c.decolle = this.rwD; } }
@@ -316,6 +316,10 @@ export class Atc {
   croise(A, x, q) { // piste à traverser au roulage, au départ comme à l'arrivée
     const f = this.a.f; const d = between(f.x, f.y, x.x, x.y).d; if (d < 160 && !x.ok) { const n = x.rwy.split('/')[0], l = this.libre(A, n, f.s.id, 'moi', 1.8); if (l.oui || l.non === 'sillage') this.ctl([`{i}, traversez piste {r${n}}, rappelez piste dégagée`, `{i}, cross runway {r${n}}, report vacated`], [`traversons piste {r${n}}`, `crossing runway {r${n}}`], () => { x.ok = 1; this.cl.traverse = n; }); else if (this.une('trv' + n, 60)) this.ctl([`{i}, maintenez avant piste {r${n}}, trafic`, `{i}, hold short runway {r${n}}, traffic`], [`maintenons avant piste {r${n}}`, `holding short runway {r${n}}`]); } if (q && x.rwy.split('/').includes(q.r.le)) x.dans = 1; else if (x.dans) { this.traverse.shift(); if (x.rwy.split('/').includes(this.rwD)) this.av.recoupe = 1; if (x.ok) this.moi([`{i}, piste {r${x.rwy.split('/')[0]}} dégagée`, `{i}, runway {r${x.rwy.split('/')[0]}} vacated`]); this.cl.traverse = null; }
   }
+  passage() { // le sol demande au joueur de laisser passer un avion déjà engagé sur son chemin
+    const H = this.a.hub, c = H && H.cede; if (!c || c.suit || !this.u || this.u.role === 'auto' || this.u.role === 'afis' || this.a.f.d.gs < 1 || !this.calme() || !this.une('ced' + c.a.id, 90)) return; const T = TYPE[c.a.type] || 'avion', d = Math.abs(c.cote) < 25 ? ['devant vous', 'ahead'] : c.cote > 0 ? ['à votre droite', 'on your right'] : ['à votre gauche', 'on your left'], le = /^[aA]/.test(T) ? "à l'" : 'au ';
+    this.ctl([`{i}, cédez le passage ${le}${T} ${d[0]}`, `{i}, give way to the ${T} ${d[1]}`], [`cédons le passage ${le}${T}`, `giving way to the ${T}`]);
+  }
   solPas(q) {
     const f = this.a.f, A = this.A, t = this.axe(A, this.rwD); if (!t || !this.calme()) return; const x = this.traverse && this.traverse[0];
     if (this.ph === 'roulage' && x) return this.croise(A, x, q);
@@ -329,7 +333,7 @@ export class Atc {
   annonce(t, e) { const u = this.u, n = nomDe(this.vB || this.A || this.B); if (u.role === 'auto') return this.moi([`${n}, {i}, ${t}`, `${n} traffic, {i}, ${e}`]); this.moi([`{i}, ${t}`, `{i}, ${e}`]); }
   annonceDepart() { if (!this.une('ad')) return; this.vB = this.A; this.cl.decolle = this.rwD; if (this.u.role === 'afis') { this.moi([`${this.u.nom[0]}, {i}, aligné piste {r${this.rwD}}, prêt au départ`, `${this.u.nom[1]}, {i}, lined up runway {r${this.rwD}}, ready`]); this.ctl([`{i}, ${this.vent()}, pas de trafic signalé, rappelez en l'air`, `{i}, ${this.vent()}, no reported traffic, report airborne`], ['je rappellerai', 'wilco']); } else this.annonce(`décollage piste {r${this.rwD}}, ${this.tour ? 'pour un tour de piste' : this.B === this.A ? 'départ pour un vol local' : `départ vers ${nomDe(this.B)}`}`, `taking off runway {r${this.rwD}}, ${this.tour ? 'remaining in the circuit' : this.B === this.A ? 'departing for a local flight' : `departing to ${nomDe(this.B)}`}`); }
   vfrPas(dt, air, q) {
-    const a = this.a, f = a.f, d = f.d, A = this.A, c = this.cl, ph = this.ph; if (['repousse', 'roulage', 'attente'].includes(ph)) this.solPas(q);
+    const a = this.a, f = a.f, d = f.d, A = this.A, c = this.cl, ph = this.ph; if (ph === 'roulage' || ph === 'arrivee') this.passage(); if (['repousse', 'roulage', 'attente'].includes(ph)) this.solPas(q);
     if (ph === 'aligne') { if (!c.decolle && this.t > 3 && this.calme() && !air) this.autoriseDecollage(); if (air) { if (!c.decolle) { this.file = []; this.due = null; } this.ph = 'sortie'; } return; }
     if (ph === 'sortie' && this.calme() && (d.alt - A.elev) / FT > 450) { if (this.tour) { this.ph = 'integre'; this.pos = null; this.vB = A; this.av.integ = 1; if (service(A) === 'tour') this.ctl([`{i}, rappelez vent arrière piste {r${this.rwA || this.rwD}}`, `{i}, report downwind runway {r${this.rwA || this.rwD}}`], ['je rappellerai vent arrière', 'wilco']); return; } if (service(A) !== 'tour') { this.ph = 'vol'; return; } if (!this.av.zone) { this.av.zone = 1; this.ctl(['{i}, rappelez en sortie de zone', '{i}, report leaving the zone'], ['je rappellerai en sortie de zone', 'wilco']); } else if (between(f.x, f.y, A.x, A.y).d > 5 * NM) { this.moi(['{i}, en sortie de zone', '{i}, leaving the zone']); this.ctl(['{i}, reçu, affichez transpondeur {x7000}, vous pouvez quitter la fréquence, au revoir', '{i}, roger, squawk {x7000}, frequency change approved, goodbye'], ['transpondeur {x7000}, au revoir', 'squawk {x7000}, goodbye']); this.ph = 'vol'; } return; }
     if (ph === 'vol' && this.calme() && this.dist() < 11 && this.dist() > 1 && (!A || this.B !== A || this.t > 300)) return this.appelVfr();
