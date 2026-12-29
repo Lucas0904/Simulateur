@@ -28,7 +28,7 @@ export class Fms {
     this.page = 'INIT'; this.haut = 0; this.sp = ''; this.msg = ''; this.rev = null; this.tmp = null; this.ph = 'PRE'; this.t = 0; this.v = [null, null, null]; this.flex = 0; this.conf3 = false; this.mini = null; this.vapp = null; this.zfw = null; this.bloc = null; this.qnh = this.temp = this.vent = null; this.thr = this.acc = null; this.cherche = null; this.arme = 0; this.min = null; this.pf = null; this.de = null;
     const a = this.a, f = a.f; if (!f || !existe(f.s.id)) return; this.ci = AV[f.s.id].ci; this.froid = !!froid; const o = a.cur && f.onGround ? a.cur.A : null; this.de = o; this.vol = a.atc && a.atc.cs && a.atc.cs.num ? 'FSM' + a.atc.cs.num : ''; this.base = (o ? o.elev : 0) / FT; this.thr = this.acc = Math.round((this.base + 1500) / 10) * 10;
     if (!froid) { this.v = this.calcV(); this.zfw = this.zfwReel(); this.bloc = f.fuel; }
-    if (!f.onGround) this.ph = this.reste() < 25 && f.flap ? 'APPR' : f.d.vs < -3 ? 'DES' : 'CRZ';
+    if (!f.onGround) this.ph = this.reste() < 25 && f.flap ? 'APPR' : f.d.vs < -3 ? 'DES' : 'CRZ'; if (this.ph === 'CRZ' && Math.abs(f.d.alt / FT - this.crz()) > 500) a.ap.rfl = Math.round(f.d.alt / FT / 1000) * 1000; // vol commencé en l'air : niveau actuel
   }
 
   // ---------- calculs ----------
@@ -45,7 +45,8 @@ export class Fms {
   arrivee() { const L = this.E(), e = L[L.length - 1]; return e ? { t: e.t, u: e.u, d: e.d / NM } : null; }
   masseArr() { const e = this.arrivee(); return this.masse() - (e && !this.a.f.onGround ? e.u : e && this.ph === 'PRE' ? e.u : 0); }
   vls(m = this.masseArr()) { const s = this.a.f.s, n = s.flaps.length - 1; return Math.round(vs(s, this.conf3 ? n - 1 : n, m) * 1.23); }
-  ventFace() { const v = this.vent || (this.a.S.wind ? [this.a.S.wind.d, this.a.S.wind.v] : null), t = this.a.arr && this.a.arr.t; return v && t ? v[1] * Math.cos(wrap180(v[0] - t.hdg) / DEG) : 0; }
+  ventSol() { const a = this.a; return this.vent || a.wx && a.wx.w || (a.S.wind ? [a.S.wind.d, a.S.wind.v] : [0, 0]); } // vent au sol à l'arrivée
+  ventFace() { const v = this.ventSol(), t = this.a.arr && this.a.arr.t; return v && t ? v[1] * Math.cos(wrap180(v[0] - t.hdg) / DEG) : 0; }
   vappr(m) { return this.vapp || this.vls(m) + Math.round(clamp(this.ventFace() / 3, 5, 15)); } // VLS + 1/3 du vent de face, entre 5 et 15 kt
   refs(m = this.masse()) { const s = this.a.f.s; return { o: Math.round(vs(s, 0, m) * 1.38), s: Math.round(vs(s, 1, m) * 1.3), f: Math.round(vs(s, 2, m) * 1.24) }; }
 
@@ -205,7 +206,7 @@ export class Fms {
       l.C1 = ['FLP RETR', `F=${r.f}`, 'g']; l.C2 = ['SLT RETR', `S=${r.s}`, 'g']; l.C3 = ['CLEAN', `O=${r.o}`, 'g']; l.R1 = ['RWY', a.cur && a.cur.q ? a.cur.q.e ? a.cur.q.r.he : a.cur.q.r.le : '--', 'g']; l.L4 = ['TRANS ALT', String(TA), 'c', 1]; l.R3 = ['FLAPS/THS', `${s.toFlap || 1}/UP0.0`, 'c']; l.R4 = ['FLEX TO TEMP', this.flex ? this.flex + '°' : '[ ]°', 'c']; l.L5 = ['THR RED/ACC', `${this.thr}/${this.acc}`, 'c', 1]; l.R5 = ['ENG OUT ACC', String(Math.round((this.base + 1500) / 10) * 10), 'g', 1];
       act.R4 = (x, clr) => { if (this.ph !== 'PRE') return this.dit(NON); if (clr) { this.flex = 0; return; } const v = this.nombre((x || 'x').replace(/^F/, ''), 30, 70); if (v === false) return false; this.flex = Math.round(v); };
       act.L5 = x => { const m = /^(\d{3,5})?(?:\/(\d{3,5}))?$/.exec(x || ''); if (!m || !x) return this.dit(FORM); const t = m[1] ? +m[1] : this.thr, c = m[2] ? +m[2] : this.acc; if (t < this.base + 400 || c < t || c > 15000) return this.dit(HORS); this.thr = t; this.acc = c; }; }
-    else if (P === 'APPR') { const w = this.vent || (a.S.wind ? [a.S.wind.d, a.S.wind.v] : [0, 0]), r = this.refs(this.masseArr()), B = a.arr && a.arr.A, pres = this.reste() < 180, q = Math.round(a.S.qnh || 1013), T = Math.round((f.d.atm ? f.d.atm.T : 288) - 273 + .0065 * (f.d.alt - (B ? B.elev : 0)));
+    else if (P === 'APPR') { const w = this.ventSol(), r = this.refs(this.masseArr()), B = a.arr && a.arr.A, pres = this.reste() < 180, q = Math.round(a.S.qnh || 1013), T = Math.round((f.d.atm ? f.d.atm.T : 288) - 273 + .0065 * (f.d.alt - (B ? B.elev : 0)));
       l.L1 = ['QNH', this.qnh || (pres ? '####' : '[  ]'), this.qnh || !pres ? 'c' : 'a']; act.L1 = x => { if (!x) return String(q); const v = this.nombre(x, 745, 1100); if (v === false) return false; this.qnh = String(Math.round(v)); }; l.L2 = ['TEMP', this.temp || (pres ? '###°' : '[ ]°'), this.temp || !pres ? 'c' : 'a']; act.L2 = x => { if (!x) return String(T); const v = this.nombre(x, -60, 60); if (v === false) return false; this.temp = Math.round(v) + '°'; };
       l.L3 = ['MAG WIND', `${p3(w[0])}°/${String(Math.round(w[1])).padStart(3, '0')}`, 'c', this.vent ? 0 : 1]; act.L3 = (x, clr) => { if (clr) { this.vent = null; return; } const m = /^(\d{1,3})\/(\d{1,3})$/.exec(x || ''); if (!m || +m[1] > 360) return this.dit(FORM); this.vent = [+m[1], +m[2]]; }; l.L4 = ['TRANS FL', 'FL060', 'c', 1]; l.L5 = ['VAPP', String(this.vappr()), 'c', this.vapp ? 0 : 1]; act.L5 = (x, clr) => { if (clr) { this.vapp = null; return; } const v = this.nombre(x || 'x', 90, 200); if (v === false) return false; this.vapp = Math.round(v); };
       l.C1 = ['FLP RETR', `F=${r.f}`, 'g']; l.C2 = ['SLT RETR', `S=${r.s}`, 'g']; l.C3 = ['CLEAN', `O=${r.o}`, 'g']; l.C4 = ['VLS', String(this.vls()), 'g']; l.R1 = ['FINAL', a.arr ? (ap.ils && ap.ils.ident ? 'ILS' : 'RNV') + a.arr.t.name : '-----', 'g']; const mi = this.mini;
