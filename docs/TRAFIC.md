@@ -4,6 +4,12 @@
 
 `js/trafic.js` anime les terrains proches du joueur (postes, repoussage, roulage, piste, finale). Les grands aéroports s'animent à 36 km et s'endorment après 46 km, les autres à 10,5 km et 16 km, et seulement 330 secondes plus tard pour que le rembobinage retrouve le même décor.
 
+## Densité et coût
+- Environ 2 300 avions, dont à peu près 1 000 en vol (réglage « Beaucoup ») ; environ 900 avec « Un peu ».
+- Quatre modèles par type (`reduit`, `js/trafic.js`) : au-delà de 38 envergures, environ 500 triangles. Les avions hors du champ de la caméra ne sont pas envoyés (`dedans`).
+- À plus de 200 km, un avion n'est regardé qu'une image sur six et avance par pas de 1,4 s. `vont` et `sont` indexent la flotte par terrain : ne pas reparcourir toute la flotte à chaque image.
+- Si l'appareil peine (`leger`), les avions garés au loin et les modèles détaillés cèdent la place ; ceux en vol restent.
+
 ## Simplifié ou inventé
 - Compagnies, indicatifs, lignes et nombre d'avions sont inventés ; les aéroports sont vrais.
 - Les routes sont directes, sans voies aériennes ni procédures publiées. Les niveaux dépendent du sens du vol.

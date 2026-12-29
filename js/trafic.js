@@ -359,7 +359,7 @@ export class Trafic {
     return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
   }
   vide() { this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.neuve = true; }
-  debut() { this.neuve = false; this.noms = new Set(); this.flotte.cree(); }
+  debut() { this.neuve = false; this.noms = new Set(); this.flotte.cree(); this.vieux = 99; }
   async ouvre(A) { // anime un terrain
     if (this.neuve) this.debut(); let c = this.champs.get(A.id); if (c && (c.actif || c.att)) return; const F = this.flotte.L; if (!c) { this.champs.set(A.id, { att: 1 }); const R = await this.donnees(A); if (this.flotte.L !== F) return; if (!R) { if (R === null) this.champs.delete(A.id); else this.champs.set(A.id, { att: 1, sans: 1 }); return; } this.champs.set(A.id, c = new Champ(this, R)); } c.ouvre(); if (!this.C) this.C = c; this.liste();
   }
@@ -379,7 +379,7 @@ export class Trafic {
 
   // --- affichage
   leger() { // de 1 à 0,55 : l'appareil peine, les avions passent plus tôt au modèle simple et les avions garés au loin ne sont plus dessinés ; ceux en vol le sont toujours
-    const i = this.a.img, v = i && !this.a.q.has('test') && this.a.phase === 'fly' ? clamp(1 - (i.ft - .02) / .03, .55, 1) : 1; this.lg = this.lg ?? 1; if (Math.abs(v - this.lg) > .12) this.lg += clamp(v - this.lg, -.002, .0004); return this.lg;
+    const i = this.a.img, v = i && i.vol && !this.a.q.has('test') && this.a.phase === 'fly' ? clamp(1 - (i.vol - .02) / .03, .55, 1) : 1; this.lg = this.lg ?? 1; if (Math.abs(v - this.lg) > .12) this.lg += clamp(v - this.lg, -.002, .0004); return this.lg;
   }
   dessine() {
     const app = this.a; for (const o of this.meshes.values()) if (o) { for (const l in o.liv) o.liv[l].forEach(m => m.n = 0); if (o.train) o.train.forEach(m => m.n = 0); o.ombre.n = o.ombre2.n = 0; }
