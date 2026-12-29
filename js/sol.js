@@ -28,7 +28,11 @@ export class Sol {
     if (k > .8) { // axes et rives des routes assez larges
       c.strokeStyle = '#e00000'; for (const f of roads) { const w = wd(f), n = +f.P.nombre_de_voies || 1, one = /Sens/.test(f.P.sens_de_circulation || ''); if (w < 5.5 || f.P.nature === 'Rond-point') continue; c.lineCap = 'butt'; c.lineWidth = Math.max(.5, .22 * k); const off = one ? Array.from({ length: Math.max(0, n - 1) }, (_, i) => (i + 1) * w / n - w / 2) : [0]; c.setLineDash([3 * k, (+f.P.importance < 4 ? 9 : 6) * k]); for (const o of off) this.shift(c, f.G, N, o * k); c.setLineDash([]); }
     }
-    c.lineCap = 'round'; if (tx.length) { c.fillStyle = '#008000'; for (const f of tx) { this.path(c, f.G, N, 1); c.fill('evenodd'); } }
+    c.lineCap = 'round'; if (tx.length) { c.fillStyle = '#008000'; for (const f of tx) { this.path(c, f.G, N, 1); c.fill('evenodd'); }
+      const gros = F.filter(f => { if (f.L !== 'batiment' || !f.G.length) return false; const g = f.G[0]; let q = 0; for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) q += g[j] * g[i + 1] - g[i] * g[j + 1]; return Math.abs(q / 2) * L * L > 700; });
+      if (gros.length) { // bandes de service entre le parking et l'aérogare, absentes de la carte : même revêtement, sinon la photo étirée y montre des engins flous
+        const calque = (Q, w) => { const e = document.createElement('canvas'); e.width = e.height = N / 2; const q = e.getContext('2d'); q.fillStyle = q.strokeStyle = '#008000'; q.lineJoin = 'round'; q.lineWidth = w * k; for (const f of Q) { this.path(q, f.G, N / 2, 1); q.fill('evenodd'); q.stroke(); } return e; };
+        const A = calque(tx, 26), B = calque(gros, 38), q = A.getContext('2d'); q.globalCompositeOperation = 'source-in'; q.drawImage(B, 0, 0); c.drawImage(A, 0, 0, N, N); A.width = B.width = 1; } }
     c.globalCompositeOperation = 'destination-out'; for (const f of bois) { const n = f.P.nature || ''; c.fillStyle = `rgba(0,0,0,${/conif/i.test(n) ? .24 : /mixte/i.test(n) ? .31 : .4})`; this.path(c, f.G, N, 1); c.fill('evenodd'); } // bois dans l'opacité : .76 résineux, .69 mixtes, .6 feuillus
     const x = new THREE.CanvasTexture(cv); x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.onUpdate = () => { cv.width = cv.height = 1; x.onUpdate = null; };
     const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
