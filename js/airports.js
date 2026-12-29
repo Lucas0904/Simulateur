@@ -110,8 +110,8 @@ void surf(inout vec4 c){ if (vR.w > 2.5) { pre(c); return; } if (vR.w > 1.5) ret
   if (vR.w < .5) {
     float lane = 5., li = floor(p.y / lane + .5), lf = abs(fract(p.y / lane + .5) - .5) * lane; float wob = (nq(vec2(p.x * .35, li * 9.)) - .5) * .09;
     c.rgb *= .80 + .34 * big; c.rgb *= 1. + mid * .13 * (sp - .5); c.rgb *= 1. + fine * .62 * (gr - .5); c.rgb *= 1. + mid * .10 * (nq(p * vec2(.09, 2.3)) - .5); c.rgb *= .97 + .06 * hq(vec2(li, 3.));
-    float je = 1. - smoothstep(.02, .02 + max(.035, fw), abs(.5 * lane - lf + wob)); c.rgb *= 1. - .38 * je * mid;
-    float cx = p.x + (nq(vec2(p.y * .55, floor(p.x / 37.))) - .5) * 1.6, cc = abs(fract(cx / 37.) - .5) * 37.; float ck = 1. - smoothstep(.03, .03 + max(.05, fw), 18.5 - cc); c.rgb = mix(c.rgb, vec3(.028,.029,.031), ck * mid * .75 * step(.3, hq(vec2(floor(p.x / 37.), 5.))));
+    float je = 1. - smoothstep(.02, .02 + max(.035, fw), abs(.5 * lane - lf + wob)); c.rgb *= 1. - .25 * je * mid;
+    float ci = floor(p.x / 37. + .5), cc = abs(p.x - ci * 37. - (nq(vec2(p.y * .55, ci)) - .5) * 1.6 - (nq(vec2(p.y * 2.7, ci + 5.)) - .5) * .22); float ck = 1. - smoothstep(.03, .03 + max(.05, fw), cc); c.rgb = mix(c.rgb, vec3(.028,.029,.031), ck * mid * .75 * step(.3, hq(vec2(ci, 5.))));
     float fy = p.y - (li + .28 * (hq(vec2(li, 8.)) - .5)) * lane - (nq(vec2(p.x * .11, li * 7.)) - .5) * 2.6 - (nq(vec2(p.x * 1.1, li * 3.)) - .5) * .5 - (nq(vec2(p.x * 5.3, li)) - .5) * .09, lz = smoothstep(.56, .64, nq(vec2(p.x * .023, li * 13. + 2.))); c.rgb *= 1. - (vR.z > 21. ? .13 : .34) * mid * lz * (1. - smoothstep(.006 + .02 * nq(vec2(p.x * .9, li)), .02 + fw, abs(fy))); // fissures en long, une par bande de pose
     vec2 pc = floor(p / vec2(46., 7.)), pf = fract(p / vec2(46., 7.)); float pa = step(.88, hq(pc + 2.)) * step(.12, pf.x) * step(pf.x, .12 + .5 * hq(pc)) * step(.1, pf.y) * step(pf.y, .8); c.rgb *= 1. - .26 * pa;
     float e = vR.z - abs(p.y), en = (nq(vec2(p.x * .8, sign(p.y) * 5.)) - .5) * 1.1 + (nq(p * 3.) - .5) * .5; c.a *= smoothstep(-.12 - fw, .12 + fw, e + en * .5 - .25); c.rgb = mix(c.rgb, vec3(.11,.105,.075), .5 * (1. - smoothstep(0., 1.6, e + en)));
