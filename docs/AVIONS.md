@@ -66,7 +66,9 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 - **Falcon 8X** : [électricité](https://www.smartcockpit.com/docs/Falcon_7X-Electrical_Power.pdf) et [carburant](https://www.smartcockpit.com/docs/Falcon_7X-Fuel_System.pdf) du Falcon 7X.
 - **Rafale** : sélecteur 5K, groupe auxiliaire et manettes auxiliaires d'après [AzurPoly](https://docs.azurpoly.com/rafale/procedures), un simulateur.
 - **Estimés ou simplifiés** : durées de lancement (sauf LEAP-1A), durée de batterie (30 min), alignement des centrales ramené à 1 min, contenance des réservoirs des Airbus, répartition par moitiés ou par tiers sur le TBM, le Rafale et le Falcon, hydraulique de l'A350, du Falcon et du Rafale, effet du mélange et des magnétos sur la puissance.
-- **Cabines** : les commandes du TBM, du Falcon et du Rafale se touchent. Les boutons du plafonnier des Airbus restent décoratifs : passer par la page.
+- **Cabines** : les commandes du TBM, du Falcon et du Rafale se touchent, ainsi que le plafonnier des Airbus (`js/plafonnier.js`, vue « Plafonnier », essai `node tests/plafonnier.mjs`).
+- **Voyants des Airbus** : éteints en vol normal, d'après les pages FlyByWire [ELEC](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/elec/), [FUEL](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/fuel/), [APU](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/apu/) et [HYD](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/hyd/). Les boutons des circuits non simulés restent éteints et affichent « non simulé » au toucher. Les interrupteurs et sélecteurs du modèle ne bougent pas.
+- **A350** : le modèle d'origine n'a ni gravures ni panneau central. Le lettrage et ce panneau (HYD, ADIRS, FUEL, ELEC) sont dessinés dans une disposition simplifiée, pas celle de l'avion ; les noms des batteries et des pompes viennent de la fiche Aerofly.
 
 ## Performances mesurées
 `node tests/perfs.mjs [avion]` mesure montée, croisière, plané, descente, montée en régime et roulis. Atmosphère standard, sans vent.

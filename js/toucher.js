@@ -29,6 +29,7 @@ const CMD = {
   carte: a => ({ n: 'Carte', tap: () => a.act.map(), muet: 1 }),
   page: a => ({ n: 'Systèmes', tap: () => a.act.sys(), muet: 1 }),
   sys: (a, k) => { const f = a.f, C = DEF[f.s.id].cmd.find(c => c[0] === k), n = C[2].length, w = f.sys.sw; return { n: C[1], tap: () => a.sys.regle(f, k), pas: d => { const v = clamp(w[k] + d, 0, n - 1); if (v !== w[k]) { const m = a.sys.regle(f, k, v); if (m) a.ui.toast(m, 1); } }, px: 26, v: () => C[2][f.sys.sw[k]] }; },
+  deco: (a, k) => ({ n: k, tap: () => { }, v: () => 'non simulé' }),
   liste: a => ({ n: 'Check-list', tap: () => a.act.check(), muet: 1 }),
   mot: (a, k) => ({ n: a.f.eng.length > 1 ? 'Moteur ' + (+k + 1) : 'Moteur', tap: () => { const e = a.f.eng[k]; return e.on || e.dem ? a.arreter(+k) : a.demarrer(+k); }, v: () => { const e = a.f.eng[k]; return e.on ? 'en marche' : e.dem ? 'démarrage' : 'arrêté'; } }),
   coupe: (a, k) => ({ n: a.f.eng.length > 1 ? 'Carburant moteur ' + (+k + 1) : 'Carburant', tap: () => { const e = a.f.eng[k]; if (e.on || e.dem) return a.arreter(+k); return 'Moteur déjà arrêté. Touche le démarreur pour le lancer.'; }, v: () => a.f.eng[k].on ? 'ouvert' : 'coupé' }),
@@ -50,7 +51,7 @@ export class Toucher {
   constructor(app) { this.app = app; this.z = null; const b = this.b = document.createElement('div'); b.id = 'bulle'; b.setAttribute('role', 'status'); document.getElementById('fly').append(b); }
   liste() { // zones de l'avion en cours : [objet ou modèle, point, rayon, commande]
     const a = this.app, id = a.f.s.id, m = a.model; if (a.cock.K) return a.cock.K.zones; if (!m.fg) return []; if (m.zones) return m.zones;
-    return m.zones = (ZONES[id] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a }));
+    return m.zones = (ZONES[id] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a })).concat(m.plaf ? m.plaf.zones.map(z => ({ ...z, o: m.body })) : []);
   }
   pixel(z) { // place et rayon à l'écran, null si derrière la caméra
     const c = this.app.cam2; _v.copy(z.p).applyMatrix4(z.o.matrixWorld); const d = _q.copy(_v).sub(c.position).length(), H = innerHeight; _v.project(c); if (_v.z > 1 || _v.z < -1) return null; return [(_v.x + 1) / 2 * innerWidth, (1 - _v.y) / 2 * H, z.r / d / Math.tan(c.fov * RAD / 2) * H / 2, d];
