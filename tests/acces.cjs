@@ -17,6 +17,7 @@ let rate = 0; const ok = (t, v) => { console.log(v ? 'ok   ' : 'RATÉ ', t); if 
 
   const a = await appareil({ width: 820, height: 1000 }); await a.goto(U + 'admin.html'); await a.fill('#adE', 'chef@exemple.fr'); await a.fill('#adP', 'mauvais1'); await a.click('button[type=submit]'); await fini(a, 'incorrect'); ok('mauvais mot de passe refusé', true);
   await a.fill('#adP', 'motdepasse'); await a.click('button[type=submit]'); await fini(a, 'Demandes (1)'); await a.click('text=Autoriser et créer le code'); await fini(a, 'Code créé pour Zoé'); await fini(a, 'Demandes (0)'); const code = await a.textContent('.code'); ok('code créé depuis la demande : ' + code, /^\w{4}-\w{4}$/.test(code));
+  await a.c.grantPermissions(['clipboard-read', 'clipboard-write']); await a.click('text="Copier"'); await fini(a, 'Copié'); ok('bouton Copier', await a.evaluate(() => navigator.clipboard.readText()) === code);
   await a.fill('#nvP', 'zoé'); await a.click('text="Créer le code"'); await fini(a, 'a déjà un code'); ok('pseudo en double refusé', true); await a.fill('#nvP', '<b>Max</b>'); await a.click('text="Créer le code"'); await fini(a, 'Codes (2)'); ok('pseudo affiché comme du texte', await a.evaluate(() => !document.querySelector('#adm b b')));
 
   ok('bon code, mauvais pseudo refusé', !await entre(z, 'Tom', code)); ok('bon code, bon pseudo : entrée', await entre(z, ' ZOÉ ', code.toLowerCase().replace('-', ' '))); await va(z); ok('le lancement suivant ne demande rien', await jeu(z));
