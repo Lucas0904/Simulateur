@@ -5,6 +5,7 @@ const E = CFG.emu, ID = (E ? E.auth + '/' : 'https://') + 'identitytoolkit.googl
 export const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sans I, L, O, 0 ni 1, faciles à confondre
 export const norme = s => String(s || '').trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
 export const propre = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const souple = s => norme(s).normalize('NFD').replace(/[^a-z0-9]/g, '') || norme(s); // sans accents, espaces ni ponctuation
 export const joli = c => c.slice(0, 4) + '-' + c.slice(4);
 export function nouveauCode() { let s = ''; while (s.length < 8) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) s += ABC[b % 31]; } return s; } // 248 = 8 × 31 : tirage égal
 

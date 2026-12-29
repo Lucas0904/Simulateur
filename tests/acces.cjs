@@ -20,8 +20,10 @@ let rate = 0; const ok = (t, v) => { console.log(v ? 'ok   ' : 'RATÉ ', t); if 
   await a.c.grantPermissions(['clipboard-read', 'clipboard-write']); await a.click('text="Copier"'); await fini(a, 'Copié'); ok('bouton Copier', await a.evaluate(() => navigator.clipboard.readText()) === code);
   await a.fill('#nvP', 'zoé'); await a.click('text="Créer le code"'); await fini(a, 'a déjà un code'); ok('pseudo en double refusé', true); await a.fill('#nvP', '<b>Max</b>'); await a.click('text="Créer le code"'); await fini(a, 'Codes (2)'); ok('pseudo affiché comme du texte', await a.evaluate(() => !document.querySelector('#adm b b')));
 
-  ok('bon code, mauvais pseudo refusé', !await entre(z, 'Tom', code)); ok('bon code, bon pseudo : entrée', await entre(z, ' ZOÉ ', code.toLowerCase().replace('-', ' '))); await va(z); ok('le lancement suivant ne demande rien', await jeu(z));
-  const y = await appareil(); await va(y); ok('deuxième appareil accepté', await entre(y, 'Zoé', code)); const x = await appareil(); await va(x); ok('troisième appareil refusé', !await entre(x, 'Zoé', code));
+  ok('bon code, mauvais pseudo refusé', !await entre(z, 'Tom', code)); ok('message : autre pseudo', (await z.textContent('#acM')).includes('autre pseudo'));
+  const m = await appareil(); await va(m); ok('caractère impossible signalé', !await entre(m, 'Zoé', 'ABCD-EFG0') && (await m.textContent('#acM')).includes('« 0 »')); for (const i of ['#acC', '#acP']) { await m.fill('#acC', ''); await m.fill('#acP', ''); await m.fill(i, `Voici ton accès au Simulateur France.Adresse : ${U}Pseudo : ZoéCode : ${code}Sur iPad ou iPhone, ajoute d'abord`); ok('message entier collé dans ' + i, await m.inputValue('#acP') === 'Zoé' && await m.inputValue('#acC') === code); } await m.c.close();
+  ok('bon code, bon pseudo : entrée', await entre(z, ' ZOÉ ', code.toLowerCase().replace('-', ' '))); await va(z); ok('le lancement suivant ne demande rien', await jeu(z));
+  const y = await appareil(); await va(y); ok('deuxième appareil accepté', await entre(y, 'Zoe.', code)); const x = await appareil(); await va(x); ok('troisième appareil refusé', !await entre(x, 'Zoé', code));
   await a.click('text=Actualiser'); await fini(a, 'Utilisé sur 2 appareils'); await cap(a, 'admin');
 
   // attaques directes avec un compte anonyme
