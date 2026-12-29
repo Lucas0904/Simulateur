@@ -33,6 +33,7 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.); float s = max(dot(d
    vec3 cc = mix(uHor * 1.02 + uSunC * .10, uSunC * .85, .25 + .5 * pow(s, 8.)); c = mix(c, cc, k * .72 * (1. - uOver) * (1. - uNight * .93)); }
  c += vec3(.55, .6, .75) * uCt * (.35 + .65 * exp(-y * 2.));
  c = mix(brLoin(d, 6e4), c, exp(-uVb / max(y, .012)));
+ c = mix(c, brLoin(d, 6e4), exp(-y * 38.) * (1. - smoothstep(.9985, .9998, s) * (1. - uOver))); /* le ciel rejoint l'air lointain sans marche */
  if (d.y < 0.) c = brLoin(d, 6e4);
  { vec4 b = brumeD(vec3(uBrC.x, uBrG.w, uBrC.y), d, 60000., 0.); c = mix(c, mix(b.rgb, brLoin(d, 6e4), 1. - exp(-60000. * brA * uFog)), b.a); }
  gl_FragColor = vec4(c, 1.);
