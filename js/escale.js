@@ -1,5 +1,6 @@
 // Vie des aérogares : passerelles, véhicules d'escale, balisage bleu et vert des voies, panneaux, feux des avions.
 // Tout est placé en mètres autour du point de référence de l'aérodrome.
+import { souffle } from './buildings.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, clamp, lerp, smooth, wrap180, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
@@ -71,7 +72,7 @@ export class Escale {
     this.ferme(); this.R = R; this.sol.ouvre(R, this.g, D, TAILLE); const d = R.d, P = [], C = [], S = []; for (let i = 0; i + 1 < d.b.length; i += 2) { P.push(d.b[i] / 10, .35, d.b[i + 1] / 10); C.push(.12, .3, 1, .9); S.push(.34); }
     if (d.c && d.s.length > 60) { const vu = new Set(); for (let i = 0; i < R.adj.length; i++) for (const [j, l, r] of R.adj[i]) { if (j < i || !d.r[r]) continue; for (let u = 0; u < l; u += 15) { const X = lerp(R.X[i], R.X[j], u / l), Z = lerp(R.Z[i], R.Z[j], u / l), k = Math.round(X / 9) + ',' + Math.round(Z / 9); if (vu.has(k)) continue; vu.add(k); P.push(X, .05, Z); C.push(.1, 1, .45, .7); S.push(.2); } } }
     const n = S.length; if (n) { const g = new THREE.BufferGeometry(); this.h0 = Float32Array.from({ length: n }, (_, i) => P[i * 3 + 1]); for (let i = 0; i < n; i++) P[i * 3 + 1] += R.A.elev; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('dir', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(S, 1)); this.bal = new THREE.Points(g, this.feuM()); this.bal.frustumCulled = false; this.bal.renderOrder = 5; this.g.add(this.bal); this.ib = 0; }
-    const portes = R.postes.filter(p => p.k < 3 && /^[A-Z]\d/.test(p.nom)).map(p => { const h = p.h * RAD, s = Math.sin(h), c = Math.cos(h); return [(p.X + s * 7.5 + c * 5.5) * 10, (p.Z - c * 7.5 + s * 5.5) * 10, p.h, p.nom, '', 2, 4.3, 5.8]; }); this.panneaux([...d.p, ...portes]); this.pass = new Map(); this.file = R.postes.filter(p => p.k < 2 && p.nd >= 0); this.t = 0;
+    const portes = R.postes.filter(p => p.k < 3 && /^[A-Z]\d/.test(p.nom)).map(p => { const h = p.h * RAD, s = Math.sin(h), c = Math.cos(h); return [(p.X + s * 7.5 + c * 5.5) * 10, (p.Z - c * 7.5 + s * 5.5) * 10, p.h, p.nom, '', 2, 4.3, 5.8]; }); souffle().then(() => { if (this.R === R && !this.pan) this.panneaux([...d.p, ...portes]); }); this.pass = new Map(); this.file = R.postes.filter(p => p.k < 2 && p.nd >= 0); this.t = 0;
   }
   ferme() { this.sol.ferme(); if (this.bal) { this.g.remove(this.bal); this.bal.geometry.dispose(); this.bal.material.dispose(); this.bal = null; } if (this.pan) { this.g.remove(this.pan); this.pan.geometry.dispose(); this.pan.material.map.dispose(); this.pan.material.dispose(); this.pan = null; } this.R = null; this.pass = null; for (const o of [this.loin, this.pres]) for (const k in o) { o[k].raz(); o[k].fin(); } }
   panneaux(L) { // une planche de textes, un caisson par panneau : noir pour la voie, rouge avant une piste, jaune pour une direction
