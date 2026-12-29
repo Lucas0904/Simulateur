@@ -373,15 +373,15 @@ export class Terrain {
     cam.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     this.uni.uOff.value.set((mx * sc) % 50000, (-my * sc) % 50000);
     for (const n of this.nodes.values()) if (n.mesh) n.mesh.visible = false;
-    let budget = 5, fin = 2; const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0;
+    let budget = 5, fin = 2; const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0; const hz0 = 4400 * Math.sqrt(Math.max(3, camAlt));
     const visit = n => {
       n.used = F; const s = n.S * sc, X = (n.x * n.S - WORLD / 2 - mx) * sc, Z = -(WORLD / 2 - n.y * n.S - my) * sc;
       const dx = Math.max(X - cx, 0, cx - X - s), dz = Math.max(Z - cz, 0, cz - Z - s), dy = Math.max(0, camAlt - (n.mx || 0));
       const d = n.dist = Math.hypot(dx, dz, dy);
-      const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = this.frustum.intersectsBox(box);
+      const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = d < hz0 + 4400 * Math.sqrt(Math.max(30, n.mx || 5000)) + 3000 && this.frustum.intersectsBox(box); // au-delà : sous l'horizon
       if (!n.mesh || n.dirty) { if (budget > 0 || !n.mesh && n.z < 9) { if (this.build(n)) budget--; } }
       if (!n.mesh) return false;
-      if (d < s * this.detail * (n.vis ? 1 : .45) * (n.z < 13 && n.mesh ? 1 + .9 * smooth(400, 1500, n.mx - n.mn) : n.z === 13 && this.quality > .7 && n.mesh ? 1 + .8 * smooth(300, 900, n.mx - n.mn) : 1) && n.z < this.maxZ) {
+      if (d < s * this.detail * (d > 5e4 ? 1 - .5 * smooth(5e4, 1.4e5, d) : 1) * (n.vis ? 1 : .45) * (n.z < 13 && n.mesh ? 1 + .9 * smooth(400, 1500, n.mx - n.mn) : n.z === 13 && this.quality > .7 && n.mesh ? 1 + .8 * smooth(300, 900, n.mx - n.mn) : 1) && n.z < this.maxZ) {
         const ch = []; let ok = true;
         for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (budget > 0 && this.build(c)) budget--; else ok = false; } }
         if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
