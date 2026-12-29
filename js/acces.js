@@ -1,6 +1,6 @@
 // Porte d'entrée : le simulateur n'est chargé qu'avec un code valable, lié à un pseudo, donné par l'administrateur.
 import { CFG } from './acces-config.js';
-import { Session, W, ABC, norme, souple, propre, joli } from './acces-api.js';
+import { Session, W, ABC, norme, souple, propre, joli, voisins } from './acces-api.js';
 
 const JOURS = 7, $ = i => document.getElementById(i); // sans réseau, l'accès reste ouvert sept jours après la dernière vérification
 const moi = new Session('acces-moi'), adm = new Session('acces-admin');
@@ -40,12 +40,14 @@ function porte(etat) {
   // un compte anonyme effacé côté serveur est recréé une fois
   const avec = async f => { try { await moi.anonyme(); return await f(); } catch (e) { if (e.code !== 401) throw e; moi.oublie(); await moi.anonyme(); return f(); } };
   p.querySelector('form').onsubmit = async e => {
-    e.preventDefault(); const v = pseudo(), c = propre($('acC').value); if (!v) return; if (c.length !== 8) return dit(`Le code compte huit lettres ou chiffres, tu en as écrit ${c.length}.`); const faux = [...c].find(x => !ABC.includes(x)); if (faux) return dit(`Vérifie le caractère « ${faux} » : un code ne contient jamais O, I, L, 0 ni 1.`);
+    e.preventDefault(); const v = pseudo(); let c = propre($('acC').value); if (!v) return; if (c.length !== 8) return dit(`Le code compte huit lettres ou chiffres, tu en as écrit ${c.length}.`); const faux = [...c].find(x => !ABC.includes(x)); if (faux) return dit(`Vérifie le caractère « ${faux} » : un code ne contient jamais O, I, L, 0 ni 1.`);
     occupe(true); dit('Vérification…', 1);
     const app = [{ fieldPath: 'app', appendMissingElements: { values: [{ stringValue: '' }] } }], lie = o => avec(() => { app[0].appendMissingElements.values[0].stringValue = moi.uid; return moi.ecrit([W.pose('codes/' + c, o, app)]); });
     try {
       let nom = v; try { await lie({ p: norme(v) }); } catch (x) {
-        if (x.code !== 403) throw x; await lie({}); // code juste : seul le pseudo diffère. On tolère accents, espaces et ponctuation, rien d'autre
+        if (x.code !== 403) throw x; const saisi = c; let trouve = false;
+        for (const k of voisins(c)) try { c = k; await lie({ p: norme(v) }); trouve = true; break; } catch (y) { if (y.code !== 403) throw y; } // un 8 lu pour un 3 : accepté seulement si le pseudo est exact
+        if (!trouve) { c = saisi; await lie({}); } // code juste : seul le pseudo diffère. On tolère accents, espaces et ponctuation, rien d'autre
         nom = (await moi.lire('codes/' + c)).pseudo; if (souple(nom) !== souple(v)) { occupe(false); return dit('Ton code est bon, mais il a été créé pour un autre pseudo. Écris le pseudo exactement comme dans le message reçu.'); }
       }
       garde.v = { c, p: nom, vu: Date.now() }; joue();
