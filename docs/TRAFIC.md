@@ -9,6 +9,7 @@
 - Quatre modèles par type (`reduit`, `js/trafic.js`) : au-delà de 38 envergures, environ 500 triangles. Les avions hors du champ de la caméra ne sont pas envoyés (`dedans`).
 - À plus de 200 km, un avion n'est regardé qu'une image sur six et avance par pas de 1,4 s. `vont` et `sont` indexent la flotte par terrain : ne pas reparcourir toute la flotte à chaque image.
 - Si l'appareil peine (`leger`), les avions garés au loin et les modèles détaillés cèdent la place ; ceux en vol restent.
+- `Reseau.bati()` et `Flotte.cree()` sont écrits en étapes (`function*`), jouées par `etale()` à raison de quelques millisecondes par image. Pendant la création, `trafic.crea` est vrai et aucun avion ne paraît. Toute boucle longue ajoutée là doit contenir des `yield`.
 
 ## Simplifié ou inventé
 - Compagnies, indicatifs, lignes et nombre d'avions sont inventés ; les aéroports sont vrais.
