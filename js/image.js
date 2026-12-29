@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './geo.js';
 
+const COL = new THREE.Color();
 export class Image3D {
   constructor(app) {
     this.a = app; this.natif = Math.min(devicePixelRatio || 1, app.tel ? 2.5 : 2); this.remet(); this.n = 0; const v = app.store.get('ips', null); if (v && v.k && v.q === app.set.quality && !app.set.fixe) this.k = clamp(v.k * (v.n > 57 ? 1.12 : 1), this.min, this.max); /* reprend le réglage trouvé au dernier vol, un cran au-dessus s'il était fluide */ this.w = this.h = 1; this.rt = null;
@@ -22,6 +23,23 @@ void main(){ vec2 p = v * s, c = floor(p - .5) + .5, f = p - c, f2 = f * f, f3 =
     if (this.k > .97) { if (this.rt) { this.rt.dispose(); this.rt = null; } r.setRenderTarget(null); r.clear(); return; }
     const w = this.pw, h = this.ph; if (!this.rt) { const t = this.rt = new THREE.WebGLRenderTarget(w, h, { samples: this.a.set.quality ? 4 : 2, stencilBuffer: true }); t.texture.generateMipmaps = false; t.texture.colorSpace = THREE.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'; t.isXRRenderTarget = true; } // valeurs déjà prêtes pour l'écran, comme dans l'image finale
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h); r.setRenderTarget(this.rt); r.clear();
+  }
+  // En cabine, le paysage caché par la planche de bord et les montants n'est pas calculé : la silhouette opaque de la cabine, dessinée en tout petit puis rétrécie d'un pas, bouche la profondeur avant le paysage.
+  cache(r) {
+    const a = this.a; if (!this.mk) {
+      const M = c => new THREE.MeshBasicMaterial({ color: 0xffffff, side: c, depthTest: false, depthWrite: false, toneMapped: false, fog: false }), t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }), sc = new THREE.Scene(), u = { m: { value: t.texture }, s: { value: new THREE.Vector2(1, 1) } };
+      const q = new THREE.Mesh(this.sc.children[0].geometry, new THREE.ShaderMaterial({ uniforms: u, depthFunc: THREE.AlwaysDepth, colorWrite: false, vertexShader: 'varying vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, -1., 1.); }', fragmentShader: `precision highp float; uniform sampler2D m; uniform vec2 s; varying vec2 v; void main(){ float k = texture2D(m, v).r; for (int i = 0; i < 9; i++) { vec2 o = vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.); k = min(k, texture2D(m, clamp(v + o / s, vec2(.001), vec2(.999))).r); } if (k < .5) discard; gl_FragColor = vec4(1.); }` })); q.frustumCulled = false; sc.add(q); this.mk = { F: M(THREE.FrontSide), D: M(THREE.DoubleSide), t, sc, u, n: 0, cam: null };
+    }
+    const k = this.mk, w = 240, h = Math.max(8, Math.round(w * this.h / this.w)); const neuf = k.t.height !== h || k.t.width !== w; if (neuf) { k.t.setSize(w, h); k.u.s.value.set(w, h); }
+    if (k.n-- <= 0 || k.o !== a.model) { k.n = 45; k.o = a.model; a.near.traverse(o => { if (!o.isMesh) return; const L = [].concat(o.material), ok = L.every(m => m && m.visible && !m.transparent && !m.alphaTest && !m.alphaHash && m.colorWrite && m.depthWrite && m.side !== THREE.BackSide) && !o.isSkinnedMesh; o.layers.disable(7); o.layers.disable(8); if (ok) o.layers.enable(L.every(m => m.side === THREE.DoubleSide) ? 8 : 7); }); }
+    a.cam2.updateMatrixWorld(); a.model.root.updateWorldMatrix(true, false); const P = k.P = k.P || new THREE.Matrix4(), Q = P.copy(a.model.root.matrixWorld).invert().multiply(a.cam2.matrixWorld).elements, V = k.V = k.V || new Float64Array(17).fill(9); let e2 = Math.abs(V[16] - a.cam2.fov * a.cam2.aspect) * 9; for (let i = 0; i < 16; i++) e2 = Math.max(e2, Math.abs(Q[i] - V[i])); // tête immobile dans la cabine : la silhouette ne change pas
+    if (e2 > .0008 || k.v-- <= 0 || k.o2 !== a.model || neuf) { k.v = 12; k.o2 = a.model; V.set(Q); V[16] = a.cam2.fov * a.cam2.aspect; this.silhouette(r); }
+    r.setRenderTarget(this.rt); r.render(k.sc, this.cam);
+  }
+  silhouette(r) {
+    const a = this.a, k = this.mk;
+    const c = a.cam2, l = c.layers.mask, e = a.near.environment, f = a.near.fog, su = r.shadowMap.needsUpdate, S = r.shadowMap.enabled; r.shadowMap.enabled = false; a.near.fog = null; r.setRenderTarget(k.t); r.getClearColor(COL); const al = r.getClearAlpha(); r.setClearColor(0, 1); r.clear(); r.setClearColor(COL, al);
+    for (const [m, n] of [[k.F, 7], [k.D, 8]]) { c.layers.set(n); a.near.overrideMaterial = m; r.render(a.near, c); } a.near.overrideMaterial = null; c.layers.mask = l; a.near.fog = f; a.near.environment = e; r.shadowMap.enabled = S; r.shadowMap.needsUpdate = su;
   }
   fin(r) { // agrandit le paysage dans l'image native
     if (!this.rt) return; r.setRenderTarget(null); r.clear(); this.u.m.value = this.rt.texture; this.u.s.value.set(this.rt.width, this.rt.height); r.render(this.sc, this.cam);
