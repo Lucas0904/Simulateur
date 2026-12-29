@@ -3,7 +3,7 @@ const V = 'app-1', T = 'tuiles-1', MAX = 6000;
 const APP = ['./', 'index.html', 'style.css', 'online.css', 'vendor/trystero.min.js', 'manifest.webmanifest', 'data/airports.json', 'assets/ciel/nuages.webp', 'data/ouvrages.json', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'icons/icon-180.png', 'icons/icon-192.png', ...['main', 'ui', 'map', 'geo', 'physics', 'planes', 'autopilot', 'terrain', 'airports', 'sky', 'aircraft3d', 'cockpit', 'instruments', 'cabine-kit', 'toucher', 'ligne', 'carriere', 'image', 'approches', 'portes', 'ecran-grand', 'cabine-tbm', 'cabine-falcon', 'cabine-rafale', 'ecrans-g3000', 'ecrans-easy', 'ecrans-rafale', 'sound', 'controls', 'content', 'buildings', 'dehors', 'scenery', 'grade', 'fgmodel', 'cameras', 'replay', 'net', 'online', 'brume', 'pluie', 'sol', 'maj', 'ecran', 'meteo', 'trace', 'trafic', 'hub', 'escale', 'engins', 'peinture', 'voitures', 'bateaux', 'reperes', 'monuments', 'villes', 'version'].map(f => `js/${f}.js`), ...['arbres', 'brins', 'herbe'].map(f => `assets/sol/${f}.webp`)];
 APP.push('nav.css', 'data/nav.json', 'js/nav.js', 'js/trajet.js', 'js/plan-ui.js');
 APP.push('js/pannes.js', 'js/pannes-ui.js'); // pannes et procédures
-APP.push('js/systemes.js', 'js/systemes-ui.js'); // circuits de bord
+APP.push('js/plafonnier.js', 'js/systemes.js', 'js/systemes-ui.js'); // circuits de bord
 APP.push('js/alarmes.js', 'js/ecoute.js'); // sons
 APP.push('js/flotte.js'); // tous les avions du trafic
 APP.push('acces.css', 'admin.html', 'js/acces.js', 'js/acces-api.js', 'js/acces-config.js', 'js/admin.js'); // codes d'accès
