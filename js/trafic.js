@@ -330,7 +330,8 @@ export class Trafic {
 
   // --- terrains animés
   terrain() {
-    const f = this.a.f, L = this.a.apv.near || []; let b = null, d = 1e12; for (const A of L) { const q = ((A.x - f.x) ** 2 + (A.y - f.y) ** 2) * scaleAt(f.y) ** 2 / (A.size === 2 ? 5 : A.size === 1 ? 1.6 : 1); if (q < d && A.rw.some(r => r.surf === 'H')) { d = q; b = A; } } return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
+    const f = this.a.f, L = this.a.apv.near || []; let b = null, d = 1e12; for (const A of L) { const q = ((A.x - f.x) ** 2 + (A.y - f.y) ** 2) * scaleAt(f.y) ** 2 / (A.size === 2 ? 5 : A.size === 1 ? 1.6 : 1); if (q < d && (A.rw.some(r => r.surf === 'H') || q < 9e6 && this.champ(A.id))) { d = q; b = A; } } // piste en herbe : seulement tout près, si la carte connaît ses parkings
+    return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
   }
   vide() { this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.neuve = true; }
   debut() { this.neuve = false; this.noms = new Set(); this.flotte.cree(); }
@@ -339,7 +340,7 @@ export class Trafic {
   }
   veille(dt) { // réveille les terrains avant qu'ils soient en vue, les endort bien après
     const f = this.a.f, s = scaleAt(f.y), P = this.terrain(), dist = A => Math.hypot(A.x - f.x, A.y - f.y) * s; const veut = new Set(P ? [P] : []); if (!this.gros) this.gros = LIGNES.map(id => this.flotte.par(id)).filter(Boolean); for (const A of this.gros) if (dist(A) < 36000) veut.add(A);
-    if (f.d.agl < 4500) for (const A of this.a.apv.near || []) if (dist(A) < 10500 && A.rw.some(r => r.surf === 'H')) veut.add(A); for (const A of veut) this.ouvre(A);
+    if (f.d.agl < 4500) for (const A of this.a.apv.near || []) if (dist(A) < (A.rw.some(r => r.surf === 'H') ? 10500 : 6000)) veut.add(A); for (const A of veut) this.ouvre(A);
     for (const c of this.champs.values()) { if (!c.actif) continue; const A = c.R.A, g = this.gros.includes(A); if (veut.has(A) || dist(A) < (g ? 46000 : 16000)) c.loin = 0; else if ((c.loin += dt) > 330) { c.ferme(); if (this.C === c) this.C = null; } } // 330 s : rien ne change si le joueur rembobine cinq minutes
     const c = P && this.champ(P.id); if (c) this.C = c; else if (!P && this.C && (dist(this.C.R.A) > 19000 || f.d.agl > 5500)) this.C = null;
   }

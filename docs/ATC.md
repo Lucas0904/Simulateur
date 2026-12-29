@@ -48,4 +48,5 @@ Le contrôle fait arriver sur la 04L et partir de la 04R tant que le vent arriè
 - Le trafic lit la ligne verte du joueur (600 m devant lui) et s'arrête avant un croisement, sauf s'il a le temps de passer (8 s de marge). Quand la ligne verte change, les avions qui viendraient en face prennent une autre voie s'il y en a une.
 - Si le joueur reste arrêté plus de 20 s, le trafic reprend sa route. Un avion bloqué par lui près d'une minute peut finir par le traverser, sans collision comptée.
 - Un seul avion à la fois est aligné sur une piste.
+- Un avion prioritaire est annoncé au joueur : bandeau orange « Cède le passage », arrêt orange sur la ligne verte et, sur un terrain contrôlé, instruction du sol (`aCeder` dans `js/trafic.js`, `passage` dans `js/atc.js`).
 - Essai : `node tests/roulage-joueur.mjs [OACI] [avion] [roulages] [-v]`, `GRAINE=` pour un autre tirage. Le pilote simulé suit la ligne verte et ne freine que pour un avion arrêté ou plus lent devant lui.
