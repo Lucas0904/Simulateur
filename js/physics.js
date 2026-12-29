@@ -118,12 +118,12 @@ export class Flight {
     let lin = CL0 + CLa * al;
     if (al > as - 0.05) lin = Math.min(lin, CLm + 0.02);
     const spLoss = 1 - 0.55 * this.spoilPos;
-    const CL = (lin * (1 - sg) + 2 * sa * ca * Math.abs(sa) * 1.1 * sg) * spLoss;
-    // effet de sol : traînée induite réduite près du sol
     const hb = Math.max(0.05, hAgl / s.b), ge = hAgl < s.b && hAgl > 0 ? (16 * hb) ** 2 / (1 + (16 * hb) ** 2) : 1;
+    // effet de sol : traînée induite réduite, un peu plus de portance et nez plus lourd près du sol
+    const CL = (lin * (1 - sg) + 2 * sa * ca * Math.abs(sa) * 1.1 * sg) * spLoss * (1 + 0.2 * (1 - ge));
     const wave = M < s.Mcr ? 0 : s.supersonic ? s.wave * smooth(s.Mcr, 1.1, M) * (M > 1.1 ? Math.pow(1.1 / M, 0.6) : 1) : 14 * (M - s.Mcr) ** 2 + 60 * (M - s.Mcr) ** 3;
     const gCD = this.gearDrag(), CD = s.CD0 * (1 + 0.9 * (this.ice || 0)) + s.k * CL * CL * lerp(0.35, 1, ge) + this.flapVal('CD') + gCD + s.spoilCD * this.spoilPos + wave + sg * 1.6 * sa * sa;
-    return { CL, CD, sg, dCm: this.flapVal('Cm') + 0.04 * this.spoilPos, as, CLa };
+    return { CL, CD, sg, dCm: this.flapVal('Cm') + 0.04 * this.spoilPos - 0.06 * (1 - ge) * Math.max(0, CL), as, CLa };
   }
 
   // Poussée (N) du moteur k, commande n (0..1), vitesse vraie, Mach, atmosphère.
@@ -137,7 +137,7 @@ export class Flight {
       return e.eta * P / Math.cbrt(v ** 3 + v0 ** 3 + 1) * (1 - 0.5 * smooth(0.6, 0.85, M)) - drag;
     }
     const lapse = Math.pow(sig, e.lapse) * (1 - e.kM * M + e.kM2 * M * M);
-    return e.T * lapse * (e.idle + (1 - e.idle) * Math.pow(n, 1.35)) * (1 - 0.35 * Math.min(1, M) * (n < 0.05 ? 1 : 0)) + (e.ab || 0) * this.ab * Math.pow(sig, 0.75) * (1 + 0.45 * M);
+    return e.T * lapse * (e.idle + (1 - e.idle) * Math.pow(n, 1.35)) * (1 - 0.35 * Math.min(1, M) * (n < 0.05 ? 1 : 0)) + (e.ab || 0) * this.ab * Math.pow(sig, 0.75) * (1 + 0.9 * Math.min(1, M));
   }
 
   derive() {
@@ -211,7 +211,7 @@ export class Flight {
     this.stalled = c.sg > 0.4 && !this.onGround;
 
     // --- lois de commande
-    const effE = Math.max(0.02, Q * s.S * s.c * s.Cmde / I[1]), effA = Math.max(0.02, Q * s.S * s.b * s.Clda / I[0]);
+    const dq = this.dq || 0, effE = Math.max(0.02, (Q + dq) * s.S * s.c * s.Cmde / I[1]), effA = Math.max(0.02, Q * s.S * s.b * s.Clda / I[0]);
     const inp = this.in, onG = this.wheels > 0;
     let e, a, rud = inp.yaw;
     const inE = qc => {
@@ -224,6 +224,10 @@ export class Flight {
       return clamp(2.4 * ep / effA + this.ip, -1, 1);
     };
     const cphi = Math.cos(d.bank * RAD), cth = Math.cos(d.pitch * RAD), gv = G / Math.max(tas, 25);
+    // Airbus, sous 50 ft à l'atterrissage : l'assiette est mémorisée, puis baisse seule de 2° en 8 s à partir de 30 ft. Il faut tirer pour arrondir.
+    const ra = d.ra;
+    if (onG || ra > 100 * FT) { this.arrArm = !onG; this.arr0 = null; } else if (s.fbw && s.fbw.flare && this.arrArm && this.arr0 == null && ra < 50 * FT && this.vel.y < 0) { this.arr0 = d.pitch; this.arrT = 0; }
+    if (this.arr0 != null && ra < 30 * FT) this.arrT = Math.min(8, this.arrT + dt);
     const law = this.law && !(onG && !this.law.ground) ? this.law : null, lq = law && law.q !== undefined, lp = law && law.p !== undefined; // pilote auto sur un axe ou sur les deux
     if (lq && lp) {
       e = inE(law.q); a = inA(law.p); this.hold = null; this.trimFrom = true;
@@ -250,8 +254,9 @@ export class Flight {
         if (Math.abs(inp.roll) < 0.04) { if (this.bankHold === null) this.bankHold = clamp(d.bank, -33, 33); pc = clamp((this.bankHold - d.bank) * 0.8, -12, 12) * RAD; }
         else { this.bankHold = null; const lim = 67 * Math.abs(inp.roll); if (Math.abs(d.bank) > 33 && Math.sign(d.bank) === Math.sign(inp.roll)) pc = clamp((Math.sign(inp.roll) * Math.max(33, lim) - d.bank) * RAD, -F.pMax * RAD, F.pMax * RAD); }
       }
+      if (this.arr0 != null) { this.gamHold = null; qc = Math.min(clamp((this.arr0 - this.arrT / 4 + st * (st > 0 ? 11 : 6) - d.pitch) * 1.3, -4, 4) * RAD, (aMax - al) * 1.8); }
       if (lq) this.gamHold = null; if (lp) this.bankHold = null;
-      e = inE(lq ? law.q : qc); a = inA(lp ? law.p : pc);
+      e = inE(lq ? law.q : qc); a = inA(lp ? law.p : pc); if (s.supersonic && !lp) a = clamp(a - pc * s.Clp * s.b / (2 * Math.max(40, tas)) / s.Clda, -1, 1);
     } else {
       if (!lq && (this.trimFrom || (s.fbw && !onG))) { if (!s.fbw) this.trim = clamp(this.sf.e, -0.9, 0.9); this.trimFrom = false; }
       if (s.fbw && onG) { this.iq = lerp(this.iq, this.trim, dt * 0.8); this.ip *= 1 - dt * 2; }
@@ -276,6 +281,7 @@ export class Flight {
     }
     // coordination automatique et amortisseur de lacet
     if ((this.assist || s.fbw || this.law) && !onG) rud += clamp(be * 2.0 - (r - gv * Math.sin(d.bank * RAD)) * 0.6, -0.35, 0.35);
+    if ((this.assist || this.law) && s.swirl) rud += s.swirl * dq / (Q + dq + 1); // l'aide et le pilote automatique compensent le souffle de l'hélice
     const rate = dt * s.servo;
     this.sf.e += clamp(clamp(e, -1, 1) - this.sf.e, -rate, rate);
     this.sf.a += clamp(clamp(a, -1, 1) - this.sf.a, -rate, rate);
@@ -295,9 +301,11 @@ export class Flight {
     const Cn = s.Cnb * be + s.Cnr * rg * b2 - s.Cnda * S.a * CLt + s.Cndr * S.r + s.Cnp * CLt * pg * b2;
     const Mx = Q * s.S * s.b * Cl, My = Q * s.S * s.c * Cm, Mz = Q * s.S * s.b * Cn; // roulis, tangage, lacet
     _m.set(My, -Mz, -Mx);
+    // souffle de l'hélice sur la queue : gouvernes efficaces dès l'arrêt, et nez tiré à gauche
+    if (dq > 1) { _m.x += dq * s.S * s.c * (s.Cmde * S.e + s.Cmq * qg * c2 * 0.5); _m.y -= dq * s.S * s.b * (s.Cndr * (S.r - s.swirl) + s.Cnr * rg * b2 * 0.5); }
 
     // --- moteurs
-    let flow = 0;
+    let flow = 0, sfl = 0;
     this.eng.forEach((en, k) => {
       const E = s.engines[k];
       if (en.dem) { en.dem += dt / (E.type === 'jet' ? 24 : E.type === 'turboprop' ? 18 : 2.2); en.r = Math.min(1, en.dem); if (en.dem >= 1) { en.on = true; en.n = 0; en.dem = 0; } } else if (en.on && this.fuel > 0) en.r = 1; else en.r *= Math.exp(-dt / (E.type === 'piston' ? .7 : 7)); // r : rotation, 1 au ralenti
@@ -312,11 +320,12 @@ export class Flight {
       _m.y += T * E.p[0];
       if (E.type === 'piston' || E.type === 'turboprop') { // couple et souffle d'hélice
         const pw = E.P * en.n; _m.z += s.torque * pw / Math.max(30, 2 * Math.PI * E.rpm / 60) ;
+        if (E.disc) sfl += Math.max(0, T) / E.disc * E.queue;
         _m.y += s.pfactor * T * Math.max(0, al) * 1.2;
       }
       flow += has ? E.sfc * (E.type === 'jet' ? Math.max(E.T * .047 * Math.pow(atm.rho / 1.225, .35), Math.abs(T)) : this.puissance(E, atm) * Math.max(E.type === 'piston' ? .07 : .22, en.n)) / 1000 + (E.ab ? this.ab * E.ab / 1000 * E.sfcAb : 0) : 0; // débit de ralenti des réacteurs, puissance réelle à l'altitude pour les hélices
     });
-    this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
+    this.dq = sfl; this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
     this.g = _f.y / (this.mass * G);
 
     // --- poids, puis roues dans le repère monde
@@ -340,7 +349,7 @@ export class Flight {
       _sd.crossVectors(_fw, _n);
       const vf = _v.dot(_fw), vs = _v.dot(_sd), hard = w.surface ? w.surface(gx, gy) : 1;
       const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1), 0, 1)) : 0;
-      const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * 0.62;
+      const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * (s.frein || 0.62);
       const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
       const Fy = -N * mu * clamp(slip / 0.14, -1, 1);
       const cap = Math.min(1, mu * N / (Math.hypot(Fx, Fy) + 1));

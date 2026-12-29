@@ -44,6 +44,17 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Cabine** (`js/cabine-rafale.js`, `js/ecrans-rafale.js`) : liste et rôle des écrans et des commandes d'après la [documentation AzurPoly](https://docs.azurpoly.com/rafale/general-description/) et l'[essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article) (tête haute de 30 × 20°, siège incliné de près de 30°, train limité à 230 kt). Tête haute dessinée d'après la [symbologie française enseignée à l'ISAE](https://www.fun-mooc.fr/c4x/isaesupaero/25001S02/asset/SymbologieTeteHaute.pdf) : maquette, vecteur vitesse, chevrons de pente totale, crochets d'incidence. Cotes, place exacte des panneaux, libellés et pages des écrans : reconstitués. Vus de la cabine, le nez, la perche, les canards et la voilure sont ceux du modèle extérieur ; l'image des rétroviseurs est peinte.
 - Pas d'armement ni de radar de combat.
 
+## Maniement
+
+Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux essais publiés.
+
+- **Rafale** : [essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article). Roulis d'environ 270 °/s à 350 et 450 kt, incidence de 16° à 125 kt et 15 t, 125 kt en 7,7 s (environ 9 s jusqu'à la rotation dans l'article), arrêt en 521 m (environ 500 m). L'accélération de 200 à 500 kt à 5 000 ft reste trop faible : 20 kt/s contre environ 30.
+- **Airbus** : l'assiette est mémorisée à 50 ft, puis le nez baisse de 2° en 8 s à partir de 30 ft, il faut donc tirer pour arrondir. La loi est décrite pour l'A321ceo sur [PPRuNe](https://www.pprune.org/tech-log/658694-flare-law-a320ceo-vs-neo.html?nojs=1), un forum de pilotes. Elle est appliquée ici à l'A320neo et à l'A350 : c'est une approximation, l'A321neo ayant une loi différente.
+- **DR400 et TBM** : le souffle de l'hélice rend la profondeur et la direction efficaces dès l'arrêt et tire le nez à gauche. L'aide au pilotage et le pilote automatique le compensent. Passage des 15 m du TBM en 659 m, contre 2 380 ft (725 m) [publiés](https://muncieaviation.com/930).
+- **Tous** : près du sol, un peu plus de portance et un nez plus lourd.
+- **Pilote automatique** : volets rentrés, il réduit la montée quand la vitesse approche du décrochage.
+- Estimés, sans source chiffrée : force du souffle et de l'effet de sol, seuils de la protection de basse vitesse. Consommation de l'A350 en croisière non vérifiée, faute de source.
+
 ## Performances mesurées
 `node tests/perfs.mjs [avion]` mesure montée, croisière, plané, descente, montée en régime et roulis. Atmosphère standard, sans vent.
 
