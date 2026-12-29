@@ -2,7 +2,7 @@
 // Sources des chiffres publiés et part estimée : docs/AVIONS.md
 // Unités SI, sauf vitesses en nœuds. Positions : [droite, haut, arrière] depuis le centre de gravité.
 const inertia = (m, b, L, rx = 0.25, ry = 0.38, rz = 0.39) => [m * (b * rx / 2) ** 2, m * (L * ry / 2) ** 2, m * ((b + L) / 2 * rz / 2) ** 2];
-const base = { cgY: 0, stallK: 45, servo: 4, wingDrop: 0.035, torque: 0, pfactor: 0, groundPitch: 0, spoilCD: 0, flapT: 2.5, gBreak: 6.5, maxSink: 5, gearT: [8, 8] }; // gearT : sortie et rentrée du train (s)
+const base = { cgY: 0, stallK: 45, servo: 4, wingDrop: 0.035, torque: 0, pfactor: 0, swirl: 0, groundPitch: 0, spoilCD: 0, flapT: 2.5, gBreak: 6.5, maxSink: 5, gearT: [8, 8] }; // gearT : sortie et rentrée du train (s)
 const light = { CLde: 0.25, Cma: -0.95, Cmq: -14, Cmde: 0.5, CYb: -0.4, CYdr: 0.12, Clb: -0.075, Clp: -0.48, Clr: 0.22, Clda: 0.045, Cldr: 0.004, Cnb: 0.075, Cnr: -0.12, Cnda: 0.012, Cndr: 0.045, Cnp: -0.04 };
 const liner = { CLde: 0.2, Cma: -1.15, Cmq: -24, Cmde: 0.62, CYb: -0.75, CYdr: 0.16, Clb: -0.13, Clp: -0.45, Clr: 0.2, Clda: 0.055, Cldr: 0.008, Cnb: 0.13, Cnr: -0.22, Cnda: 0.006, Cndr: 0.07, Cnp: -0.03 };
 const gearSet = (nx, ny, nz, mx, my, mz, k, c, steer) => {
@@ -16,7 +16,7 @@ export const PLANES = {
     empty: 600, payload: 330, fuel: 137, fuel0: 1, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
     S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.0202, k: 0.078, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.36, CD: 0.05, Cm: -0.05, v: 92 }],
-    engines: [{ type: 'piston', P: 134e3, Ts: 2700, eta: 0.77, rpm: 2700, sfc: 0.000078, windmill: 0.32, windN: 6, drag: 0.23, p: [0, 0, -1.9] }], torque: 0.18, pfactor: 0.2,
+    engines: [{ type: 'piston', P: 134e3, Ts: 2700, eta: 0.77, rpm: 2700, sfc: 0.000078, windmill: 0.32, windN: 6, drag: 0.23, disc: 2.63, queue: 0.5, p: [0, 0, -1.9] }], torque: 0.18, swirl: 0.2, pfactor: 0.2,
     gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.3], [0, 0.95, 0]],
     vr: 54, v2: 70, vref: 65, vy: 84, cruise: 135, vmo: 166, vs0: 51, vs1: 57, ceil: 14700, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
@@ -26,7 +26,7 @@ export const PLANES = {
     empty: 2100, payload: 350, fuel: 887, Imass: 2900, I: inertia(2900, 12.83, 10.74, 0.25, 0.38, 0.4),
     S: 18, b: 12.83, c: 1.51, L: 10.74, CL0: 0.3, CLa: 5.1, CLmax: 1.55, CD0: 0.018, k: 0.07, Cm0: 0.05, Mcr: 0.62, gearCD: 0.022, vlo: [178, 150], vle: 178,
     flaps: [{ n: 'UP', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 266 }, { n: 'T/O', CL: 0.3, CLm: 0.3, CD: 0.015, Cm: -0.03, v: 178 }, { n: 'LDG', CL: 0.8, CLm: 0.95, CD: 0.06, Cm: -0.07, v: 122 }],
-    engines: [{ type: 'turboprop', P: 634e3, Ts: 13500, eta: 0.8, flat: 2.6, rpm: 2000, sfc: 0.000088, windmill: 0.6, drag: 0.12, p: [0, 0, -3.6] }], torque: 0.25, pfactor: 0.3,
+    engines: [{ type: 'turboprop', P: 634e3, Ts: 13500, eta: 0.8, flat: 2.6, rpm: 2000, sfc: 0.000088, windmill: 0.6, drag: 0.12, disc: 4.19, queue: 0.35, p: [0, 0, -3.6] }], torque: 0.25, swirl: 0.25, pfactor: 0.3,
     Cma: -1.05, Cmq: -18, gear: gearSet(0, -1.45, -2.4, 1.95, -1.45, 0.5, 8, 6, 25), maxSink: 4.5, gBreak: 6,
     hull: [[-6.3, 0.35, 0.3, 'w'], [6.3, 0.35, 0.3, 'w'], [0, -0.1, 6, 't'], [0, -0.75, -2.5], [0, 1.2, 0]],
     vr: 85, v2: 110, vref: 85, vy: 124, cruise: 230, vmo: 266, vs0: 65, vs1: 81, ceil: 31000, toFlap: 1, toTrim: 0.05, cruiseAlt: 24000, glass: 'g3000', autobrake: false,
@@ -38,18 +38,18 @@ export const PLANES = {
     slat1: { CL: 0.02, CLm: 0.5, CD: 0.006, Cm: -0.01, v: 230, ret: 210 },
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 350 }, { n: '1+F', CL: 0.22, CLm: 0.65, CD: 0.01, Cm: -0.03, v: 215 }, { n: '2', CL: 0.4, CLm: 0.95, CD: 0.018, Cm: -0.05, v: 200 }, { n: '3', CL: 0.58, CLm: 1.12, CD: 0.026, Cm: -0.07, v: 185 }, { n: 'FULL', CL: 0.8, CLm: 1.3, CD: 0.044, Cm: -0.09, v: 177 }],
     engines: [-5.75, 5.75].map(x => ({ type: 'jet', T: 120600, spool: 1.3, idle: 0.045, lapse: 0.82, kM: 0.74, kM2: 0.36, sfc: 0.0139, drag: 0.35, p: [x, -1.6, -3.2] })), cgY: -0.4,
-    fbw: { gMax: 2.5, gMin: -1, aMax: 15, pMax: 15, bankMax: 67 }, gear: gearSet(0, -3.35, -11.2, 3.79, -3.35, 1.44, 5.5, 4.5, 70), maxSink: 4.3, gBreak: 4.5,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 15, pMax: 15, bankMax: 67, flare: true }, gear: gearSet(0, -3.35, -11.2, 3.79, -3.35, 1.44, 5.5, 4.5, 70), maxSink: 4.3, gBreak: 4.5,
     hull: [[-17.6, 1.1, 4, 'w'], [17.6, 1.1, 4, 'w'], [0, -0.6, 14.5, 't'], [0, -1.9, -12], [-5.75, -2.75, -3, 'w'], [5.75, -2.75, -3, 'w'], [0, -2, 2]],
     vr: 138, v2: 143, vref: 136, vy: 250, cruise: 290, mCruise: 0.78, vmo: 350, mmo: 0.82, vs0: 108, vs1: 160, ceil: 39800, toFlap: 1, cruiseAlt: 34000, glass: 'airbus', ils: true, autoland: true, autobrake: true, callouts: true,
   },
   rafale: {
     ...base, ...light, id: 'rafale', name: 'Dassault Rafale C', short: 'Rafale', cat: 'Avion de chasse', from: 'Chasseur biréacteur delta-canard, assemblé à Mérignac. Postcombustion et vol supersonique.',
     empty: 10000, payload: 600, fuel: 4700, Imass: 13500, I: inertia(13500, 10.9, 15.27, 0.22, 0.38, 0.4),
-    S: 45.7, b: 10.9, c: 5.3, L: 15.27, CL0: 0.03, CLa: 3.0, CLmax: 1.5, CD0: 0.0185, k: 0.155, Cm0: 0.0, Mcr: 0.9, supersonic: true, wave: 0.037, gearCD: 0.02, gearT: [6, 6], vlo: [250, 300], vle: 300, spoilCD: 0.06, flapT: 1.5, servo: 6, stallK: 25, wingDrop: 0.01,
+    S: 45.7, b: 10.9, c: 5.3, L: 15.27, CL0: 0.03, CLa: 3.15, CLmax: 1.5, CD0: 0.0185, k: 0.155, Cm0: 0.0, Mcr: 0.9, supersonic: true, wave: 0.037, gearCD: 0.02, gearT: [6, 6], vlo: [250, 300], vle: 300, spoilCD: 0.06, flapT: 1.5, servo: 6, frein: 0.8, stallK: 25, wingDrop: 0.01,
     Cma: -0.12, Cmq: -2.4, Cmde: 0.24, CLde: 0.1, Clp: -0.28, Clda: 0.05, Cnb: 0.13, Cnr: -0.25, Clb: -0.09,
-    flaps: [{ n: 'AUTO', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 750 }, { n: 'APP', CL: 0.12, CLm: 0.1, CD: 0.02, Cm: 0, v: 250 }],
-    engines: [-0.6, 0.6].map(x => ({ type: 'jet', T: 50000, ab: 25000, spool: 0.65, idle: 0.05, lapse: 0.72, kM: 0.15, kM2: 0.3, sfc: 0.022, sfcAb: 0.09, drag: 0.1, p: [x, 0, 6.5] })),
-    fbw: { gMax: 9, gMin: -3, aMax: 29, pMax: 240, bankMax: 180 }, gear: gearSet(0, -1.75, -3.95, 1.35, -1.75, 0.95, 7, 6, 45), maxSink: 6.5, gBreak: 13,
+    flaps: [{ n: 'AUTO', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 750 }, { n: 'APP', CL: 0.32, CLm: 0.2, CD: 0.02, Cm: 0, v: 250 }],
+    engines: [-0.6, 0.6].map(x => ({ type: 'jet', T: 50000, ab: 25000, spool: 0.65, idle: 0.05, lapse: 0.72, kM: 0, kM2: 0.18, sfc: 0.022, sfcAb: 0.09, drag: 0.1, p: [x, 0, 6.5] })),
+    fbw: { gMax: 9, gMin: -3, aMax: 29, pMax: 255, bankMax: 180 }, gear: gearSet(0, -1.75, -3.95, 1.35, -1.75, 0.95, 7, 6, 45), maxSink: 6.5, gBreak: 13,
     hull: [[-5.3, 0, 3.4, 'w'], [5.3, 0, 3.4, 'w'], [0, -0.7, 7, 't'], [0, -0.7, -6], [0, 1.6, -1]],
     vr: 125, v2: 150, vref: 128, vy: 350, cruise: 420, mCruise: 0.9, vmo: 750, mmo: 1.8, vs0: 100, vs1: 110, ceil: 50000, toFlap: 0, cruiseAlt: 25000, glass: 'fighter', ils: true, autobrake: false,
   },
@@ -70,7 +70,7 @@ export const PLANES = {
     slat1: { CL: 0.02, CLm: 0.42, CD: 0.005, Cm: -0.01, v: 255, ret: 210, ext: 203 },
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 340 }, { n: '1+F', CL: 0.2, CLm: 0.55, CD: 0.009, Cm: -0.03, v: 220 }, { n: '2', CL: 0.34, CLm: 0.8, CD: 0.017, Cm: -0.05, v: 212 }, { n: '3', CL: 0.45, CLm: 0.95, CD: 0.024, Cm: -0.07, v: 195 }, { n: 'FULL', CL: 0.64, CLm: 1.02, CD: 0.042, Cm: -0.09, v: 186 }],
     engines: [-10.5, 10.5].map(x => ({ type: 'jet', T: 374500, spool: 1.5, idle: 0.04, lapse: 0.72, kM: 0.86, kM2: 0.46, sfc: 0.0134, drag: 0.35, p: [x, -2.3, -6.5] })), cgY: -0.6,
-    fbw: { gMax: 2.5, gMin: -1, aMax: 14, pMax: 15, bankMax: 66 }, gear: gearSet(0, -5.1, -26.07, 5.3, -5.1, 2.6, 4, 3.6, 70), maxSink: 4.3, gBreak: 4.5,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 14, pMax: 15, bankMax: 66, flare: true }, gear: gearSet(0, -5.1, -26.07, 5.3, -5.1, 2.6, 4, 3.6, 70), maxSink: 4.3, gBreak: 4.5,
     hull: [[-32, 2.5, 9, 'w'], [32, 2.5, 9, 'w'], [0, -0.3, 27, 't'], [0, -2.4, -26], [-10.5, -4.1, -6, 'w'], [10.5, -4.1, -6, 'w'], [0, -2.8, 2]],
     vr: 140, v2: 147, vref: 138, vy: 270, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true,
   },
