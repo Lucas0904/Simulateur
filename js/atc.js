@@ -381,7 +381,9 @@ export class Atc {
   // ---------- surveillance du pilote ----------
   tenir(k, faux, dt, delai) { this.av[k] = faux ? (this.av[k] || 0) + dt : 0; if (this.av[k] > delai) { this.av[k] = -30; return true; } return false; }
   surveille(dt, air, q) {
-    const a = this.a, f = a.f, d = f.d, c = this.cl, alt = d.alt / FT, gs = d.gs / KT, ctl = this.u && !['auto', 'afis'].includes(this.u.role); if (!ctl || this.urg) return;
+    const a = this.a, f = a.f, d = f.d, c = this.cl, alt = d.alt / FT, gs = d.gs / KT, ctl = this.u && !['auto', 'afis'].includes(this.u.role);
+    if (this.av.sp && (!air || a.ap.gsCap || f.flapPos >= 2.5 || this.ph === 'finale')) { this.av.sp = 0; if (f.spoil === .5) f.spoil = 0; } // jamais d'aérofreins oubliés en finale
+    if (!ctl || this.urg) return;
     if (!air) { // au sol
       if (q && !this.enAir && gs > 45 && this.ph === 'aligne' && !c.decolle && f.in.thr > .4 && this.une('stop', 60)) { this.fautif('decollage', 'Décollage sans autorisation'); this.ctl(["{i}, stoppez immédiatement, je répète, stoppez immédiatement", '{i}, stop immediately, I say again, stop immediately'], ['nous stoppons', 'stopping'], null, { vite: 1 }); }
       if (q && ['roulage', 'attente'].includes(this.ph) && !c.aligne && c.traverse === undefined | c.traverse === null && this.une('incur', 60)) { this.fautif('incursion', 'Entrée sur une piste sans autorisation'); this.ctl(["{i}, vous êtes entré sur la piste sans autorisation, maintenez position", '{i}, you have entered the runway without clearance, hold position'], ['nous maintenons, désolés', 'holding, sorry'], null, { vite: 1 }); } return;
