@@ -19,7 +19,7 @@ export class Flight {
     this.flap = 0; this.flapPos = 0; this.flapF = 1; this.lastFlap = 0; this.slats = false; // flapF : volets du cran 1 (0 = becs seuls, 1 = 1+F)
     this.gear = 1; this.gearPos = 1;
     this.spoil = 0; this.spoilPos = 0; this.armed = false;
-    this.park = true; this.trim = 0; this.reverse = 0; this.ab = 0;
+    this.park = true; this.trim = 0; this.reverse = 0; this.abC = 0; this.abR = 0; // postcombustion demandée, puis réelle
     this.eng = spec.engines.map(() => ({ n: 0.0, on: true, T: 0, fail: false, r: 1, dem: 0 }));
     this.fuel = spec.fuel * (spec.fuel0 || 0.5);
     this.sf = { e: 0, a: 0, r: 0 };   // gouvernes réelles (-1..1)
@@ -139,6 +139,9 @@ export class Flight {
     const lapse = Math.pow(sig, e.lapse) * (1 - e.kM * M + e.kM2 * M * M);
     return e.T * lapse * (e.idle + (1 - e.idle) * Math.pow(n, 1.35)) * (1 - 0.35 * Math.min(1, M) * (n < 0.05 ? 1 : 0)) + (e.ab || 0) * this.ab * Math.pow(sig, 0.75) * (1 + 0.9 * Math.min(1, M));
   }
+
+  get ab() { return this.abR; }
+  set ab(v) { this.abC = v; }
 
   derive() {
     const d = this.d || (this.d = { tas: 0, cas: 0, mach: 0, alpha: 0, beta: 0, dV: 0, wind: 0, as: 15 });
@@ -306,6 +309,7 @@ export class Flight {
 
     // --- moteurs
     let flow = 0, sfl = 0;
+    { const pret = this.abC > 0 && this.fuel > 0 && this.eng.some(e => e.on && !e.fail && e.n > .9); this.abR += clamp((pret ? this.abC : 0) - this.abR, -dt * 2.5, dt * .55); } // la postcombustion s'allume quand le moteur est au plein gaz sec, et monte en 2 s
     this.eng.forEach((en, k) => {
       const E = s.engines[k];
       if (en.dem) { en.dem += dt / (E.type === 'jet' ? 24 : E.type === 'turboprop' ? 18 : 2.2); en.r = Math.min(1, en.dem); if (en.dem >= 1) { en.on = true; en.n = 0; en.dem = 0; } } else if (en.on && this.fuel > 0) en.r = 1; else en.r *= Math.exp(-dt / (E.type === 'piston' ? .7 : 7)); // r : rotation, 1 au ralenti
