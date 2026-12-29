@@ -8,7 +8,7 @@ import { SHADE, SHADEF } from './scenery.js';
 import { Flotte, LIGNES, seuil } from './flotte.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp, smooth, wrap180, wrap360, scaleAt } from './geo.js';
 
-const TAILLE = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], LIV = { a320: ['fs', 'hex', 'nor', 'cor'], a350: ['fs', 'hex', 'nor', 'cor'], falcon8x: ['a'], tbm930: ['a'], dr400: ['a', 'b', 'c'] };
+export const TAILLE = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], LIV = { a320: ['fs', 'hex', 'nor', 'cor'], a350: ['fs', 'hex', 'nor', 'cor'], falcon8x: ['a'], tbm930: ['a'], dr400: ['a', 'b', 'c'] };
 const CIE = { fs: ['FSM', 'France Sim'], hex: ['HXV', 'Hexavol'], nor: ['NDT', 'Nordet'], cor: ['CRL', 'Coralline'] };
 const ROLES = { // configurations habituelles des grands terrains parisiens, vent d'ouest puis vent d'est
   LFPG: [{ arr: ['26L', '27R'], dep: ['26R', '27L'] }, { arr: ['08R', '09L'], dep: ['08L', '09R'] }], LFPO: [{ arr: ['25'], dep: ['24'] }, { arr: ['06'], dep: ['07'] }],

@@ -33,7 +33,10 @@ export class Kit {
   mat(c, r = .75, m = .02, o = {}) {
     const { grain: g, relief = .5, ...x } = o, M = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...x }); if (g) { M.normalMap = gr(g); M.normalScale.set(relief, relief); } this.mats.push(M);
     M.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = 'uniform mat4 uCI; varying vec3 vCk; varying vec3 vCn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vCk = (uCI * modelMatrix * vec4(transformed, 1.)).xyz; vCn = mat3(uCI) * mat3(modelMatrix) * objectNormal;');
-      s.fragmentShader = 'uniform vec4 uAO; varying vec3 vCk; varying vec3 vCn;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `
+      s.fragmentShader = 'uniform vec4 uAO; varying vec3 vCk; varying vec3 vCn;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_EMISSIVEMAP
+          totalEmissiveRadiance *= mix(.16, 1., smoothstep(.42, .75, dot(emissiveColor.rgb, vec3(.3, .6, .1))) + step(.3, max(emissiveColor.r, emissiveColor.g) - emissiveColor.b)); // seules les gravures brillent, pas la plaque
+        #endif`).replace('#include <aomap_fragment>', `
         { vec3 n = normalize(vCn) * faceDirection; float h = smoothstep(uAO.x, uAO.y, vCk.y), a = mix(.6, 1., h * h); // la lumière vient des vitres
           float sous = smoothstep(uAO.z - .5, uAO.z + .05, vCk.z) * (1. - smoothstep(uAO.w - .06, uAO.w, vCk.y)); a *= mix(1., .72, sous * (1. - h * .6)) * mix(.78, 1., n.y * .5 + .5);
           reflectedLight.indirectDiffuse *= a * 4.6; reflectedLight.indirectSpecular *= a * 1.6; }`); }; M.customProgramCacheKey = () => 'cabine'; return M;
