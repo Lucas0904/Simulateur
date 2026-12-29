@@ -206,6 +206,7 @@ export function gpsMap(c, w, h, S) { // GPS monochrome type GPSMAP 196
   const pl = S.ap.plan.slice(S.ap.wp); if (pl.length) { const Q = S.ap.tr.courbe(); c.beginPath(); [...Q.a, ...Q.b].forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...P(...p))); c.strokeStyle = k; c.lineWidth = 5; c.stroke(); } c.restore(); Pg(c, [cx, cy - 20, cx + 5, cy - 6, cx + 20, cy + 3, cx + 5, cy + 3, cx + 7, cy + 13, cx - 7, cy + 13, cx - 5, cy + 3, cx - 20, cy + 3, cx - 5, cy - 6], k);
   c.fillStyle = bg; c.fillRect(0, 0, w, 74); c.fillStyle = k; c.fillRect(0, 72, w, 3); const cell = (x, t, v) => { F(c, 15, 600, AR); T(c, t, x, 14, k); F(c, 34, 700, AR); T(c, v, x, 47, k); }; cell(w * .17, 'VITESSE kt', Math.round(S.gs)); cell(w * .5, 'ROUTE', p3(S.trk) + '°'); const n = pl[0]; cell(w * .83, n ? n.id : 'DIST NM', n ? (between(f.x, f.y, n.x, n.y).d / NM).toFixed(1) : '--'); F(c, 15, 600, AR); T(c, (S.ndRange || 20) + ' NM', w - 40, h - 16, k); }
 export function mcdu(c, w, h, S) { if (S.fms && S.fms.ok) return ecranFms(c, w, h, S.fms); c.fillStyle = '#020403'; c.fillRect(0, 0, w, h); }
+mcdu.ms = 400; mcdu.cle = S => { const q = S.fms, y = S.f && S.f.sys; return q && q.ok ? [y ? y.niv : 2, y && y.ecr > 0 ? Math.random() : 0, q.sp, q.msg, q.alim ? JSON.stringify(q.rend().l) + q.rend().t : ''].join('|') : 'vide'; }; // redessiné seulement quand la page change
 export function mfdFms(c, w, h, S) { if (S.fms && S.fms.ok) ecranFms(c, w, h, S.fms, 1); else mfdPlan(c, w, h, S); }
 
 // Écrans 15 pouces de l'A350 : deux pages côte à côte.
