@@ -6,6 +6,7 @@ import { dalle } from './cabine-kit.js';
 import { decoupe } from './champ.js';
 import { cadence } from './cadence.js';
 import { PANNEAUX, Plafonnier } from './plafonnier.js';
+import { manettes } from './manettes.js';
 
 const lcd = v => Object.assign((c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }, { cle: S => [S.f && S.f.sys ? S.f.sys.niv + '/' + (S.f.sys.ecr > 0) + '/' + (S.f.sys.ecr < 22) : '', ...v(S)].join() }); // fenêtres du FCU
 const a350ND = I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot);
@@ -60,6 +61,7 @@ export class FGAircraft {
   constructor(spec, D) {
     this.s = spec; this.d = FG[spec.id]; this.fg = true; this.root = new THREE.Group(); this.body = new THREE.Group(); this.body.position.set(...this.d.off); this.body.scale.setScalar(this.d.scale || 1); this.root.add(this.body); this.dyn = new Map(); this.P = {}; this.acc = {}; this.em = []; this.size = Math.max(spec.b, spec.L) * 1.15;
     this.eye = new THREE.Vector3(...this.d.eye); this.pitch0 = this.d.pitch * RAD; this.fov = this.d.fov; this.glass = []; this.night = 0; this.scr = []; this.inn = []; this.out = [];
+    const blocs = [];
     for (const p of D.j.parts) {
       if ((p.name || [])[0] === 'fuel-valve-ccw') continue; // zone de clic du modèle d'origine, carré blanc sur le sélecteur
       const g = new THREE.BufferGeometry(), at = (T, o, n, s, norm) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(D.bin, o, n * s), s), s === 4 ? 3 : 2, 0, norm);
@@ -71,7 +73,7 @@ export class FGAircraft {
       const o = new THREE.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = !glass; o.name = p.name.join(); o.frustumCulled = false; if (glass) { o.renderOrder = 20; this.glass.push(o); }
       // positions quantifiées : échelle et décalage dans la matrice
       o.matrixAutoUpdate = false; const base = new THREE.Matrix4().makeScale(...p.sz).setPosition(...p.lo); o.userData = { base, map }; o.matrix.copy(base); fixNormals(m, p.sz, glass ? 0 : p.in && !this.d.ext ? 1 : /^inst|^interior-inst/.test(p.tex || '') ? 1 : /^interior/.test(p.tex || '') ? 2 : 0, this.uRE || (this.uRE = { value: new THREE.Vector4(...(this.d.retro || [1, .84, .64]), 0) }));
-      const ops = (p.ops || []).filter(o => o.t !== 'mat'); if (ops.length) { const k = JSON.stringify(ops); if (!this.dyn.has(k)) this.dyn.set(k, { ops, list: [] }); this.dyn.get(k).list.push(o); }
+      if (p.in && !(p.ops || []).length) blocs.push({ p, g }); const ops = (p.ops || []).filter(o => o.t !== 'mat'); if (p.name[0] === 'ParkBrk') ops.push({ t: 'rotate', p: 'controls/cockpit/park-brk-rotate', a: [0, .99, .14], c: [.0149, .6, -16.2535], f: -90, o: 0 }); if (ops.length) { const k = JSON.stringify(ops); if (!this.dyn.has(k)) this.dyn.set(k, { ops, list: [] }); this.dyn.get(k).list.push(o); }
       const draw = this.d.screens && this.d.screens[p.name[0]]; if (draw) this.screen(o, draw), this.scr[this.scr.length - 1].nom = p.name[0]; const bouts = p.in && !draw && !glass && !ops.length && !this.d.prop.includes(p.name[0]) ? decoupe(o) : [o]; (p.in ? this.inn : this.out).push(...bouts);
       if (p.em) this.em.push({ m, e: p.em }); if (this.d.prop.includes(p.name[0])) (this.props = this.props || []).push(o), o.userData.tourne = 1; this.body.add(...bouts);
     }
@@ -84,6 +86,7 @@ export class FGAircraft {
     }
     this.txt = (D.j.texts || []).map(x => { // afficheurs à segments
       const cv = document.createElement('canvas'); cv.width = 192; cv.height = 40; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const h = x.s * 1.45, w = h * 4.8, V = a => new THREE.Vector3(...a), u = V(x.u), v = V(x.v), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })), n = u.clone().cross(v); m.matrixAutoUpdate = false; m.matrix.makeBasis(u, v, n).setPosition(V(x.o).addScaledVector(n, .0012).addScaledVector(u, x.al === 'right' ? -w / 2 : x.al === 'left' ? w / 2 : 0)); this.body.add(m); this.inn.push(m); return { n: x.name, al: x.al, c: cv.getContext('2d'), t, m, v: null }; });
+    this.man = manettes(spec.id, D, blocs);
     if (PANNEAUX[spec.id]) { this.plaf = new Plafonnier(spec.id); this.body.add(this.plaf.root); this.inn.push(this.plaf.root); if (spec.id === 'a350') for (const o of this.inn) if (/^Cube\.002,/.test(o.name) && o.material && !o.material.map) o.material.color.set(0x59626b); }
     this.ab = (this.d.ab || []).map(p => { // flammes de postcombustion : cœur clair et enveloppe orangée
       const g = new THREE.Group(); for (const [r, l, c, o] of [[.3, 4.2, 0xff6a20, .28], [.21, 2.8, 0xffb070, .32], [.12, 1.7, 0xcfe0ff, .4]]) { const q = new THREE.CylinderGeometry(.05, r, l, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), z = q.attributes.position; q.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: z.count * 3 }, (_, i) => (1 - z.getZ(i / 3 | 0) / l) ** 1.6), 3)); const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); g.add(m); } g.position.set(...p); g.visible = false; this.root.add(g); return g; });
@@ -93,7 +96,7 @@ export class FGAircraft {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; o.material = dalle(t, { side: o.material.side }); o.castShadow = o.receiveShadow = false; this.scr.push({ cv, c: cv.getContext('2d'), t, draw, m: o });
   }
   update(f, S, dt, t, night) {
-    if (this.plaf && this.isIn) this.plaf.update(f, night);
+    if (this.plaf && this.isIn) this.plaf.update(f, night); if (this.man && this.isIn) this.man.update(f, S, dt);
     this.d.props(this.P, f, S, dt, this); const P = this.P, A = this.A || (this.A = new THREE.Matrix4()), M = this.M || (this.M = new THREE.Matrix4()), ax = this.ax || (this.ax = new THREE.Vector3()), T = this.T || (this.T = new THREE.Matrix4());
     for (const [k, g] of this.dyn) { if (this.d.noOut && (this.isIn ? this.inn : this.out).indexOf(g.list[0]) < 0) continue;
       M.identity(); let vis = true, tm = null;
@@ -155,7 +158,7 @@ function a320Props(P, f, S, dt) {
   for (const i of [0, 1, 2]) { P[`gear/gear[${i}]/position-norm`] = gp; slew(P, `gear/gear[${i}]/compression-norm`, f.onGround ? .3 : 0, dt * 6); P[`gear/gear[${i}]/rollspeed-ms`] = f.onGround ? d.gs : 0; } for (const k of ['left', 'right']) slew(P, 'systems/hydraulic/gear/door-' + k, mv, dt * 1.4); slew(P, 'systems/hydraulic/gear/door-nose', gp > .05 ? 1 : 0, dt * 1.4);
   const sp = f.spoilPos, a = f.sf.a, ro = f.onGround ? 0 : 5 * Math.min(1, f.flapPos); P[G + '[1]'] = f.onGround ? clamp(f.in.yaw || 0, -1, 1) * clamp(1 - d.gs / 40, .06, 1) : 0; P[G + '[4]'] = P[G + '[5]'] = -f.sf.e * 22; P[G + '[6]'] = clamp(a * 22 + ro, -25, 25); P[G + '[7]'] = clamp(-a * 22 + ro, -25, 25); P[G + '[8]'] = f.sf.r * 22; P[G + '[9]'] = -(f.trim || 0) * 5; slew(P, G + '[11]', [0, .667, .815, .815, 1][f.flap] ?? 1, dt * .5); const n = f.flapPos, i = Math.min(3, Math.floor(n)), F = [0, .25 * (f.flapF ?? 1), .375, .5, 1]; P[G + '[12]'] = lerp(F[i], F[i + 1], n - i);
   for (const k of [1, 2, 3, 4, 5]) for (const q of ['l', 'r']) { const rl = k > 1 ? Math.max(0, (q === 'l' ? -a : a) - .15) * 25 : 0; P[`systems/fcs/spoiler-${q}${k}/final-deg`] = Math.min(50, sp * (f.onGround ? 50 : k === 1 || k === 5 ? 0 : 30) + rl); }
-  const c = 'controls/cockpit/'; P[c + 'elevator-sidestick-capt'] = -clamp(f.in.pitch || 0, -1, 1); P[c + 'aileron-sidestick-capt'] = -clamp(f.in.roll || 0, -1, 1); P[c + 'elevator-sidestick-fo'] = P[c + 'aileron-sidestick-fo'] = 0; P[c + 'rudder-pedal'] = clamp(f.sf.r, -1, 1); slew(P, c + 'flaps-lever-rotate', f.flap, dt * 5); slew(P, c + 'spoilers-lever-rotate', f.spoil, dt * 5); slew(P, c + 'gear-lever', f.gear ? 2 : 1, dt * 5); P[c + 'park-brk-translate-pos'] = 0; P['instrumentation/ddrmi/heading'] = d.hdg;
+  const c = 'controls/cockpit/'; P[c + 'elevator-sidestick-capt'] = -clamp(f.in.pitch || 0, -1, 1); P[c + 'aileron-sidestick-capt'] = -clamp(f.in.roll || 0, -1, 1); P[c + 'elevator-sidestick-fo'] = P[c + 'aileron-sidestick-fo'] = 0; P[c + 'rudder-pedal'] = clamp(f.sf.r, -1, 1); slew(P, c + 'flaps-lever-rotate', f.flap, dt * 5); slew(P, c + 'spoilers-lever-rotate', f.spoil, dt * 5); slew(P, c + 'gear-lever', f.gear ? 2 : 1, dt * 5); slew(P, c + 'park-brk-rotate', f.park ? 1 : 0, dt * 7); { const r = P[c + 'park-brk-rotate']; P[c + 'park-brk-translate-pos'] = .04 * r * (1 - r); } P['instrumentation/ddrmi/heading'] = d.hdg;
 }
 function a350Props(P, f, S, dt) {
   const d = f.d, G = 'sim/multiplay/generic/float', gp = f.gearPos, gd = f.onGround, c = 'controls/'; f.eng.forEach((e, i) => { const on = e.on && f.fuel > 0; P[`engines/engine[${i}]/n1`] = on ? 19.5 + e.n ** .8 * 79 : Math.max(Math.min(12, d.tas * .08), 19.5 * e.r); slew(P, `engines/engine[${i}]/reverser-pos-norm`, f.reverse ? 1 : 0, dt); P[c + `engines/engine[${i}]/throttle`] = f.reverse ? 0 : f.in.thr; slew(P, c + `engines/engine[${i}]/reverser`, f.reverse ? 1 : 0, dt * 6); });

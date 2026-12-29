@@ -1,11 +1,12 @@
 // Toucher un écran de la cabine l'ouvre en grand, toucher l'image le referme. Le vol continue et les commandes restent libres.
 import * as THREE from '../vendor/three.module.min.js';
+import { ECHELLES } from './manettes.js';
 
-const RC = new THREE.Raycaster(), P = new THREE.Vector2(), ECH = [5, 10, 20, 40, 80];
+const RC = new THREE.Raycaster(), P = new THREE.Vector2();
 export class EcranGrand {
   constructor(app) {
     this.a = app; this.s = null; this.n = 0; const b = this.b = document.createElement('div'); b.id = 'grand'; b.hidden = true; b.innerHTML = '<canvas aria-label="Écran de bord agrandi"></canvas><div><button data-e="-1" aria-label="Carte plus près">Échelle −</button><button data-e="1" aria-label="Carte plus loin">Échelle +</button><button data-e="x">Fermer</button></div>'; this.cv = b.firstChild; this.c = this.cv.getContext('2d'); document.getElementById('fly').append(b);
-    b.addEventListener('click', e => { const q = e.target.closest('button'); if (q && q.dataset.e !== 'x') { const S = app.S, i = ECH.indexOf(S.ndRange); S.ndRange = ECH[Math.max(0, Math.min(4, (i < 0 ? 2 : i) + +q.dataset.e))]; return; } this.ferme(); });
+    b.addEventListener('click', e => { const q = e.target.closest('button'); if (q && q.dataset.e !== 'x') { const S = app.S, E = ECHELLES(app.f.s.id), i = E.indexOf(S.ndRange); S.ndRange = E[Math.max(0, Math.min(E.length - 1, (i < 0 ? 1 : i) + +q.dataset.e))]; return; } this.ferme(); });
   }
   liste() { const a = this.a; return a.cock && a.cock.screens || a.model && a.model.scr || []; }
   sous(x, y) { // écran de la cabine sous le doigt

@@ -44,6 +44,8 @@ Quatre modes en un appui, dans le panneau « Radio » et dans l'onglet Réglages
 
 ## Nice
 
+La piste 04 reste en service avec un vent arrière qui peut dépasser 5 kt : d'après l'[IFALPA (25SAB01)](https://ifalpa.org/media/4284/25sab01-operations-at-nice-airport.pdf), le contrôle l'accepte régulièrement pour donner la priorité aux 04. La limite de 15 kt retenue ici est une estimation.
+
 Le contrôle fait arriver sur la 04L et partir de la 04R tant que le vent arrière reste sous 15 kt : dans l'axe des 22, le relief est trop proche pour une arrivée en ligne droite. Le seuil de 15 kt et ce choix de pistes sont une simplification du simulateur, pas une règle publiée.
 
 ## Trafic et joueur au roulage

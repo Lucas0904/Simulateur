@@ -5,7 +5,8 @@ import { clamp, lerp, RAD, DEG, scaleAt, offset, between } from './geo.js';
 
 export const VIEWS = { cockpit: 'Cabine', poursuite: 'Arrière', libre: 'Libre', aile: 'Passager', derive: 'Dérive', train: 'Train', tour: 'Tour', passage: 'Passage', cine: 'Cinéma' };
 export const PLAF = { a320: { x: .47, y: -.2, e: 1.42, z: .82 }, a350: { x: .533, y: -.2, e: 1.24, z: .85 } }, PLAFT = { a320: { x: .47, y: -.2, e: 1.41, z: .95 }, a350: { x: .533, y: -.2, e: 1.24, z: .93 } };
-export const POSES = { face: 'Face', planche: 'Instruments', plafonnier: 'Plafonnier', gauche: 'Gauche', droite: 'Droite', copilote: 'Copilote', piste: 'Suivre la piste' };
+export const PYL = { a320: { x: .47, e: -.95, z: 1.05 }, a350: { x: .533, e: -.95, z: 1.05 } }; // leviers moteurs, freins, volets : au-dessus du pylône central
+export const POSES = { face: 'Face', planche: 'Instruments', plafonnier: 'Plafonnier', pylone: 'Pylône central', gauche: 'Gauche', droite: 'Droite', copilote: 'Copilote', piste: 'Suivre la piste' };
 const ZERO = { a: 0, e: 0, z: 1, x: 0, y: 0 };               // angles, zoom, décalages
 const LIM = { cockpit: [2.7, 1.2, .6, 4], poursuite: [1e9, 1.5, .4, 8], libre: [1e9, 1.5, .4, 8], aile: [2.6, 1.1, .7, 5], derive: [2.8, 1.2, .6, 5], train: [2.8, 1.2, .6, 5], tour: [0, 0, .3, 6], passage: [0, 0, .3, 6], cine: [1e9, 1.5, .4, 8] };
 const ORBIT = { poursuite: 1, libre: 1, cine: 1 }, wrapPi = v => Math.atan2(Math.sin(v), Math.cos(v));
@@ -24,7 +25,7 @@ export class Cameras {
 
   setPose(p) {
     if (this.view !== 'cockpit') this.set('cockpit'); this.v.a = this.v.e = 0; this.pose = p;
-    const eye = this.app.cock.eye, P = { planche: { e: -.2, z: 1.55 }, gauche: { a: 1.35 }, droite: { a: -1.35 }, copilote: { x: -2 * eye.x }, plafonnier: (this.app.tel ? PLAFT : PLAF)[this.app.f.s.id] }[p];
+    const eye = this.app.cock.eye, P = { planche: { e: -.2, z: 1.55 }, gauche: { a: 1.35 }, droite: { a: -1.35 }, copilote: { x: -2 * eye.x }, plafonnier: (this.app.tel ? PLAFT : PLAF)[this.app.f.s.id], pylone: PYL[this.app.f.s.id] }[p];
     this.st.cockpit = { ...ZERO, ...P };
   }
 
