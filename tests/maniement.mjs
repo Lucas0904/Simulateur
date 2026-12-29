@@ -12,7 +12,7 @@ const T = {
   rafale() {
     { const f = air('rafale', 15000, 1500, 125, 1, 1, -3); ok("incidence d'approche à 125 kt, 15 t", f.d.alpha, 15, 17.5, '°'); }
     for (const v of [350, 450]) { const f = air('rafale', 14000, 8000, v); f.in.roll = 1; let m = 0; for (let t = 0; t < 1.5; t += dt) { f.step(dt); m = Math.abs(f.om.z) * 57.3; } ok(`roulis à ${v} kt`, m, 255, 285, '°/s'); }
-    { const f = air('rafale', 12400, 5000, 200); f.in.thr = 1; f.ab = 1; let t = 0, a = 0; for (; t < 60 && f.d.cas < 500; t += dt) { f.in.pitch = Math.max(-1, Math.min(1, -f.d.vs * .03)); f.step(dt); if (f.d.cas < 205) a = t; } ok('accélération de 200 à 500 kt à 5 000 ft', 295 / (t - a), 20, 34, 'kt/s'); }
+    { const f = air('rafale', 12400, 5000, 200); f.in.thr = 1; f.ab = 1; let t = 0, a = 0; { const g = air('rafale', 12400, 5000, 200); g.eng.forEach(e => e.n = 0); g.in.thr = 1; g.ab = 1; let q = 0; while (q < 9 && g.ab < .99) { g.step(dt); q += dt; } ok('du ralenti à la pleine postcombustion', q, 3.4, 4.6, 's'); } f.eng.forEach(e => e.n = 1); f.abR = 1; for (; t < 60 && f.d.cas < 500; t += dt) { f.in.pitch = Math.max(-1, Math.min(1, -f.d.vs * .03)); f.step(dt); if (f.d.cas < 205) a = t; } ok('accélération de 200 à 500 kt à 5 000 ft', 295 / (t - a), 20, 34, 'kt/s'); }
     { const q = decolle('rafale', 16100, 0, 125); ok('125 kt après le lâcher des freins, 16,1 t', q.tr, 7.5, 10, 's'); }
     ok('freinage maximal depuis 125 kt, 14 t', freine('rafale', 14000, 125, 1), 400, 560, 'm');
   },
