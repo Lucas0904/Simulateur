@@ -44,7 +44,7 @@ class Friend {
   // --- modèle 3D : détaillé de près, simple de loin, extérieur seulement
   build(app) {
     if (this.root) return; const s = PLANES[this.plane]; this.root = new THREE.Group(); this.f = new Flight(s, FLAT); this.f.park = false; this.S = { cas: 0, alt: 0, qnh: 1013, ap: { hdg: 0, alt: 0, spd: 0, vs: 0, plan: [], wp: 0 }, f: this.f };
-    this.far = new AircraftModel(s); this.mats = prepare(this.far.root, app); this.root.add(this.far.root);
+    this.far = new AircraftModel(s); this.mats = prepare(this.far.root, app); this.far.root.traverse(o => { o.castShadow = false; }); this.root.add(this.far.root);
   }
   async detail(app) {
     if (this.busy || this.fine || !FG[this.plane]) return; this.busy = 1; const id = this.plane, root = this.root;
@@ -52,7 +52,9 @@ class Friend {
       const D = await loadFG(id); if (this.root !== root) return; const m = new FGAircraft(PLANES[id], D); m.inside(false); if (m.d.noOut) for (const o of m.inn) m.body.remove(o);
       for (const s of [...m.scr, ...m.txt]) { const c = s.cv || s.c.canvas; c.width = c.height = 1; } // écrans de bord inutiles vus de dehors
       const T = app.models[id] && app.models[id].fg ? app.models[id] : null; if (T) for (const k of ['out', 'inn']) m[k].forEach((o, i) => { const t = T[k][i]; if (t && t.name === o.name) o.geometry = t.geometry; }); // même avion que le mien : même géométrie
-      this.mats.push(...prepare(m.root, app)); this.env = null; m.root.visible = false; root.add(m.root); this.fine = m;
+      this.mats.push(...prepare(m.root, app)); this.env = null; m.root.traverse(o => { o.castShadow = false; }); m.root.visible = false; root.add(m.root);
+      if (app.r.compileAsync && app.near.environment) { for (const x of this.mats) x.envMap = app.near.environment; m.root.visible = true; const w = app.r.compileAsync(m.root, app.cam, this.root.parent || app.world); m.root.visible = false; await Promise.race([w, new Promise(r => setTimeout(r, 4000))]).catch(() => { }); if (this.root !== root) return; } // matières préparées à l'avance : pas d'arrêt sur image quand l'ami arrive
+      this.fine = m;
     } catch (e) { setTimeout(() => { this.busy = 0; }, 20000); }
   }
   show(v) { if (this.root) this.root.visible = v; if (this.sh) this.sh.visible = v && this.sh.visible; }
@@ -67,7 +69,7 @@ class Friend {
     const F = (T.uni.uFog ? T.uni.uFog.value : 0) + (T.brume ? T.brume.local(Math.max(Y, cam.position.y)) : 0), clear = Math.exp(-dc * F), vis = dc < Math.min(size * 700, 24000) && clear > .02;
     if (vis) this.build(app); this.show(vis); if (vis) {
       if (this.env !== app.near.environment) { this.env = app.near.environment; for (const m of this.mats) m.envMap = this.env; }
-      if (dc < size * 45) this.detail(app); const fine = this.fine && dc < size * 50, M = fine ? this.fine : this.far; this.far.root.visible = !fine; if (this.fine) this.fine.root.visible = !!fine;
+      this.dc = dc; if (dc < size * 30) this.detail(app); const fine = this.fine && this.rang < 2 && dc < size * (this.vf ? 22 : 18), M = fine ? this.fine : this.far; this.vf = fine; this.far.root.visible = !fine; if (this.fine) this.fine.root.visible = !!fine;
       // devant mon avion en vue extérieure : il passe dans la scène proche, pour bien le cacher
       const near = app.view !== 'cockpit' && app.phase === 'fly' && dc < 800 && dc < Math.hypot(cam.position.x, cam.position.y - me.pos.y, cam.position.z) + size, S = near ? scenes.near : scenes.world; if (this.root.parent !== S) S.add(this.root); this.root.position.set(X, near ? Y - me.pos.y : Y, Z); this.root.quaternion.copy(p.q);
       const f = this.f, r = p.r, m = p.m, on = !!(r[FL] & 2); f.x = p.x; f.y = p.y; f.pos.y = p.h; f.q.copy(p.q); f.vel.copy(p.v); f.flapPos = m(13); f.flap = Math.round(f.flapPos); f.gearPos = m(14); f.gear = f.gearPos > .5 ? 1 : 0; f.spoilPos = f.spoil = m(15); f.sf.e = m(16); f.sf.a = m(17); f.sf.r = f.in.yaw = m(18); f.abR = m(AB); f.onGround = p.g; f.wheels = p.g ? 3 : 0; f.reverse = r[FL] & 8 ? 1 : 0; f.fuel = f.s.fuel / 2; f.time += dt; for (const e of f.eng) { e.n = m(12); e.on = on; e.r = on ? 1 : 0; } FLAT.h = p.gnd; f.derive(); f.d.cas = p.cas; f.d.tas = p.v.length();
@@ -164,7 +166,7 @@ export class Online {
   }
   frame(dt) { // une fois par image, caméras déjà placées
     if (!this.on) return; const a = this.app, now = performance.now(); if (this.st === 'ok' && this.F.size && a.phase === 'fly' && !a.pending && now - this.sent >= STEP - 4) { this.sent = now; if (!a.rep.on) this.der = pack(a, now); else if (this.der) { const q = this.der; q[0] = Math.round(now); q[9] = q[10] = q[11] = 0; q[FL] |= 4; } if (this.der) this.net.state(this.der); } // pendant un rembobinage, les amis me voient en pause là où j'étais
-    const S = this.scn || (this.scn = { world: a.world, near: a.near }); for (const f of this.F.values()) f.frame(a, dt, now, S);
+    const S = this.scn || (this.scn = { world: a.world, near: a.near }); { let i = 0; for (const f of [...this.F.values()].sort((p, q) => (p.dc ?? 1e9) - (q.dc ?? 1e9))) f.rang = i++; } /* seuls les deux plus proches sont détaillés */ for (const f of this.F.values()) f.frame(a, dt, now, S);
   }
   // avions des amis au sol, pour le trafic et le choix du poste
   sol() { const now = performance.now(); return this.on ? [...this.F.values()].filter(q => q.fly && q.plane && q.sample(now) && q.pos.h - q.pos.gnd < 1200).map(q => ({ x: q.pos.x, y: q.pos.y, q: q.pos.q, v: q.pos.v, agl: q.pos.h - q.pos.gnd, sol: q.pos.g, s: PLANES[q.plane] })) : []; }
