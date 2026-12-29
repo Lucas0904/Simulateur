@@ -2,7 +2,7 @@
 // au retour au premier plan et chaque minute. À l'accueil elle se recharge seule ; en vol un bouton le propose, sans rien couper.
 import { VERSION } from './version.js';
 
-const FILES = ['./', 'index.html', 'style.css', 'online.css', 'sw.js', 'js/version.js', 'js/main.js'];
+const FILES = ['./', 'index.html', 'style.css', 'online.css', 'sw.js', 'js/version.js', 'js/main.js', 'acces.css', 'js/acces.js', 'js/acces-api.js', 'js/acces-config.js'];
 export class Maj {
   constructor(app) {
     this.a = app; this.v = null; const go = () => { if (!document.hidden) this.check(); };

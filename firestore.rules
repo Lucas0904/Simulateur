@@ -1,0 +1,25 @@
+rules_version = '2';
+// À coller dans Firebase : Firestore Database, onglet Règles. Remplacer UID_ADMIN par l'identifiant du compte administrateur.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function admin() { return request.auth != null && request.auth.uid == 'UID_ADMIN'; }
+    match /admin/{d} { allow read: if admin(); }
+    match /demandes/{uid} {
+      allow read, delete: if admin();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pseudo', 't'])
+        && request.resource.data.pseudo is string && request.resource.data.pseudo.size() >= 2 && request.resource.data.pseudo.size() <= 24
+        && request.resource.data.t == request.time;
+    }
+    match /codes/{code} {
+      allow read, write: if admin();
+      // un joueur ne lit que le code déjà lié à son appareil, jamais la liste
+      allow get: if request.auth != null && request.auth.uid in resource.data.app;
+      // lier son appareil : bon code, bon pseudo (p envoyé doit être identique), code autorisé, place libre
+      allow update: if request.auth != null && resource.data.ok == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['app'])
+        && (request.auth.uid in resource.data.app ? request.resource.data.app == resource.data.app
+          : request.resource.data.app == resource.data.app.concat([request.auth.uid]) && request.resource.data.app.size() <= resource.data.max);
+    }
+  }
+}
