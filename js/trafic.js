@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { PLANES } from './planes.js';
 import { brumer } from './brume.js';
 import { dedans } from './champ.js';
+import { souffle } from './buildings.js';
 import { SHADE, SHADEF } from './scenery.js';
 import { Flotte, LIGNES, seuil } from './flotte.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp, smooth, wrap180, wrap360, scaleAt } from './geo.js';
@@ -25,7 +26,13 @@ export function reduit(g, c) {
   const r = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const s = g.attributes[n], z = s.itemSize, A = new s.array.constructor(ref.length * z); ref.forEach((i, j) => { for (let k = 0; k < z; k++) A[j * z + k] = s.array[i * z + k]; }); r.setAttribute(n, new THREE.BufferAttribute(A, z, s.normalized)); } r.setIndex(o); return r;
 }
 
-// Réseau d'un aérodrome
+// Travail long écrit en étapes (function*) : quelques millisecondes par image ; d'une traite hors du navigateur. Rend faux si garde() dit d'arrêter.
+async function etale(g, garde = () => true) {
+  if (typeof requestAnimationFrame === 'undefined') { while (!g.next().done); return true; }
+  let fin = await souffle(); if (!garde()) return false; while (!g.next().done) if (performance.now() > fin) { fin = await souffle(); if (!garde()) return false; } return true;
+}
+
+// Réseau d'un aérodrome ; à finir avec bati() avant de s'en servir
 class Reseau {
   constructor(A, d, g) { // g : dégagements par rapport aux bâtiments (tools/degagements.mjs)
     this.deg = new Map(); if (g && g.n === d.n.length / 2) for (let i = 0; i < g.v.length; i += 3) { const [a, b, m] = [g.v[i], g.v[i + 1], g.v[i + 2] / 10]; this.deg.set(a + '-' + b, m); this.deg.set(b + '-' + a, m); }
@@ -33,32 +40,35 @@ class Reseau {
     for (let i = 0; i < d.e.length; i += 3) { const [a, b, r] = [d.e[i], d.e[i + 1], d.e[i + 2]], l = Math.hypot(this.X[a] - this.X[b], this.Z[a] - this.Z[b]); this.adj[a].push([b, l, r]); this.adj[b].push([a, l, r]); }
     this.postes = d.s.map(([x, z, h, k, nom, nd], i) => ({ i, X: x / 10, Z: z / 10, h, k, nom, nd, av: null, non: (g && g.p[x + ',' + z] || '').split(' ') })); this.nomme();
     this.arrets = d.h.map(([x, z, h, rw, u, ref, a, b]) => ({ X: x / 10, Z: z / 10, h, rw, u: u / 10, ref: typeof ref === 'number' ? d.r[ref] : ref, a, b })); this.par = new Map(); for (const h of this.arrets) { this.par.set(h.a + '-' + h.b, h); this.par.set(h.b + '-' + h.a, h); }
-    this.res = {}; this.acces = d.a.map(([nd, rw, u]) => ({ nd, rw, u: u / 10 })); this.use = new Map(); this.herbe(); this.serre(); for (let i = 0; i < 2; i++) { let n = 0; for (const p of this.postes) if (p.etroit && p.k > 1 && p.k < 4) { p.k++; p.etroit = false; n++; } if (n) this.serre(); } // trop serré pour cet avion : un plus petit y tient peut-être
+    this.res = {}; this.acces = d.a.map(([nd, rw, u]) => ({ nd, rw, u: u / 10 })); this.use = new Map();
+  }
+  *bati() {
+    yield; yield* this.herbe(); yield* this.serre(); for (let i = 0; i < 2; i++) { let n = 0; for (const p of this.postes) if (p.etroit && p.k > 1 && p.k < 4) { p.k++; p.etroit = false; n++; } if (n) yield* this.serre(); } // trop serré pour cet avion : un plus petit y tient peut-être
       for (const p of this.postes) if (p.non.includes(TAILLE[p.k])) p.etroit = true;
   }
   large(p) { return p.k > 3 ? 9 : p.k > 2 ? 13.4 : 24; } // distance libre entre le milieu d'un avion garé et l'axe d'une voie
-  herbe() { // parkings d'aviation légère sans voie sur la carte : chemins estimés, d'avant en avant de poste, jusqu'à la voie ou la piste la plus proche
+  *herbe() { // parkings d'aviation légère sans voie sur la carte : chemins estimés, d'avant en avant de poste, jusqu'à la voie ou la piste la plus proche
     const S = this.postes.filter(p => p.nd < 0 && p.k > 1); if (!S.length) return; const X = [...this.X], Z = [...this.Z], P = this.A.rw.map(r => { const q = seuil(this.A, r.le); return q && { ...q, w: Math.min((r.w || 30) / 2, 25) }; }), uv = (q, x, z) => [(x - q.X) * q.sx + (z - q.Z) * q.sz, (z - q.Z) * q.sx - (x - q.X) * q.sz];
     for (const p of this.postes) { const d = D[TAILLE[p.k]], r = p.h * RAD; p.cx = p.X - Math.sin(r) * d.nez; p.cz = p.Z + Math.cos(r) * d.nez; }
     const noeud = (x, z) => { X.push(x); Z.push(z); this.adj.push([]); return X.length - 1; }, lie = (a, b) => { const l = Math.hypot(X[a] - X[b], Z[a] - Z[b]); this.adj[a].push([b, l, -1]); this.adj[b].push([a, l, -1]); };
     const surP = (x, z, m) => P.some(q => { if (!q) return false; const [u, v] = uv(q, x, z); return u > -60 && u < q.len + 60 && Math.abs(v) < q.w + m; });
     const net = (x0, z0, x1, z1, soi) => { const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1; for (const q of P) if (q) { const [u, a] = uv(q, x0, z0), [v, b] = uv(q, x1, z1); if (a * b < 0) { const m = u + (v - u) * a / (a - b); if (m > -60 && m < q.len + 60) return false; } } for (const p of this.postes) { if (p === soi) continue; const k = clamp(((p.cx - x0) * dx + (p.cz - z0) * dz) / l2, 0, 1); if (Math.hypot(x0 + dx * k - p.cx, z0 + dz * k - p.cz) < this.large(p) + .1) return false; } return true; }; // ni piste coupée, ni avion garé trop près
-    const F = []; for (const p of S) { const r = p.h * RAD, a = p.k > 3 ? 16 : p.k > 2 ? 21 : 32, e = [1, -1].map(q => [p.cx + Math.sin(r) * a * q, p.cz - Math.cos(r) * a * q]).filter(([x, z]) => !surP(x, z, 6) && net(p.cx, p.cz, x, z, p)); if (e.length) F.push({ p, e }); } if (!F.length) return;
+    const F = []; for (const p of S) { yield; const r = p.h * RAD, a = p.k > 3 ? 16 : p.k > 2 ? 21 : 32, e = [1, -1].map(q => [p.cx + Math.sin(r) * a * q, p.cz - Math.cos(r) * a * q]).filter(([x, z]) => !surP(x, z, 6) && net(p.cx, p.cz, x, z, p)); if (e.length) F.push({ p, e }); } if (!F.length) return;
     const uti = new Set(this.acces.map(q => q.nd)); let B = []; // voies de la carte reliées à une piste
     { const vu = new Set(uti), Q = [...uti]; while (Q.length) for (const [j] of this.adj[Q.pop()]) if (!vu.has(j)) { vu.add(j); Q.push(j); } B = [...vu].filter(i => !surP(X[i], Z[i], 25)); }
     const entree = F => { // parking sans voie de son côté : une entrée de piste en face, avec son point d'attente
       let m = null; const cx = F.reduce((n, f) => n + f.e[0][0], 0) / F.length, cz = F.reduce((n, f) => n + f.e[0][1], 0) / F.length; P.forEach((q, i) => { if (!q) return; const [u, v] = uv(q, cx, cz), d = Math.abs(v) + Math.max(0, -u, u - q.len); if (d < 900 && (!m || d < m.d)) m = { d, q, i, u: clamp(u, 12, q.len - 12), c: Math.sign(v) || 1 }; }); if (!m) return null;
       const { q, i, u, c } = m, pt = v => [q.X + q.sx * u - q.sz * v * c, q.Z + q.sz * u + q.sx * v * c], w = q.w, a = noeud(...pt(0)), h = noeud(...pt(w + Math.min(35, Math.max(8, m.d - w - 4)))); lie(a, h); const H = { X: X[h], Z: Z[h], h: wrap360(Math.atan2(X[a] - X[h], -(Z[a] - Z[h])) * DEG), rw: i, u, ref: '', a: h, b: a }; this.arrets.push(H); this.par.set(h + '-' + a, H); this.par.set(a + '-' + h, H); this.acces.push({ nd: a, rw: i, u }); return h;
     };
-    const arete = f => { for (const i of B) for (const [j, l] of this.adj[i]) { if (j < i || l < 12 || !dansB.has(j) || this.par.has(i + '-' + j)) continue; for (const [x, z] of f.e) { const k = ((x - X[i]) * (X[j] - X[i]) + (z - Z[i]) * (Z[j] - Z[i])) / (l * l); if (k < .05 || k > .95) continue; const x1 = lerp(X[i], X[j], k), z1 = lerp(Z[i], Z[j], k), d = Math.hypot(x1 - x, z1 - z); if (d < 700 && (!f.m || d < f.m.d) && net(x, z, x1, z1, null)) f.m = { d, i, j, x, z, x1, z1 }; } } }, dansB = new Set(B); // le milieu d'une voie, pas seulement ses extrémités
+    const arete = function* (f) { let c = 0; for (const i of B) { if (!(++c & 63)) yield; for (const [j, l] of moi.adj[i]) { if (j < i || l < 12 || !dansB.has(j) || moi.par.has(i + '-' + j)) continue; for (const [x, z] of f.e) { const k = ((x - X[i]) * (X[j] - X[i]) + (z - Z[i]) * (Z[j] - Z[i])) / (l * l); if (k < .05 || k > .95) continue; const x1 = lerp(X[i], X[j], k), z1 = lerp(Z[i], Z[j], k), d = Math.hypot(x1 - x, z1 - z); if (d < 700 && (!f.m || d < f.m.d) && net(x, z, x1, z1, null)) f.m = { d, i, j, x, z, x1, z1 }; } } } }, moi = this, dansB = new Set(B); // le milieu d'une voie, pas seulement ses extrémités
     const coupe = (i, j, x, z) => { const e = this.adj[i].find(q => q[0] === j); if (!e) return -1; const n = noeud(x, z); for (const [a, b] of [[i, j], [j, i]]) { const L = this.adj[a], k = L.findIndex(q => q[0] === b), l = Math.hypot(X[a] - x, Z[a] - z); L[k] = [n, l, e[2]]; this.adj[n].push([a, l, e[2]]); } dansB.add(n); B.push(n); return n; };
-    const C = F.map(f => ({ ...f, m: null })), essaie = (f, is) => { for (const i of is) for (const [x, z] of f.e) { const d = Math.hypot(X[i] - x, Z[i] - z); if (d < 700 && (!f.m || d < f.m.d) && net(x, z, X[i], Z[i], null)) f.m = { d, i, x, z }; } }; for (const f of C) { essaie(f, B); arete(f); }
-    for (let e = 0; C.length;) { let b = null; for (const f of C) if (f.m && (!b || f.m.d < b.m.d)) b = f; if (!b) { if (e++ > 2) break; const [x, z] = C[0].e[0], h = entree(C.filter(f => Math.hypot(f.e[0][0] - x, f.e[0][1] - z) < 150)); if (h === null) break; for (const f of C) essaie(f, [h]); continue; } if (b.m.j !== undefined) { const n = coupe(b.m.i, b.m.j, b.m.x1, b.m.z1); if (n < 0) { b.m = null; essaie(b, B); arete(b); continue; } b.m = { ...b.m, i: n, j: undefined }; } C.splice(C.indexOf(b), 1); const n = noeud(b.m.x, b.m.z); if (b.m.d < 3) { b.p.nd = b.m.i; } else { lie(n, b.m.i); b.p.nd = n; for (const f of C) essaie(f, [n]); } b.p.herbe = 1; }
+    const C = F.map(f => ({ ...f, m: null })), essaie = (f, is) => { for (const i of is) for (const [x, z] of f.e) { const d = Math.hypot(X[i] - x, Z[i] - z); if (d < 700 && (!f.m || d < f.m.d) && net(x, z, X[i], Z[i], null)) f.m = { d, i, x, z }; } }; for (const f of C) { yield; essaie(f, B); yield* arete(f); }
+    for (let e = 0; C.length;) { yield; let b = null; for (const f of C) if (f.m && (!b || f.m.d < b.m.d)) b = f; if (!b) { if (e++ > 2) break; const [x, z] = C[0].e[0], h = entree(C.filter(f => Math.hypot(f.e[0][0] - x, f.e[0][1] - z) < 150)); if (h === null) break; for (const f of C) essaie(f, [h]); continue; } if (b.m.j !== undefined) { const n = coupe(b.m.i, b.m.j, b.m.x1, b.m.z1); if (n < 0) { b.m = null; essaie(b, B); yield* arete(b); continue; } b.m = { ...b.m, i: n, j: undefined }; } C.splice(C.indexOf(b), 1); const n = noeud(b.m.x, b.m.z); if (b.m.d < 3) { b.p.nd = b.m.i; } else { lie(n, b.m.i); b.p.nd = n; for (const f of C) essaie(f, [n]); } b.p.herbe = 1; }
     this.X = Float64Array.from(X); this.Z = Float64Array.from(Z);
   }
-  serre() { // postes trop près d'une voie : laissés vides pour ne pas gêner le roulage
+  *serre() { // postes trop près d'une voie : laissés vides pour ne pas gêner le roulage
     const g = new Map(), C = 60; for (const p of this.postes) { const d = D[TAILLE[p.k]], r = p.h * RAD; p.cx = p.X - Math.sin(r) * d.nez; p.cz = p.Z + Math.cos(r) * d.nez; const k = Math.floor(p.cx / C) + ',' + Math.floor(p.cz / C); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
-    for (let i = 0; i < this.adj.length; i++) for (const [j, l] of this.adj[i]) { if (j < i) continue; const ax = this.X[i], az = this.Z[i], bx = this.X[j] - ax, bz = this.Z[j] - az; for (let u = 0; u <= l; u += 8) { const x = ax + bx * u / (l || 1), z = az + bz * u / (l || 1); for (let e = -1; e < 2; e++) for (let f = -1; f < 2; f++) for (const p of g.get((Math.floor(x / C) + e) + ',' + (Math.floor(z / C) + f)) || []) { if (p.etroit) continue; const d = D[TAILLE[p.k]], dx = x - p.cx, dz = z - p.cz, q = Math.hypot(dx, dz); if (q > (p.k > 2 ? this.large(p) : 18 + d.b * .3)) continue; const r = p.h * RAD, lat = Math.abs(dx * Math.cos(r) + dz * Math.sin(r)), an = Math.abs(Math.sin(Math.atan2(bx, -bz) - r)); if (lat < 7 && an < .6 || lat < 3) continue; if (q > 6) p.etroit = true; } } }
+    for (let i = 0; i < this.adj.length; i++) { if (!(i & 31)) yield; for (const [j, l] of this.adj[i]) { if (j < i) continue; const ax = this.X[i], az = this.Z[i], bx = this.X[j] - ax, bz = this.Z[j] - az; for (let u = 0; u <= l; u += 8) { const x = ax + bx * u / (l || 1), z = az + bz * u / (l || 1); for (let e = -1; e < 2; e++) for (let f = -1; f < 2; f++) for (const p of g.get((Math.floor(x / C) + e) + ',' + (Math.floor(z / C) + f)) || []) { if (p.etroit) continue; const d = D[TAILLE[p.k]], dx = x - p.cx, dz = z - p.cz, q = Math.hypot(dx, dz); if (q > (p.k > 2 ? this.large(p) : 18 + d.b * .3)) continue; const r = p.h * RAD, lat = Math.abs(dx * Math.cos(r) + dz * Math.sin(r)), an = Math.abs(Math.sin(Math.atan2(bx, -bz) - r)); if (lat < 7 && an < .6 || lat < 3) continue; if (q > 6) p.etroit = true; } } } }
   }
   nomme() { const vu = new Map(); for (const p of this.postes) { const b = p.nom || (p.k > 2 ? 'Aviation légère ' : 'Poste '); const n = (vu.get(b) || 0) + 1; vu.set(b, n); p.nom = p.nom ? n > 1 ? p.nom + 'ABCDEFGH'[n - 1] : p.nom : b + n; } }
   bitume(x, y) { // parking ou voie : pas d'herbe
@@ -315,12 +325,15 @@ export class Champ {
 
 export class Trafic {
   constructor(app) {
-    this.a = app; this.avions = []; this.proches = []; this.champs = new Map(); this.C = null; this.cache = new Map(); this.g = new THREE.Group(); app.world.add(this.g); this.meshes = new Map(); this.n = 0; this.t = 0; this.fr = 0; this.on = app.set.trafic !== false; this.sun = app.terrain.uni; this.flotte = new Flotte(this, D); this.neuve = true;
+    this.a = app; this.avions = []; this.proches = []; this.champs = new Map(); this.C = null; this.cache = new Map(); this.enCours = new Map(); this.crea = null; this.g = new THREE.Group(); app.world.add(this.g); this.meshes = new Map(); this.n = 0; this.t = 0; this.fr = 0; this.on = app.set.trafic !== false; this.sun = app.terrain.uni; this.flotte = new Flotte(this, D); this.neuve = true;
     this.shade = new THREE.ShaderMaterial({ uniforms: app.terrain.uni, side: THREE.DoubleSide, ...SHADE, vertexShader: `uniform float uCurve; uniform vec3 uSun; varying float vD; void main(){ vec4 o = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); float h = max(w.y - (o.y - BAS), 0.); w.xz -= uSun.xz / max(uSun.y, .16) * h; w.y = o.y - BAS + .1; vec2 d = w.xz - cameraPosition.xz; vD = length(d); w.y -= dot(d,d) * uCurve; vec4 v = viewMatrix * w; v.xyz *= .994; gl_Position = vD > 3200. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; }`, fragmentShader: SHADEF });
   }
   get R() { return this.C && this.C.R; } // terrain principal, celui du joueur
   degagements() { return this.dg = this.dg || fetch('data/degagements.json').then(r => r.ok ? r.json() : {}).catch(() => { this.dg = null; return {}; }); }
-  async donnees(A) { let r = this.cache.get(A.id); if (r === undefined) { this.cache.set(A.id, null); try { const q = await fetch(`data/aero/${A.id}.json`); r = q.ok ? new Reseau(A, await q.json(), (await this.degagements())[A.id]) : false; } catch (e) { r = false; setTimeout(() => this.cache.delete(A.id), 15000); } this.cache.set(A.id, r); } return r; }
+  donnees(A) { // réseau d'un terrain, préparé par étapes ; ceux qui le demandent en même temps attendent le même
+    const r = this.cache.get(A.id); if (r) return Promise.resolve(r); if (r === false) return Promise.resolve(false); let p = this.enCours.get(A.id); if (!p) { this.cache.set(A.id, null); this.enCours.set(A.id, p = this.charge(A).then(r => { this.cache.set(A.id, r); this.enCours.delete(A.id); return r; })); } return p;
+  }
+  async charge(A) { try { const q = await fetch(`data/aero/${A.id}.json`); if (!q.ok) return false; const r = new Reseau(A, await q.json(), (await this.degagements())[A.id]); await etale(r.bati()); return r; } catch (e) { setTimeout(() => this.cache.delete(A.id), 15000); return false; } }
 
   // --- modèles
   async modele(id) {
@@ -358,10 +371,12 @@ export class Trafic {
     const f = this.a.f, L = this.a.apv.near || []; let b = null, d = 1e12; for (const A of L) { const q = ((A.x - f.x) ** 2 + (A.y - f.y) ** 2) * scaleAt(f.y) ** 2 / (A.size === 2 ? 5 : A.size === 1 ? 1.6 : 1); if (q < d && (A.rw.some(r => r.surf === 'H') || q < 9e6 && this.champ(A.id))) { d = q; b = A; } } // piste en herbe : seulement tout près, si la carte connaît ses parkings
     return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
   }
-  vide() { this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.neuve = true; }
-  debut() { this.neuve = false; this.noms = new Set(); this.flotte.cree(); this.vieux = 99; }
+  vide() { this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.crea = null; this.neuve = true; }
+  debut() { this.neuve = false; this.noms = new Set(); this.vieux = 99; const g = this.flotte.cree(); if (typeof requestAnimationFrame === 'undefined') { while (!g.next().done); return; } // la flotte entre en scène d'un coup, une fois prête
+    const c = this.crea = {}; c.p = etale(g, () => this.crea === c).then(() => { if (this.crea === c) this.crea = null; });
+  }
   async ouvre(A) { // anime un terrain
-    if (this.neuve) this.debut(); let c = this.champs.get(A.id); if (c && (c.actif || c.att)) return; const F = this.flotte.L; if (!c) { this.champs.set(A.id, { att: 1 }); const R = await this.donnees(A); if (this.flotte.L !== F) return; if (!R) { if (R === null) this.champs.delete(A.id); else this.champs.set(A.id, { att: 1, sans: 1 }); return; } this.champs.set(A.id, c = new Champ(this, R)); } c.ouvre(); if (!this.C) this.C = c; this.liste();
+    if (this.neuve) this.debut(); if (this.crea) return; let c = this.champs.get(A.id); if (c && (c.actif || c.att)) return; const F = this.flotte.L; if (!c) { this.champs.set(A.id, { att: 1 }); const R = await this.donnees(A); if (this.flotte.L !== F) return; if (!R) { if (R === null) this.champs.delete(A.id); else this.champs.set(A.id, { att: 1, sans: 1 }); return; } this.champs.set(A.id, c = new Champ(this, R)); } c.ouvre(); if (!this.C) this.C = c; this.liste();
   }
   veille(dt) { // réveille les terrains avant qu'ils soient en vue, les endort bien après
     const f = this.a.f, s = scaleAt(f.y), P = this.terrain(), dist = A => Math.hypot(A.x - f.x, A.y - f.y) * s; const veut = new Set(P ? [P] : []); if (!this.gros) this.gros = LIGNES.map(id => this.flotte.par(id)).filter(Boolean); for (const A of this.gros) if (dist(A) < 36000) veut.add(A);
@@ -372,10 +387,10 @@ export class Trafic {
   liste() { this.vieux = 0; const f = this.a.f, L = this.avions = [], Q = this.proches = []; for (const a of this.flotte.L) if (!a.cache) { L.push(a); if (a.champ || !f || Math.abs(a.x - f.x) + Math.abs(a.y - f.y) < 1.6e5) Q.push(a); } for (const c of this.champs.values()) if (c.actif) for (const a of c.fixes) { L.push(a); Q.push(a); } const q = new Set(Q); for (const a of this.avant || []) if (!q.has(a)) a.dc = 1e9; this.avant = Q; for (const a of Q) if (a.vueM !== 1) { a.vueM = 1; this.modele(a.type); } }
   update(dt, run) {
     const a = this.a, ts = a.ts || 1; this.on = a.set.trafic !== false; this.fr++; if (a.flat && a.fr % 40 === 7) { const A = this.terrain(); if (A && (!a.flat.aire || a.flat.aire.R.A !== A) && this.aa !== A) { this.aa = A; this.donnees(A).then(R => { if (this.aa === A) { this.aa = null; if (R) a.flat.poseAire(R); else if (R === false) this.aa = A; } }); } }
-    if (!this.on) { if (!this.neuve || this.C) { this.vide(); this.dessine(); } return; } if (this.neuve) this.debut(); if (this.fr % 40 === 1) this.veille(run ? 40 * dt * ts : 0);
+    if (!this.on) { if (!this.neuve || this.C) { this.vide(); this.dessine(); } return; } if (this.neuve) { this.debut(); this.fr = 0; } if (this.crea) { this.fr = 0; this.dessine(); return; } if (this.fr % 40 === 1 || !this.fr) this.veille(run ? 40 * dt * ts : 0);
     if (run) { const h = dt * ts; this.t += h; this.flotte.update(h); } for (const c of this.champs.values()) if (c.actif) c.update(dt * ts, run); if (++this.vieux > 7 || ts > 2) this.liste(); this.dessine();
   }
-  saute(t) { if (!this.on || this.neuve) return; for (const c of this.champs.values()) if (c.actif) c.ferme(); this.C = null; this.flotte.saute(t); this.liste(); } // avance dans la croisière d'un vol de ligne
+  saute(t) { if (!this.on || this.neuve || this.crea) return; for (const c of this.champs.values()) if (c.actif) c.ferme(); this.C = null; this.flotte.saute(t); this.liste(); } // avance dans la croisière d'un vol de ligne
 
   // --- affichage
   leger() { // de 1 à 0,55 : l'appareil peine, les avions passent plus tôt au modèle simple et les avions garés au loin ne sont plus dessinés ; ceux en vol le sont toujours
