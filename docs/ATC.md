@@ -34,7 +34,7 @@ Points d'attente : quand la carte n'en a pas avant une piste traversée, le simu
 Si le pilote se pose malgré l'ordre de remettre les gaz, l'écart est noté et la tour reprend l'avion au sol.
 
 ## Réglages
-Trois niveaux : le copilote répond, je réponds, je choisis la bonne réponse. Le copilote peut aussi afficher les caps, niveaux et vitesses sur le pilote automatique. Français ou anglais.
+Quatre modes en un appui, dans le panneau « Radio » et dans l'onglet Réglages (`MODES`, `js/atc-ui.js`) : Automatique, Je réponds, Expert, Silencieuse. Dessous, la voix et la langue ; le reste est sous « Plus de réglages ». Le copilote peut aussi afficher les caps, niveaux et vitesses sur le pilote automatique. Français ou anglais.
 
 ## Essais
 `node tests/atc.mjs [nom] [-v]` joue des vols entiers sans affichage et vérifie les organismes contactés, les autorisations et les écarts. `-v` écrit toute la radio.

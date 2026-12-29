@@ -9,8 +9,10 @@ for (const A of HORS) { const n = q => String(Math.round(wrap360(q) / 10) || 36)
 export const LIGNES = ['LFPG', 'LFPO', 'LFMN', 'LFBO', 'LFML', 'LFLL', 'LFBD', 'LFRS', 'LFMT', 'LFRB', 'LFSB', 'LFMP', 'LFBZ', 'LFKJ', 'LFKB', 'LFKC', 'LFKF', 'LFBP', 'LFTH', 'LFLC', 'LFRN', 'LFBT', 'LFQQ', 'LFST'];
 // lignes : base, type, nombre d'avions, destinations (une base répétée revient plus souvent)
 const EUR = 'EGLL EHAM EBBR EDDF EDDM EDDB LSGG LIMC LIRF LEBL LEMD LPPT EKCH EIDW'.split(' '), PROV = 'LFMN LFBO LFML LFLL LFBD LFRS LFMT LFRB LFSB LFBZ LFKJ LFBP LFRN'.split(' '), CORSE = ['LFKJ', 'LFKB', 'LFKC', 'LFKF'];
-const LIGNE = [['LFPG', 'a320', 190, [...EUR, ...EUR, ...PROV, 'DAAG']], ['LFPG', 'a350', 62, ['LTFM', 'HECA', 'GMMN', 'LGAV', 'LPPT', 'LEMD']], ['LFPO', 'a320', 105, ['LFMN', 'LFMN', 'LFBO', 'LFBO', 'LFML', 'LFTH', 'LFMP', 'LFLC', 'LFBT', ...PROV, ...CORSE, 'LEBL', 'LEMD', 'LPPT', 'LIRF', 'LIMC', 'GMMN', 'DAAG']], ['LFMN', 'a320', 20, ['EGLL', 'LSGG', 'LFLL', 'LFBO', 'EDDF', 'LEBL', 'LFQQ', 'LFRS', 'LFKJ']], ['LFLL', 'a320', 20, ['LFMN', 'LFBO', 'LFBD', 'LFRS', 'EGLL', 'LEBL', 'EDDF', 'LIRF', 'LFQQ', 'LFKJ']], ['LFML', 'a320', 14, ['LFKJ', 'LFKB', 'EGLL', 'LEMD', 'LFRS', 'LFQQ', 'DAAG', 'LFBD']], ['LFBO', 'a320', 16, ['EGLL', 'LEMD', 'LFLL', 'LFMN', 'LFRS', 'EHAM', 'LFKJ', 'LFQQ']], ['LFBD', 'a320', 10, ['LFLL', 'LFMN', 'EGLL', 'LSGG', 'LFML', 'LFQQ']], ['LFSB', 'a320', 12, ['LEBL', 'LFMN', 'EGLL', 'LFKJ', 'LFBD', 'EDDB']], ['LFRS', 'a320', 9, ['LFMN', 'LFLL', 'LFML', 'LEBL', 'LFKJ']], ['LFQQ', 'a320', 5, ['LFMN', 'LFBO', 'LFKB', 'LFML']], ['LFST', 'a320', 4, ['LFMN', 'LFBO', 'LFBD']],
-  ['LFPB', 'falcon8x', 20, ['LFMN', 'LFMD', 'LSGG', 'EGLL', 'LFBO', 'LFLL', 'LFBD', 'LIMC', 'EDDM']], ['LFPB', 'tbm930', 12, ['LFBT', 'LFBO', 'LFLC', 'LFRN', 'LFMT', 'LFRB', 'LFST']]];
+const LIGNE = [['LFPG', 'a320', 260, [...EUR, ...EUR, ...PROV, 'DAAG']], ['LFPG', 'a350', 84, ['LTFM', 'HECA', 'GMMN', 'LGAV', 'LPPT', 'LEMD']], ['LFPO', 'a320', 125, ['LFMN', 'LFMN', 'LFBO', 'LFBO', 'LFML', 'LFTH', 'LFMP', 'LFLC', 'LFBT', ...PROV, ...CORSE, 'LEBL', 'LEMD', 'LPPT', 'LIRF', 'LIMC', 'GMMN', 'DAAG']], ['LFMN', 'a320', 60, ['EGLL', 'LSGG', 'LFLL', 'LFBO', 'EDDF', 'LEBL', 'LFQQ', 'LFRS', 'LFKJ', 'EHAM', 'LIRF', 'EIDW', 'EKCH', 'LEMD', 'EDDM']], ['LFLL', 'a320', 80, ['LFMN', 'LFBO', 'LFBD', 'LFRS', 'EGLL', 'LEBL', 'EDDF', 'LIRF', 'LFQQ', 'LFKJ', 'LEMD', 'LPPT', 'EHAM', 'DAAG', 'LFRN']], ['LFML', 'a320', 60, ['LFKJ', 'LFKB', 'EGLL', 'LEMD', 'LFRS', 'LFQQ', 'DAAG', 'LFBD', 'EDDM', 'EBBR', 'LIRF', 'GMMN', 'DAAG']], ['LFBO', 'a320', 60, ['EGLL', 'LEMD', 'LFLL', 'LFMN', 'LFRS', 'EHAM', 'LFKJ', 'LFQQ', 'EDDM', 'LPPT', 'EBBR', 'GMMN']], ['LFBD', 'a320', 46, ['LFLL', 'LFMN', 'EGLL', 'LSGG', 'LFML', 'LFQQ', 'EHAM', 'LEMD', 'EIDW', 'EDDM']], ['LFSB', 'a320', 52, ['LEBL', 'LFMN', 'EGLL', 'LFKJ', 'LFBD', 'EDDB', 'EHAM', 'LEMD', 'LPPT', 'LFBO']], ['LFRS', 'a320', 26, ['LFMN', 'LFLL', 'LFML', 'LEBL', 'LFKJ', 'EGLL', 'LEMD', 'LSGG']], ['LFQQ', 'a320', 22, ['LFMN', 'LFBO', 'LFKB', 'LFML', 'LFBD', 'LFKJ', 'LEBL']], ['LFMT', 'a320', 16, ['EGLL', 'EHAM', 'LFRS', 'GMMN', 'LFQQ']], ['LFRN', 'a320', 10, ['LFLL', 'LFML', 'LFBO', 'EHAM']], ['LFKJ', 'a320', 14, ['LFML', 'LFLL', 'EBBR', 'EGLL']], ['LFST', 'a320', 5, ['LFMN', 'LFBO', 'LFBD', 'EHAM']], ['LFRB', 'a320', 6, ['LFLL', 'LFML', 'EGLL']],
+  ['LFPB', 'falcon8x', 44, ['LFMN', 'LFMD', 'LSGG', 'EGLL', 'LFBO', 'LFLL', 'LFBD', 'LIMC', 'EDDM']], ['LFMN', 'falcon8x', 14, ['LSGG', 'EGLL', 'LIRF', 'LEBL', 'EDDF']], ['LFLL', 'falcon8x', 8, ['LFMN', 'EGLL', 'LIMC']], ['LFPB', 'tbm930', 24, ['LFBT', 'LFBO', 'LFLC', 'LFRN', 'LFMT', 'LFRB', 'LFST']], ['LFLL', 'tbm930', 12, ['LFBD', 'LFLC', 'LFMT', 'LFRN', 'LSGG']], ['LFBO', 'tbm930', 14, ['LFBT', 'LFBD', 'LFMT', 'LFRS']],
+  // survols : la France traversée en croisière, sans escale
+  ['EGLL', 'a320', 70, ['LEBL', 'LIRF', 'LIMC', 'LGAV', 'LEMD', 'LPPT', 'LSGG']], ['EHAM', 'a320', 50, ['LEBL', 'LEMD', 'LPPT', 'GMMN']], ['EBBR', 'a320', 30, ['LEBL', 'LEMD', 'LPPT', 'GMMN']], ['EDDF', 'a320', 40, ['LEBL', 'LEMD', 'LPPT', 'GMMN']], ['EIDW', 'a320', 24, ['LIRF', 'LIMC', 'LEBL', 'LGAV']], ['LSGG', 'a320', 24, ['EGLL', 'LEBL', 'LEMD', 'LPPT', 'EHAM']], ['EGLL', 'a350', 22, ['LTFM', 'HECA', 'DAAG', 'LIRF']], ['LEMD', 'a350', 20, ['EDDM', 'EHAM', 'EKCH', 'EDDF']]];
 
 // postes utilisables par un A320 sur les plans des aérodromes : un vol ne part pas vers un terrain plein ; 0 : aucun poste relié aux pistes
 const PLACES = { LFPG: 116, LFPO: 38, LFMN: 12, LFBO: 25, LFML: 25, LFLL: 41, LFBD: 24, LFRS: 8, LFMT: 11, LFRB: 3, LFSB: 40, LFMP: 0, LFBZ: 0, LFKJ: 14, LFKB: 1, LFKC: 0, LFKF: 6, LFBP: 6, LFTH: 0, LFLC: 13, LFRN: 9, LFBT: 6, LFQQ: 11, LFST: 3 };
@@ -41,7 +43,8 @@ export class Route {
 
 const alea = L => L[Math.floor(Math.random() * L.length)], PENTE = Math.tan(3 * RAD);
 export class Flotte {
-  constructor(T, D) { this.T = T; this.a = T.a; this.D = D; this.L = []; this.lieux = new Map(HORS.map(A => [A.id, A])); this.pis = new Map(); this.o = {}; this.n = 0; this.ts = 0; }
+  constructor(T, D) { this.T = T; this.a = T.a; this.D = D; this.L = []; this.lieux = new Map(HORS.map(A => [A.id, A])); this.pis = new Map(); this.o = {}; this.n = 0; this.ts = 0; this.vont = new Map(); this.sont = new Map(); }
+  range(M, id, a) { let S = M.get(id); if (!S) M.set(id, S = new Set()); S.add(a); }
   ap(id) { return this.lieux.get(id) || this.par(id); }
   par(id) { if (!this.idx) this.idx = new Map(this.a.aps.map(A => [A.id, A])); return this.idx.get(id); }
   pistes(A) { // pistes en service, relues toutes les 30 s
@@ -50,20 +53,20 @@ export class Flotte {
 
   // --- création, une seule fois au début de la partie
   cree(vols = true) {
-    this.L = []; this.pis.clear(); const T = this.T; for (const [b, type, n, D] of LIGNE) { if (!this.ap(b)) continue; const dest = D.filter(id => this.ap(id) && PLACES[id] !== 0); for (let i = 0; i < n; i++) { const a = T.neuf(type); a.base = b; a.dest = dest; this.L.push(a); a.lieu = Math.random() < .5 ? b : alea(dest); if (this.plein(a, this.ap(a.lieu))) a.lieu = alea(dest.filter(id => !(id in PLACES)).concat(dest.some(id => !(id in PLACES)) ? [] : b)); this.gare(a, Math.random() * 2400); if (vols && Math.random() < this.part(a)) this.lance(a); } }
-    const C = this.a.aps.filter(A => !LIGNES.includes(A.id) && A.id !== 'LFPB' && A.rw.some(r => r.surf === 'H' && r.len > 650)); for (const A of C) { const n = 2 + (A.len > 1000 ? 2 : 0); for (let i = 0; i < n; i++) { const a = T.neuf('dr400'); a.base = a.lieu = A.id; a.dest = null; this.L.push(a); this.gare(a, Math.random() * 7000); if (vols && Math.random() < .25 && this.jour()) this.lance(a); } }
+    this.L = []; this.pis.clear(); this.vont.clear(); this.sont.clear(); const T = this.T, den = this.a.set.trafic === 'leger' ? .4 : 1; for (const [b, type, n0, D] of LIGNE) { if (!this.ap(b)) continue; const dest = D.filter(id => this.ap(id) && PLACES[id] !== 0), n = Math.round(n0 * den); for (let i = 0; i < n; i++) { const a = T.neuf(type); a.base = b; a.dest = dest; this.L.push(a); a.lieu = Math.random() < .5 ? b : alea(dest); if (this.plein(a, this.ap(a.lieu), 1)) a.lieu = alea(dest.filter(id => !(id in PLACES)).concat(dest.some(id => !(id in PLACES)) ? [] : b)); this.gare(a, Math.random() * 2400); if (vols && Math.random() < this.part(a)) this.lance(a); } }
+    const C = this.a.aps.filter(A => !LIGNES.includes(A.id) && A.id !== 'LFPB' && A.rw.some(r => r.surf === 'H' && r.len > 650)); for (const A of C) { const n = Math.round((3 + (A.len > 1000 ? 2 : 0)) * den); for (let i = 0; i < n; i++) { const a = T.neuf('dr400'); a.base = a.lieu = A.id; a.dest = null; this.L.push(a); this.gare(a, Math.random() * 7000); if (vols && Math.random() < .32 && this.jour()) this.lance(a); } }
   }
   part(a) { const P = PERF[a.type], A = this.ap(a.base); let l = 0; for (const id of a.dest) { const B = this.ap(id); l += Math.hypot(A.x - B.x, A.y - B.y) * scaleAt((A.y + B.y) / 2); } const t = l / a.dest.length / P.vc + 700; return t / (t + 2700); } // part du temps passée en vol
   jour() { const h = this.a.hour, w = this.a.wx || {}; return (h === undefined || h > 6 && h < 19.5) && !w.fog && !((w.vis ?? 2e4) < 5000); } // vol à vue possible
-  gare(a, s) { Object.assign(a, { phase: 'parking', cache: true, champ: null, poste: null, but: null, N: null, voie: null, r: null, rwy: null, gs: 0, vs: 0, pitch: 0, bank: 0, train: 1, haut: 0, ap: a.lieu, pret: this.T.t + s, eta: null }); const A = this.ap(a.lieu); a.x = A.x; a.y = A.y; a.alt = A.elev; a.sol = undefined; }
+  gare(a, s) { Object.assign(a, { phase: 'parking', cache: true, champ: null, poste: null, but: null, N: null, voie: null, r: null, rwy: null, gs: 0, vs: 0, pitch: 0, bank: 0, train: 1, haut: 0, ap: a.lieu, pret: this.T.t + s, eta: null }); const A = this.ap(a.lieu); a.x = A.x; a.y = A.y; a.alt = A.elev; a.sol = undefined; if (a.type === 'a320') this.range(this.sont, a.lieu, a); }
 
-  // --- plan de vol
+  lignes(id, type) { const L = LIGNE.find(q => q[0] === id && q[1] === type) || LIGNE.find(q => q[0] === id && q[1] === 'a320'); return L && L[3].filter(d => this.ap(d) && PLACES[d] !== 0); } // destinations depuis une base
   destine(a) { if (!a.dest) return a.base; return a.lieu === a.base ? alea(a.dest) : a.base; }
-  arrivees(B) { let L = null; for (const a of this.L) if (a.vers === B.id && a.eta && a.phase !== 'parking') (L = L || []).push(a); return L || []; }
+  arrivees(B) { const S = this.vont.get(B.id), L = []; if (S) for (const a of S) if (a.vers === B.id && a.eta && a.phase !== 'parking') L.push(a); else if (a.vers !== B.id || a.phase === 'parking') S.delete(a); return L; }
   pisteArr(a, B) { const q = this.pistes(B).arr, I = this.arrivees(B); return q.length < 2 ? q[0] : [...q].sort((m, n) => I.filter(v => v.rwy2 === m).length - I.filter(v => v.rwy2 === n).length)[0]; }
   pose(A, P, u) { const s = scaleAt(A.y); return [A.x + (P.X + P.sx * u) / s, A.y - (P.Z + P.sz * u) / s, P.h]; }
   trace(a, p, B, rw) { // route depuis la pose p jusqu'au toucher ; mémorise le début de la finale
-    const P = seuil(B, rw), F = PERF[a.type], R = new Route(), t = P.dec + 330, q = this.pose(B, P, t - F.fin * NM), e = this.pose(B, P, t); let o = p, r = F.r; if (a.tour) for (const w of a.tour) { R.vers(o, w, r); o = w; } R.vers(o, q, r, r); a.fin = R.L; R.droite(q[0], q[1], e[0], e[1]); a.r = R; a.s = 0; a.i = 0; a.P2 = P; a.rwy2 = rw; a.vers = B.id; a.attente = 0; return R;
+    const P = seuil(B, rw), F = PERF[a.type], R = new Route(), t = P.dec + 330, q = this.pose(B, P, t - F.fin * NM), e = this.pose(B, P, t); let o = p, r = F.r; if (a.tour) for (const w of a.tour) { R.vers(o, w, r); o = w; } R.vers(o, q, r, r); a.fin = R.L; R.droite(q[0], q[1], e[0], e[1]); a.r = R; a.s = 0; a.i = 0; a.P2 = P; a.rwy2 = rw; a.vers = B.id; this.range(this.vont, B.id, a); a.attente = 0; return R;
   }
   balade(a, A) { // vol local : deux ou trois points autour du terrain
     const n = 2 + (Math.random() < .5 ? 1 : 0), d = 6000 + Math.random() * 14000, h0 = Math.random() * 360, g = Math.random() < .5 ? 1 : -1, s = scaleAt(A.y), L = []; for (let i = 0; i < n; i++) { const h = h0 + g * i * 70, D = d * (.8 + Math.random() * .4); L.push([A.x + Math.sin(h * RAD) * D / s, A.y + Math.cos(h * RAD) * D / s, wrap360(h + g * 90)]); } return L;
@@ -75,13 +78,15 @@ export class Flotte {
 
   // départ d'un terrain non animé ; rend faux si le créneau d'arrivée ou la piste ne conviennent pas
   decolle(a, force, u = 60, nom) {
-    const A = this.ap(a.lieu), B = this.ap(this.destine(a)), rw = nom || alea(this.pistes(A).dep), k = A.id + rw; this.der = this.der || {}; if (!force && this.T.t - (this.der[k] ?? -1e9) < 85) return false; const P = seuil(A, rw), F = PERF[a.type]; if (!P) return false;
+    const A = this.ap(a.lieu), B = this.ap(this.destine(a)), rw = nom || alea(this.pistes(A).dep), k = A.id + rw; this.der = this.der || {}; if (!force && this.T.t - (this.der[k] ?? -1e9) < 70) return false; const P = seuil(A, rw), F = PERF[a.type]; if (!P) return false;
     const p = this.pose(A, P, u), v = seuil(B, this.pistes(B).arr[0]); if (!v) return false; a.niv = this.niveau(a, A, B); a.tour = a.dest || A !== B ? null : this.balade(a, A); const m = this.pose(A, P, P.len + F.r * .9);
     this.trace(a, m, B, this.pisteArr(a, B)); const R = a.r, w = new Route().droite(p[0], p[1], m[0], m[1]); for (const g of R.S) g.s += w.L; R.S.unshift(...w.S); R.L += w.L; a.fin += w.L; const eta = this.T.t + this.duree(a, R.L) + 25; if (!force && !this.creneau(a, B, a.rwy2, eta)) { a.r = null; return false; }
     if (!force) this.der[k] = this.T.t; Object.assign(a, { de: A.id, ap: A.id, rwy: rw, phase: 'decollage', cache: !!A.hors, champ: null, x: p[0], y: p[1], hdg: P.h, gs: nom ? a.gs : 0, vs: 0, alt: P.t.elev + this.D[a.type].bas, gli: 0, haut: 0, e1: P.t.elev, sd: 0, eta, train: 1 }); return true;
   }
-  plein(a, B) { const n = a.type === 'a320' ? PLACES[B.id] : undefined; return n !== undefined && this.L.filter(v => v !== a && v.type === 'a320' && (v.phase === 'parking' ? v.lieu === B.id : v.vers === B.id)).length >= n; }
-  creneau(a, B, rw, eta) { if (this.plein(a, B)) return false; const m = a.type === 'dr400' ? 100 : 105; return !this.arrivees(B).some(v => v !== a && v.rwy2 === rw && Math.abs(v.eta - eta) < m) && !(this.moiEta(B, rw) !== null && Math.abs(this.moiEta(B, rw) - eta) < 150); }
+  plein(a, B, sol) { // trop d'A320 garés (sol, au début de la partie) ou en route vers ce terrain ; une escale est bien plus courte qu'un vol
+    const n = a.type === 'a320' ? PLACES[B.id] : undefined; if (n === undefined) return false; let k = 0; const S = (sol ? this.sont : this.vont).get(B.id); if (S) for (const v of S) if (v !== a && v.type === 'a320' && (sol ? v.phase === 'parking' && v.lieu === B.id : v.phase !== 'parking' && v.vers === B.id)) k++; return k >= (sol ? n : Math.ceil(n * 1.5));
+  }
+  creneau(a, B, rw, eta) { if (this.plein(a, B)) return false; const m = a.type === 'dr400' ? 85 : 94; return !this.arrivees(B).some(v => v !== a && v.rwy2 === rw && Math.abs(v.eta - eta) < m) && !(this.moiEta(B, rw) !== null && Math.abs(this.moiEta(B, rw) - eta) < 150); }
   moiEta(B, rw) { const C = this.a.atc, f = this.a.f; if (!C || !f || !C.vol || f.onGround || C.B !== B || C.rwA !== rw) return null; const n = C.ph === 'guidage' && C.gd && C.gd.reste; if (n > 0) return this.T.t + n * NM / Math.max(65, (f.d.gs + 72) / 2); // guidage radar : la distance qui reste à voler, pas la ligne droite
     return this.T.t + Math.hypot(f.x - B.x, f.y - B.y) * scaleAt(f.y) / Math.max(65, f.d.gs); }
   lance(a) { // au début de la partie seulement : avion déjà en route
@@ -98,7 +103,7 @@ export class Flotte {
     const F = PERF[a.type], D = this.D[a.type], T = this.T, B = this.ap(a.vers), roule = a.phase === 'decollage' && a.gs < D.vr, d = a.r.L - a.s;
     if (a.phase === 'atterrissage' && a.touche && a.gs < 27) { a.touche = 0; a.lieu = B.id; this.decolle(a, true, a.u, a.rwy2); return; } // posé-décollé : il repart pour un tour
     if (a.phase === 'atterrissage') { // roulage après l'atterrissage sur un terrain non animé
-      a.gs = Math.max(8, a.gs - 1.6 * dt); a.u += a.gs * dt; const p = this.pose(B, a.P2, a.u); a.x = p[0]; a.y = p[1]; a.pitch = Math.max(0, a.pitch - dt * 1.6); a.vs = 0; a.haut = 0; if (a.gs < 9 || a.u > a.P2.len - 100) { a.lieu = B.id; this.gare(a, a.dest ? 2000 + Math.random() * 1800 : 1500 + Math.random() * 4500); } return;
+      a.gs = Math.max(8, a.gs - 1.6 * dt); a.u += a.gs * dt; const p = this.pose(B, a.P2, a.u); a.x = p[0]; a.y = p[1]; a.pitch = Math.max(0, a.pitch - dt * 1.6); a.vs = 0; a.haut = 0; if (a.gs < 9 || a.u > a.P2.len - 100) { a.lieu = B.id; this.gare(a, a.dest ? 1000 + Math.random() * 1300 : 1500 + Math.random() * 4500); } return;
     }
     if (roule || a.phase === 'decollage' && a.alt < a.e1 + D.bas + 12) { a.gs = Math.min(D.vr * 1.2, a.gs + F.acc * dt); } else { const v = this.vit(a, a.alt, d) * (d > 5 * NM ? a.fv || 1 : 1); a.gs += clamp(v - a.gs, -.65 * dt, (a.alt - a.e1 < 900 ? .5 : .35) * dt); }
     a.s += a.gs * dt; const n = Math.max(0, a.r.L - a.s), el = B.elev; let vz = 0, app = a.P2.t.elev + n * PENTE + D.bas; // profil de descente vers le toucher
@@ -114,6 +119,7 @@ export class Flotte {
   // --- toutes les 5 s : départs des terrains non animés, ordre d'arrivée, relief, pistes
   regule() {
     const T = this.T, t = T.t, G = new Map(), f = this.a.f, jour = this.jour();
+    for (const [id, S] of this.sont) for (const v of S) if (v.phase !== 'parking' || v.lieu !== id) S.delete(v);
     for (const a of this.L) {
       if (a.phase === 'parking') { if (a.champ || t < a.pret) continue; if (T.gareVu(a)) { a.pret = t + 300; continue; } if (!a.dest && !jour) { a.pret = t + 600; continue; } if (!this.decolle(a)) a.pret = t + 20 + Math.random() * 50; continue; }
       if (!a.vers || !a.eta) continue; if (a.r && !a.champ) { const n = a.r.L - a.s; a.eta = t + (n > 4e5 ? this.duree(a, n) : this.duree(a, n) / (n > 6 * NM ? lerp(1, a.fv || 1, .8) : 1)); if (a.phase === 'route' && n > a.r.L - a.fin + 14 * NM && n < 90 * NM) this.pisteAJour(a); if (a.type === 'dr400') { const d = f ? Math.hypot(a.x - f.x, a.y - f.y) : 1e9; a.mini = d < 3e4 ? this.a.terrain.height(a.x, a.y) + 330 : 0; } } else if (a.champ && a.P && /arrivee|finale/.test(a.phase)) a.eta = t + this.duree(a, Math.max(0, a.P.dec + 330 - a.u)); else continue;
@@ -127,7 +133,8 @@ export class Flotte {
   }
   update(dt) { // dt : temps simulé
     const f = this.a.f, k = this.n++; if ((this.ts -= dt) <= 0) { this.ts = 5; this.regule(); }
-    for (const a of this.L) { if (a.champ || a.phase === 'parking') continue; a.du = (a.du || 0) + dt; const d = f ? Math.max(Math.abs(a.x - f.x), Math.abs(a.y - f.y)) : 1e9; if (d > 1.3e5 && a.du < .45 && a.phase !== 'finale') continue; let h = a.du; a.du = 0; while (h > 0 && !a.champ && a.phase !== 'parking') { const e = Math.min(h, d > 1.3e5 ? 2 : .25); this.pas(a, e); h -= e; } if (a.phase === 'arrivee' || a.phase === 'finale') this.T.accueille(a); }
+    const A6 = this.a6 || (this.a6 = [0, 0, 0, 0, 0, 0]), r = k % 6; A6[r] = dt; const dt6 = A6[0] + A6[1] + A6[2] + A6[3] + A6[4] + A6[5], L = this.L; // un avion à plus de 200 km n'est regardé qu'une image sur six
+    for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.champ || a.phase === 'parking') { a.lo = false; continue; } if (a.lo && i % 6 !== r) continue; a.du = (a.du || 0) + (a.lo ? dt6 : dt); const d = f ? Math.max(Math.abs(a.x - f.x), Math.abs(a.y - f.y)) : 1e9; a.lo = i % 6 === r && d > 2.8e5 && dt < .3; if (d > 1.3e5 && a.du < (d > 2.8e5 ? 1.4 - (a.lo ? dt6 * .5 : 0) : .45) && a.phase !== 'finale') continue; /* loin du joueur : pas plus longs */ let h = a.du; a.du = 0; while (h > 0 && !a.champ && a.phase !== 'parking') { const e = Math.min(h, d > 1.3e5 ? 2 : .25); this.pas(a, e); h -= e; } if (a.phase === 'arrivee' || a.phase === 'finale') this.T.accueille(a); }
   }
   saute(t) { for (let u = 0; u < t; u += 5) { this.T.t += 5; this.regule(); for (const a of this.L) if (a.phase !== 'parking' && !a.champ) for (let i = 0; i < 2 && a.phase !== 'parking'; i++) this.pas(a, 2.5); } }
 }
