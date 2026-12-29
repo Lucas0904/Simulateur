@@ -25,12 +25,12 @@ const ignTuile = async (z, x, y) => {
 };
 const FR = (z, x, y) => { const n = 2 ** z, u = (x + .5) / n, v = (y + .5) / n; return u > .4855 && u < .5275 && v > .3335 && v < .3745; }; // métropole et Corse
 const pente = (d, z, y) => { let q = 0; for (let j = 4; j < 252; j += 8) for (let i = 4; i < 252; i += 8) q += Math.abs(d[j * 256 + i] - d[j * 256 + i + 4]) + Math.abs(d[j * 256 + i] - d[(j + 4) * 256 + i]); return q / (31 * 31 * 2) / (4 * WORLD / 2 ** z / 256 * scaleAt(WORLD / 2 - (y + .5) * WORLD / 2 ** z)); };
-let relN = 0; const relQ = [], relP = () => { while (relN < 8 && relQ.length) { relN++; relQ.pop()().finally(() => { relN--; relP(); }); } };
+let relN = 0; const relQ = [], relP = () => { while (relN < 8 && relQ.length) { relN++; let b = 0, v = 1e9; relQ.forEach((q, i) => { const e = q.d(); if (e < v) { v = e; b = i; } }); relQ.splice(b, 1)[0]().finally(() => { relN--; relP(); }); } };
 // Remplace d par le relief de l'IGN ; hors de France (points absents), le relief libre reste, avec un fondu sur une dizaine de points.
-const precise = (d, z, x, y) => new Promise(ok => { const t0 = performance.now(); relQ.push(async () => { try { if (performance.now() - t0 > 25000) return ok(false);
+const precise = (d, z, x, y, dist) => new Promise(ok => { let fini = false; const t0 = performance.now(); if (z === HMAX && dist() < 1.6) setTimeout(() => { fini = true; ok(false); }, 3500); /* sous l'avion, le départ n'attend pas */ relQ.push(Object.assign(async () => { try { if (performance.now() - t0 > 25000) return ok(false);
   const h = await ignTuile(z, x, y); if (!h) return ok(false); const W = 256; let n = 0; for (let i = 0; i < 65536; i++) if (!(Math.abs(h[i] - d[i]) < 260)) { h[i] = NaN; n++; }
-  if (n > 52000) return ok(false); if (!n) d.set(h); else { let m = Float32Array.from(h, v => vrai(v) ? 1 : 0); for (let p = 0; p < 2; p++) { const o = new Float32Array(65536); for (let j = 0; j < W; j++) { let q = 0; for (let i = -6; i <= 6; i++) q += m[j * W + clamp(i, 0, 255)]; for (let i = 0; i < W; i++) { o[i * W + j] = q / 13; q += m[j * W + clamp(i + 7, 0, 255)] - m[j * W + clamp(i - 6, 0, 255)]; } } m = o; } for (let i = 0; i < 65536; i++) if (vrai(h[i])) { const k = clamp(m[i] * 2 - 1, 0, 1); d[i] += (h[i] - d[i]) * k; } }
-  ok(true); } catch (e) { ok(false); } }); relP(); });
+  if (n > 52000 || fini) return ok(false); if (!n) d.set(h); else { let m = Float32Array.from(h, v => vrai(v) ? 1 : 0); for (let p = 0; p < 2; p++) { const o = new Float32Array(65536); for (let j = 0; j < W; j++) { let q = 0; for (let i = -6; i <= 6; i++) q += m[j * W + clamp(i, 0, 255)]; for (let i = 0; i < W; i++) { o[i * W + j] = q / 13; q += m[j * W + clamp(i + 7, 0, 255)] - m[j * W + clamp(i - 6, 0, 255)]; } } m = o; } for (let i = 0; i < 65536; i++) if (vrai(h[i])) { const k = clamp(m[i] * 2 - 1, 0, 1); d[i] += (h[i] - d[i]) * k; } }
+  ok(true); } catch (e) { ok(false); } }, { d: dist })); relP(); });
 // File de téléchargement : priorité recalculée, annulation des tuiles devenues inutiles.
 // Le relief libre contient de faux pics et de faux puits d'un à quelques points (1 800 m au bord de la mer près de Bastia) :
 // un point très au-dessus ou très au-dessous d'au moins 7 des 8 points situés à `R` cases prend leur altitude médiane. Seuil plus bas près de la mer et en plaine.
@@ -246,7 +246,7 @@ export class Terrain {
       const p = this.cx.getImageData(0, 0, 256, 256).data, d = new Float32Array(65536);
       for (let i = 0, j = 0; i < 65536; i++, j += 4) d[i] = p[j] * 256 + p[j + 1] + p[j + 2] / 256 - 32768;
       lisse(d, z); const pose = () => { t.d = d; this.onHeight && this.onHeight(t); for (const n of this.nodes.values()) if (n.mesh && n.hz < z && z <= this.hzFor(n.z) && this.inside(n, t)) n.dirty = true; };
-      if (z > 10 && this.fin !== false && FR(z, x, y) && pente(d, z, y) > .11) precise(d, z, x, y).then(v => { t.ign = v; pose(); }); else pose(); // bâtiments et arbres se posent une seule fois : on attend le relief précis
+      if (z > 10 && this.fin !== false && FR(z, x, y) && pente(d, z, y) > .11) precise(d, z, x, y, () => Math.hypot(tx(z, this.mx) - x - .5, ty(z, this.my) - y - .5)).then(v => { t.ign = v; pose(); }); else pose(); // bâtiments et arbres se posent une seule fois : on attend le relief précis
     });
     return t;
   }

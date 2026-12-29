@@ -93,17 +93,26 @@ void main(){ vec4 w = modelMatrix * vec4(position,1.); vec3 to = cameraPosition 
 export const LF = `varying vec4 vC; varying vec2 vH; varying float vR; void main(){ float q = length(gl_PointCoord - .5) * 2., r = q / vH.x; float g = exp(-r*r*3.5) * (1. - smoothstep(.8, 1., r)) * vC.a, h = vH.y * (exp(-q * 4.6) * .8 + exp(-q * q * 5.) * .2) * (1. - smoothstep(.7, 1., q)); if (vR > .02) { vec2 q2 = gl_PointCoord * 2. - 1.; h += step(0., q2.y) * vR * .85 * exp(-abs(q2.x) / max(vH.x, .02) * 1.9) * exp(-q2.y * 2.7) * (1. - smoothstep(.75, 1., q2.y)) * vC.a; } if (g + h < .004) discard; gl_FragColor = vec4((mix(vC.rgb, vec3(1.), smoothstep(.5, 1., g) * .7) * g + vC.rgb * h) / (g + h), g + h); }`;
 
 // Matière des pistes : enrobé posé par bandes, joints, fissures pontées, rustines, peinture usée, bords mangés par l'herbe. vR = (longueur, travers, demi-largeur, genre).
-const SURF = `uniform float uNei, uWet; varying float vG; varying vec4 vR; varying vec3 vD;
+const SURF = `uniform float uNei, uWet; uniform sampler2D uHer; uniform vec4 uSai; varying float vG; varying vec4 vR; varying vec3 vD;
 float hq(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float nq(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hq(i), hq(i+vec2(1,0)), f.x), mix(hq(i+vec2(0,1)), hq(i+vec2(1,1)), f.x), f.y); }
-void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = vR.xy; float fw = max(fwidth(p.x), fwidth(p.y)), fine = 1. - smoothstep(.02, .12, fw), mid = 1. - smoothstep(.15, .8, fw);
-  float big = nq(p * vec2(.012, .09)) * .6 + nq(p * vec2(.05, .31) + 7.) * .4, sp = nq(p * 1.3) * .5 + nq(p * 4.1) * .5, gr = fine > 0. ? nq(p * 38.) * .6 + nq(p * 95.) * .4 : .5;
+void pre(inout vec4 c){ // piste en herbe : brins, bandes de tonte, milieu usé par les roues, trèfle et taches sèches
+  vec2 p = vR.xy; float d = length(vD), fw = max(fwidth(p.x), fwidth(p.y)); mat2 M = mat2(.82, .57, -.57, .82);
+  vec3 t1 = texture2D(uHer, p / 1.9).rgb, t2 = texture2D(uHer, M * p / 7.3).rgb, t3 = texture2D(uHer, M * M * p / 31.).rgb; vec3 L = vec3(.3,.6,.1);
+  float k1 = dot(t1, L) / .10, k2 = dot(t2, L) / .10, k3 = dot(t3, L) / .10, big = nq(p * vec2(.021, .06)), moy = nq(p * .23) * .6 + nq(p * .9) * .4;
+  float usure = exp(-p.y * p.y / 9.) * .55 + .45 * exp(-(abs(p.y) - 2.) * (abs(p.y) - 2.) / .5); usure *= smoothstep(.30, .75, nq(p * vec2(.03, .5)) * .6 + moy * .4);
+  float ton = sin(p.y * 3.1416 / 2.4 + (nq(vec2(p.x * .05, 3.)) - .5) * .5); vec3 g = c.rgb * vec3(.56, .60, .56) * (1. + .085 * smoothstep(-.35, .35, ton) - .04) * (.86 + .30 * big);
+  float sec = smoothstep(.52, .78, moy * .55 + big * .45); g = mix(g, vec3(.165,.16,.075), sec * .38 * (1. - uSai.x)); g = mix(g, vec3(.06,.105,.035), smoothstep(.62, .80, nq(p * .41 + 17.)) * .35); g = mix(g, vec3(.17,.145,.09), clamp(usure, 0., 1.) * .62);
+  float f1 = 1. - smoothstep(.02, .10, fw); g *= mix(1., clamp(mix(k2, k1, .66), .42, 1.6), .22 + .55 * f1) * mix(1., clamp(k3, .6, 1.5), .5); c.rgb = g;
+  float e = vR.z - abs(p.y) + (nq(p * .5) - .5) * 2.4 + (nq(p * 2.1) - .5); c.a *= smoothstep(-.2, 2.2, e); }
+void surf(inout vec4 c){ if (vR.w > 2.5) { pre(c); return; } if (vR.w > 1.5) return; float d = length(vD); vec2 p = vR.xy; float fw = max(fwidth(p.x), fwidth(p.y)), fine = 1. - smoothstep(.02, .12, fw), mid = 1. - smoothstep(.15, .8, fw);
+  float big = nq(p * vec2(.012, .09)) * .6 + nq(p * vec2(.05, .31) + 7.) * .4, sp = nq(p * 1.3) * .5 + nq(p * 4.1) * .5, gr = fine > 0. ? nq(p * 41.) * .30 + nq(p * mat2(83., 31., -31., 83.)) * .38 + nq(p * 197.) * .32 : .5;
   if (vR.w < .5) {
     float lane = 5., li = floor(p.y / lane + .5), lf = abs(fract(p.y / lane + .5) - .5) * lane; float wob = (nq(vec2(p.x * .35, li * 9.)) - .5) * .09;
-    c.rgb *= .80 + .34 * big; c.rgb *= 1. + mid * .16 * (sp - .5); c.rgb *= 1. + fine * .75 * (gr - .5); c.rgb *= .97 + .06 * hq(vec2(li, 3.));
+    c.rgb *= .80 + .34 * big; c.rgb *= 1. + mid * .13 * (sp - .5); c.rgb *= 1. + fine * .62 * (gr - .5); c.rgb *= 1. + mid * .10 * (nq(p * vec2(.09, 2.3)) - .5); c.rgb *= .97 + .06 * hq(vec2(li, 3.));
     float je = 1. - smoothstep(.02, .02 + max(.035, fw), abs(.5 * lane - lf + wob)); c.rgb *= 1. - .38 * je * mid;
     float cx = p.x + (nq(vec2(p.y * .55, floor(p.x / 37.))) - .5) * 1.6, cc = abs(fract(cx / 37.) - .5) * 37.; float ck = 1. - smoothstep(.03, .03 + max(.05, fw), 18.5 - cc); c.rgb = mix(c.rgb, vec3(.028,.029,.031), ck * mid * .75 * step(.3, hq(vec2(floor(p.x / 37.), 5.))));
-    vec2 cr = p * vec2(.13, .21) + (vec2(nq(p * .5), nq(p * .5 + 9.)) - .5) * .9; float cv = nq(cr), v = abs(cv - .5) / max(fwidth(cv), 1e-5) * fw; c.rgb *= 1. - .17 * mid * (1. - smoothstep(.012, .02 + fw, v)) * smoothstep(.5, .6, nq(p * .03 + 4.));
+    float fy = p.y - (li + .28 * (hq(vec2(li, 8.)) - .5)) * lane - (nq(vec2(p.x * .11, li * 7.)) - .5) * 2.6 - (nq(vec2(p.x * 1.1, li * 3.)) - .5) * .5 - (nq(vec2(p.x * 5.3, li)) - .5) * .09, lz = smoothstep(.56, .64, nq(vec2(p.x * .023, li * 13. + 2.))); c.rgb *= 1. - .34 * mid * lz * (1. - smoothstep(.006 + .02 * nq(vec2(p.x * .9, li)), .02 + fw, abs(fy))); // fissures en long, une par bande de pose
     vec2 pc = floor(p / vec2(46., 7.)), pf = fract(p / vec2(46., 7.)); float pa = step(.88, hq(pc + 2.)) * step(.12, pf.x) * step(pf.x, .12 + .5 * hq(pc)) * step(.1, pf.y) * step(pf.y, .8); c.rgb *= 1. - .26 * pa;
     float e = vR.z - abs(p.y), en = (nq(vec2(p.x * .8, sign(p.y) * 5.)) - .5) * 1.1 + (nq(p * 3.) - .5) * .5; c.a *= smoothstep(-.12 - fw, .12 + fw, e + en * .5 - .25); c.rgb = mix(c.rgb, vec3(.11,.105,.075), .5 * (1. - smoothstep(0., 1.6, e + en)));
   } else { float wear = nq(p * vec2(.7, 5.)) * .45 + sp * .35 + gr * .2; c.rgb *= .80 + .2 * big + .08 * gr; c.a *= mix(.8, 1. - smoothstep(.56, .74, wear) * .62, mid) * .8 * smoothstep(0., 3., vR.z - abs(p.y) + (nq(p * .35) - .5) * 4.); }
@@ -114,7 +123,7 @@ void surf(inout vec4 c){ if (vR.w > 1.5) return; float d = length(vD); vec2 p = 
 export class AirportView {
   constructor(scene, aps, terrain, flat) {
     this.g = new THREE.Group(); scene.add(this.g); this.aps = aps; this.t = terrain; this.flat = flat; this.live = new Map(); this.nei = { value: 0 }; this.uni = { uMou: terrain.uni.uWet, uPx: { value: 800 }, uLight: { value: 0 }, uCurve: terrain.uni.uCurve, uFog: terrain.uni.uFog, ...BR };
-    const near = m => { m.onBeforeCompile = s => { s.uniforms.uNei = this.nei; s.uniforms.uWet = terrain.uni.uWet; s.vertexShader = 'attribute float gm; varying float vG; attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vG = gm; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
+    const near = m => { m.onBeforeCompile = s => { s.uniforms.uNei = this.nei; s.uniforms.uWet = terrain.uni.uWet; s.uniforms.uHer = terrain.uni.herbe; s.uniforms.uSai = terrain.uni.uSais; s.vertexShader = 'attribute float gm; varying float vG; attribute vec4 rw; varying vec4 vR; varying vec3 vD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rw; vG = gm; vD = mvPosition.xyz; mvPosition.xyz *= ' + m.userData.pull + '; gl_Position = projectionMatrix * mvPosition;');
         s.fragmentShader = SURF + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n surf(diffuseColor);').replace('#include <colorspace_fragment>', 'if (uWet > .02 && vR.w < 1.5) { vec3 v_ = normalize(vBrW - cameraPosition); float f_ = pow(1. - clamp(-v_.y, 0., 1.), 5.), fl = smoothstep(.38, .72, nq(vR.xy * vec2(.045, .22)) * .65 + nq(vR.xy * vec2(.4, .9)) * .35); gl_FragColor.rgb = mix(gl_FragColor.rgb * (1. - .28 * uWet), uFogC, uWet * f_ * mix(.30, .78, fl)); }\n#include <photo>\n#include <colorspace_fragment>'); }; return brumer(m, terrain.uni); };
     this.mat = near(Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { userData: { pull: '.9965' } }));
   }
@@ -143,7 +152,7 @@ export class AirportView {
     const GM = [], gomme = (r, u) => { if (r.surf !== 'H' || r.len < 900) return 0; const k = Math.min(1, r.len / 2600), z = t => smooth(60, 260, t) * (1 - smooth(480, 1050, t)); return k * k * Math.max(z(u - (r.d0 || 0)), z(r.len - u - (r.d1 || 0))); }; // gomme laissée par les atterrissages, plus dense sur les grandes pistes
     const quad = (r, u0, u1, w0, w1, c, al = 1, nu = 0) => { // subdivisé dans la longueur pour suivre le sol
       nu = nu || Math.max(1, Math.ceil(Math.abs(u1 - u0) / 60)); const nw = Math.abs(w1 - w0) > 12 ? 4 : 1, b = P.length / 3;
-      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); GM.push(gomme(r, lerp(u0, u1, i / nu))); RW.push(lerp(u0, u1, i / nu) % 4096, lerp(w0, w1, j / nw), r.w / 2 + 1, c === W ? 1 : typeof c === 'function' && r.surf === 'H' ? 0 : 2); }
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { P.push(...pt(r, lerp(u0, u1, i / nu), lerp(w0, w1, j / nw))); const n = typeof c === 'function' ? c(i, j) : c; C.push(n[0], n[1], n[2], al); GM.push(gomme(r, lerp(u0, u1, i / nu))); RW.push(lerp(u0, u1, i / nu) % 4096, lerp(w0, w1, j / nw), r.w / 2 + 1, c === W ? 1 : typeof c === 'function' && r.surf === 'H' ? 0 : r.surf === 'S' || r.surf === 'T' || typeof c !== 'function' ? 2 : 3); }
       for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = b + i * (nw + 1) + j; I.push(k, k + 1, k + nw + 1, k + 1, k + nw + 2, k + nw + 1); }
     };
     const light = (r, u, w, h, c, dir, size) => { const p = pt(r, u, w); lp.push(p[0], p[1] + h, p[2]); lc.push(...c, 1); if (dir === 0) ld.push(0, 0, 0); else { const q = (r.hdg + (dir > 0 ? 180 : 0)) * RAD; ld.push(Math.sin(q), -Math.cos(q), 1); } ls.push(size); return lp.length / 3 - 1; };
@@ -168,7 +177,7 @@ export class AirportView {
         }
       } else {
         const c0 = r.surf === 'S' ? [.85, .88, .92] : r.surf === 'T' ? [.5, .44, .34] : [.20, .25, .115];
-        quad(r, 0, L, -h, h, (i, j) => { const v = 1 + ((i * 7919 + j * 131) % 17) / 17 * .1; return c0.map(x => x * v); }, .5);
+        quad(r, 0, L, -h, h, (i, j) => { const v = 1 + ((i * 7919 + j * 131) % 17) / 17 * .1; return c0.map(x => x * v); }, r.surf === 'S' || r.surf === 'T' ? .5 : .86);
         for (let u = 0; u <= L; u += Math.max(50, L / 14)) for (const sg of [-1, 1]) quad(r, Math.max(0, u - 3), Math.min(L, u + 3), sg * h - .6, sg * h + .6, W, 1, 1);
         for (const e of [0, 1]) quad(r, e ? L - 1.2 : 0, e ? L : 1.2, -h, h, W, .9, 1);
       }
