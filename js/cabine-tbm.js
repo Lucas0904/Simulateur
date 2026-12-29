@@ -5,7 +5,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { RAD, clamp, lerp } from './geo.js';
 import { Kit, V, bloc, coussin, gaine, nappe, Coque } from './cabine-kit.js';
 import * as E from './ecrans-g3000.js';
-import { ecran } from './systemes.js';
+import { cadence } from './cadence.js';
 const sw = f => f.sys ? f.sys.sw : { src: 1, gen: 1, ign: 1, pompe: 1, sel: 1, cond: 2 };
 
 export class CabineTBM {
@@ -137,6 +137,6 @@ export class CabineTBM {
     const L = this.lev, i = f.eng[0]; v(L.thr.rotation, 'x', f.reverse ? -.75 : i.on || i.dem ? lerp(-.5, .42, a.thr) : -.95); L.man.rotation.x = -.5; if (L.cond && f.sys) v(L.cond.rotation, 'x', [-.95, -.3, .1][f.sys.sw.cond]); v(L.flap.rotation, 'x', lerp(.38, -.45, f.flap / 2)); v(this.train.position, 'y', f.gear ? -.02 : .024, 8); this.tab.rotation.x = -f.trim * 3;
     const c = Math.round(S.hdg / 2) * 2; if (c !== this.cap) { this.cap = c; const q = this.compas; q.c.fillStyle = '#0c0d0e'; q.c.fillRect(0, 0, 40, 17); for (let d = -40; d <= 40; d += 10) { const h = Math.round(c / 10) * 10 + d, x = 20 + (h - c) * .55; if (x < 1 || x > 39) continue; const b = (h % 360 + 360) % 360; if (b % 30) { q.c.fillStyle = '#e9ecee'; q.c.fillRect(x - .15, 10, .3, 4); } else q.txt({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[b] || b / 10, x, 7, 5); } q.c.fillStyle = '#ff7a2a'; q.c.fillRect(19.8, 1, .4, 15); q.fini(); }
     this.lampe.intensity = night * .13; this.lueur.intensity = night * .16; K.tick(f, S, dt, night);
-    const dim = lerp(1, .62, night), Q = this.screens; this.n = (this.n || 0) + 1; const big = Q.filter(s => !s.rare), s = this.n % 9 ? big[this.k = (this.k + 1) % big.length] : Q.filter(s => s.rare)[this.r = ((this.r || 0) + 1) % 2]; const d = s => { s.c.save(); ecran(s, S, s.nom ?? this.screens.indexOf(s)); s.c.restore(); s.m.material.color.setScalar(dim); s.t.needsUpdate = true; }; if (!this.pret) { this.pret = 1; Q.forEach(d); } else d(s);
+    cadence(this.screens, S, lerp(1, .62, night));
   }
 }

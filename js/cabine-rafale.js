@@ -6,7 +6,7 @@ import { RAD, clamp, lerp } from './geo.js';
 import { Kit, bloc, coussin, gaine, nappe } from './cabine-kit.js';
 import * as E from './ecrans-rafale.js';
 import { secours } from './ecrans-g3000.js';
-import { ecran } from './systemes.js';
+import { cadence, vu } from './cadence.js';
 
 // Bord de la verrière : z, demi-largeur, hauteur du bord, hauteur du sommet.
 const BORD = [[2.2, .03, .69, .72], [2.08, .17, .7, .77], [1.78, .222, .76, .95], [1.48, .27, .82, 1.12], [1.18, .305, .88, 1.27], [.88, .335, .93, 1.39], [.58, .37, .95, 1.47], [.28, .395, .955, 1.53], [-.02, .42, .96, 1.585], [-.32, .435, .96, 1.62], [-.62, .445, .97, 1.64], [-1.05, .44, .98, 1.64]];
@@ -121,6 +121,6 @@ export class CabineRafale {
   update(f, S, dt, night) {
     const K = this.K, a = f.in, v = (o, k, t, q = 14) => { o[k] += (t - o[k]) * Math.min(1, dt * q); }; K.nuit = night; this.reflet.color.setScalar(lerp(.8, .05, night)); v(this.stick.rotation, 'x', -clamp(a.pitch, -1, 1) * .14, 22); v(this.stick.rotation, 'z', clamp(a.roll, -1, 1) * .14, 22); // quelques centimètres seulement
     const Y = this.manY; v(this.man.position, 'y', f.ab > .02 ? lerp(Y[1] + (Y[2] - Y[1]) * .25, Y[2], f.ab) : lerp(Y[0], Y[1], a.thr)); v(this.train.position, 'y', this.trainY[f.gear ? 1 : 0], 8); this.lampe.intensity = night * .22; this.lueur.intensity = night * .09; K.tick(f, S, dt, night);
-    const h = this.hud; for (const g of h.g) g.visible = S.hud; if (S.hud) { E.vth(h.c, h.cv.width, h.cv.height, S, this.hudFov, this.bas); h.t.needsUpdate = true; } h.m.material.opacity = lerp(1, .55, night); const dim = lerp(1, .6, night), Q = this.screens; this.n = (this.n || 0) + 1; const d = s => { s.c.save(); ecran(s, S, s.nom ?? this.screens.indexOf(s)); s.c.restore(); s.m.material.color.setScalar(dim); s.t.needsUpdate = true; }, gr = Q.filter(s => !s.rare), ra = Q.filter(s => s.rare); if (!this.pret) { this.pret = 1; Q.forEach(d); } else if (this.n % 10) d(gr[this.k = ((this.k || 0) + 1) % gr.length]); else d(ra[this.r = ((this.r || 0) + 1) % ra.length]);
+    const h = this.hud; for (const g of h.g) g.visible = S.hud; if (S.hud && vu(h.m, S)) { E.vth(h.c, h.cv.width, h.cv.height, S, this.hudFov, this.bas); h.t.needsUpdate = true; } h.m.material.opacity = lerp(1, .55, night); cadence(this.screens, S, lerp(1, .6, night));
   }
 }

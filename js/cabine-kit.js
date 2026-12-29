@@ -1,6 +1,7 @@
 // Outils de construction des cabines : repère de la planche en mètres (x vers la gauche, y vers le haut, z vers le nez),
 // matières à grain, plaques gravées, interrupteurs, boutons, coque percée de vitres. Les pièces fixes sont réunies par matière.
 import * as THREE from '../vendor/three.module.min.js';
+import { decoupe } from './champ.js';
 import { RAD, clamp, lerp } from './geo.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -56,9 +57,9 @@ export class Kit {
         for (let i = 0; i < gp.count; i++) { const j = a + i; v.fromBufferAttribute(gp, i).applyMatrix4(M); P.set([v.x, v.y, v.z], j * 3); const p = [v.x, v.y, v.z]; v.fromBufferAttribute(gn, i).applyMatrix3(q).normalize(); N.set([v.x, v.y, v.z], j * 3); if (gu) U.set([gu.getX(i), gu.getY(i)], j * 2); const X = Math.abs(v.x), Y = Math.abs(v.y), Z = Math.abs(v.z); W.set(g1 ? [g1.getX(i), g1.getY(i)] : X > Y && X > Z ? [p[2] * 15, p[1] * 15] : Y > Z ? [p[0] * 15, p[2] * 15] : [p[0] * 15, p[1] * 15], j * 2); }
         const c = g.index ? g.index.count : gp.count; for (let i = 0; i < c; i += 3) { const T = [0, 1, 2].map(t => (g.index ? g.index.getX(i + t) : i + t) + a); I.set(mir ? [T[0], T[2], T[1]] : T, b + i); } a += gp.count; b += c; }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.BufferAttribute(U, 2)); G.setAttribute('uv1', new THREE.BufferAttribute(W, 2)); G.setIndex(new THREE.BufferAttribute(I, 1));
-      const o = new THREE.Mesh(G, m); o.frustumCulled = false; o.castShadow = !m.transparent; o.receiveShadow = true; this.C.add(o);
+      const o = new THREE.Mesh(G, m); o.frustumCulled = false; o.castShadow = !m.transparent; o.receiveShadow = true; this.C.add(...decoupe(o));
     } this.lots.clear();
-    this.C.traverse(o => { if (o.isMesh && !o.material.transparent && !o.material.isMeshBasicMaterial) { o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius > .02; o.receiveShadow = true; } });
+    this.C.traverse(o => { if (o.isMesh && !o.material.transparent && !o.material.isMeshBasicMaterial) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius > .02; o.receiveShadow = true; } });
   }
   // Pièce mobile : groupe placé dans le repère, face vers le pilote si tilt est donné (0 : verticale, positif : penchée vers le haut).
   mob(p, tilt, par) { const G = new THREE.Group(); G.position.set(...p); if (tilt !== undefined) { G.rotation.order = 'YXZ'; G.rotation.set(-tilt, Math.PI, 0); } (par || this.C).add(G); return G; }

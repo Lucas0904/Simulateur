@@ -27,7 +27,7 @@ function primaire(c, w, h, S, cop) {
   Bx(c, W - 158, 388, 152, 120, '#000', '#7a848d', 1.5); carte(c, W - 157, 389, 150, 118, S, { rg: Math.min(10, S.ndRange || 10), fs: 11, cy: .6, R: .55, av: 9 });
   if (S.f.stall > .25 && !S.stalled) { F(c, 18, 700, AR); T(c, 'AOA', 168, 300, AM); } touches(c, W, 536, 513, cop ? ['', 'Attitude', 'PFD Map', 'Traffic', 'PFD Opt', 'Overlays', 'OBS', 'Active NAV', 'Sensors', '', 'WX Radar', 'TFC Map'] : ['Map Range -', 'Map Range +', 'PFD Map', 'Traffic', 'PFD Opt', 'Overlays', 'OBS', 'Active NAV', 'Sensors', '', 'WX Radar', 'TFC Map'].map(t => t.replace('Map Range', 'RNG')), [2]); c.restore();
 }
-export const pfd = (c, w, h, S) => primaire(c, w, h, S), pfd2 = (c, w, h, S) => primaire(c, w, h, S, 1);
+export const pfd = (c, w, h, S) => primaire(c, w, h, S), pfd2 = (c, w, h, S) => primaire(c, w, h, S, 1); pfd.ms = 50; pfd2.ms = 90;
 
 // Cadran en arc du bandeau moteur.
 function arc(c, x, y, r, v, mx, red, t, val, u, jaune) { const a0 = Math.PI * .8, a1 = Math.PI * 2.2, A = q => lerp(a0, a1, clamp(q / mx, 0, 1)); c.lineCap = 'butt'; for (const [a, b, col, l] of [[0, jaune || red, '#e9edf0', 3], [jaune || red, red, AM, 5], [red, mx, RD, 5]]) if (b > a) { c.strokeStyle = col; c.lineWidth = l; c.beginPath(); c.arc(x, y, r, A(a), A(b)); c.stroke(); } const q = A(v), col = v > red ? RD : jaune && v > jaune ? AM : WH; const s = Math.sin(q), k = Math.cos(q); Pg(c, [x + k * (r - 3), y + s * (r - 3), x + k * (r - 15) - s * 5, y + s * (r - 15) + k * 5, x + k * (r - 15) + s * 5, y + s * (r - 15) - k * 5], col); F(c, 13, 600, AR); T(c, t, x, y - 14, WH); F(c, 21, 700, AR); T(c, val, x, y + 6, col === WH ? G : col); F(c, 11, 600, AR); T(c, u, x, y + 23, GR); }
