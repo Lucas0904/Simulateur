@@ -18,6 +18,9 @@ DR400/180, TBM 930, A320neo, A350-900, Falcon 8X et Rafale C. Sources et parts e
 Onglet « Entre amis » : un joueur crée une partie et envoie le lien ou le code, jusqu'à huit joueurs. Pas de compte, pas de partie publique, pas de messagerie.
 Les appareils se parlent directement (WebRTC, `js/net.js`) ; des relais publics Nostr servent seulement à la mise en relation, chiffrée avec une clé tirée du code. Sans serveur relais (TURN), certains réseaux d'entreprise, d'école ou mobiles peuvent refuser la liaison. Affichage des amis : `js/online.js`. Essais : `node tests/online.cjs`, avec un relais local.
 
+## Accès par codes
+Quand `actif` vaut `true` dans `js/acces-config.js`, le simulateur ne se charge qu'avec un code lié à un pseudo (`js/acces.js`). L'administrateur crée, bloque et supprime les codes dans `admin.html`. Les droits sont dans `firestore.rules`, à coller dans la console Firebase en remplaçant `UID_ADMIN`. Le dépôt étant public, ce verrou n'arrête pas un développeur décidé. Essais : `node tests/acces.cjs`, avec les émulateurs Firebase.
+
 ## Développer
 Aucune compilation : servir le dossier (`python3 -m http.server 8080`), puis ouvrir `http://localhost:8080`.
 Essais en vol automatiques : `node tests/flight.mjs [avion]`.
