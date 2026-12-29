@@ -207,9 +207,9 @@ export class Flight {
       const da = -(this.flapVal('CL') - cl0) / s.CLa;
       if (da) { if (this.hold !== null) this.hold += da * DEG; this.trim = clamp(this.trim - (s.Cma * da + this.flapVal('Cm') - cm0) / s.Cmde, -0.8, 0.8); }
     }
-    // aérofreins sol : sortent au toucher ou au décollage interrompu (plus de 72 kt), rentrent dès que les gaz sont remis
-    if (this.armed && this.wheels > 1 && this.in.thr < 0.12 && d.gs > 37) { this.spoil = 1; this.spAuto = true; }
-    else if (this.wheels && this.spoil && this.in.thr > 0.5 && !this.reverse || this.spAuto && !this.wheels && this.in.thr > 0.3) { this.spoil = 0; this.spAuto = false; }
+    // aérofreins sol : sortent au toucher ou au décollage interrompu (plus de 72 kt), rentrent dès que les gaz sont remis. Les inverseurs les sortent aussi, armés ou non
+    if ((this.armed && this.in.thr < 0.12 || this.reverse && s.autobrake) && this.wheels > 1 && d.gs > 37) { this.spoil = 1; this.spAuto = true; }
+    else if (this.wheels && this.spoil && this.in.thr > 0.5 && !this.reverse || this.spAuto && !this.wheels && this.in.thr > 0.3 && !this.reverse) { this.spoil = 0; this.spAuto = false; }
     this.spoilPos += clamp(this.spoil - this.spoilPos, -dt / 1.2, dt / 0.8);
     const c = this.coefs(al, M, agl);
     d.as = c.as * DEG; this.stall = tas > 12 && !this.onGround ? smooth(c.as - 0.07, c.as - 0.015, al) : 0;
