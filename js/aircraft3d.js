@@ -3,6 +3,25 @@ import * as THREE from '../vendor/three.module.min.js';
 import { RAD, clamp, lerp, smooth } from './geo.js';
 
 const std = (color, rough = .38, metal = .05, x = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...x });
+// Tôlerie : joints de panneaux, rivets, tôle très légèrement bombée, traces d'usage. o : { fus: pas des cadres, tour: circonférence } ou { aile: pas des nervures, lo: longerons [a, b] (z = a + b |x|), boud: [[a, b, x0, x1]] boudins de dégivrage }
+const G = v => Number(v).toFixed(4);
+function tole(m, o) {
+  const old = m.onBeforeCompile, k = JSON.stringify(o); m.onBeforeCompile = (s, r) => {
+    old.call(m, s, r); s.vertexShader = 'varying vec3 vTo;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTo = position;');
+    const code = o.fus ? `float tA = (fract(vTo.z / ${G(o.fus)}) - .5) * ${G(o.fus)}, tb = floor(vTo.z / ${G(o.fus)}), tn = vMapUv.y * 12. + .5 * mod(floor(tb / 3.), 2.), tC = (fract(tn) - .5) * ${G(o.tour / 12)}; float ta3 = mod(tb, 3.) < .5 ? 1. : 0.;
+      float tj = max(tl(tA, .0022) * ta3, tl(tC, .0018) * .75), tr = max(tp(vec2(tA - .014, tC)), max(tp(vec2(tA + .014, tC)), tp(vec2(tC - .014, vTo.z)))); ${o.suie ? `float su = exp(-pow((vTo.y - ${G(o.suie[0])}) / ${G(o.suie[1])}, 2.)) * smoothstep(0., .35, vTo.z - ${G(o.suie[2])}) * exp(-max(0., vTo.z - ${G(o.suie[2])}) / ${G(o.suie[3])}); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05,.046,.042), su * .55);` : ''}`
+      : `float ax = abs(vTo.x), tA = (fract(ax / ${G(o.aile)}) - .5) * ${G(o.aile)}, tj = 0., tr = tp(vec2(tA, vTo.z)), boud = 0.; tj = tl(tA, .0016) * step(mod(floor(ax / ${G(o.aile)}), 3.), .5) * .8; ${(o.lo || []).map(([a, b]) => `{ float q = vTo.z - ${G(a)} - ${G(b)} * ax; tj = max(tj, tl(q, .002)); tr = max(tr, max(tp(vec2(q - .014, ax)), tp(vec2(q + .014, ax)))); }`).join(' ')} ${(o.boud || []).map(([a, b, x0, x1]) => `boud = max(boud, step(vTo.z, ${G(a)} + ${G(b)} * ax) * step(${G(a - .6)} + ${G(b)} * ax, vTo.z) * step(${G(x0)}, ax) * step(ax, ${G(x1)}));`).join(' ')} diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.022,.023,.025) * (1. + .25 * tl((fract(ax / .9) - .5) * .9, .008)), boud); tj *= 1. - boud; tr *= 1. - boud;`;
+    s.fragmentShader = `varying vec3 vTo;
+float tl(float x, float w){ float f = fwidth(x) + 1e-5; return (1. - smoothstep(w, w + f * 1.3, abs(x))) * min(1., .25 + w * 1.6 / f) * step(f, .06); }
+float tp(vec2 p){ float f = max(fwidth(p.x), fwidth(p.y)) + 1e-5; vec2 q = vec2(p.x, (fract(p.y / .032) - .5) * .032); return (1. - smoothstep(.0036, .0036 + f, length(q))) * (1. - smoothstep(.003, .010, f)); }
+` + s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+{ float lu = dot(diffuseColor.rgb, vec3(.3,.6,.1)), pe = smoothstep(.010, .022, lu); ${code}
+ diffuseColor.rgb *= 1. - pe * (.42 * tj + .30 * tr); roughnessFactor = clamp(roughnessFactor + pe * .25 * tj + ${o.aile ? '.35 * boud' : '0.'} + .05 * sin(vTo.z * 2.3 + vTo.x * 3.1) * sin(vTo.y * 4.1 + 1.), .04, 1.); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ normal = normalize(normal + .0065 * vec3(sin(vTo.z * 11.7 + vTo.y * 5.), sin(vTo.y * 13.1 + vTo.x * 7. + 1.), sin(vTo.z * 9.1 - vTo.x * 8.)));`);
+  };
+  const kk = m.customProgramCacheKey; m.customProgramCacheKey = () => kk.call(m) + 'tole' + k; return m;
+}
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 // Fuselage : sections [z, yCentre, largeur, hauteur, exposant]
@@ -123,9 +142,9 @@ const BUILD = {
     const ex = bar([.28, -.42, -1.1], [.28, -.58, -.85], .035, std(0x555, .5, .8)); R.add(ex); return { lights: { l: [-4.36, .1, .2], r: [4.36, .1, .2], tail: [0, .45, 4.65], bcn: [0, 1.45, 4.4], land: [[-2.7, -.33, -.5]] } };
   },
   tbm930(R, P) {
-    const white = std(0xf6f7f8, .26, .05), dk = std(0x273241, .3, .2), gold = std(0xb58b3d, .3, .4);
+    const white = tole(std(0xf6f7f8, .26, .05), { aile: .38, lo: [[-.70, .074], [.26, 0]], boud: [[-.79, .078, 1.2, 5.9], [5.07, .17, .3, 2.4]] }), dk = std(0x273241, .3, .2), gold = std(0xb58b3d, .3, .4);
     const map = livery({ base: '#f6f7f8', belly: '#273241', bellyY: .335, lines: [.2, .29, .42, .58, .75], bands: [{ c: '#b58b3d', p: [[0, .318], [.5, .33], [1, .2], [1, .215], [.5, .345], [0, .335]] }, { c: '#273241', p: [[.5, .345], [1, .215], [1, .5], [.5, .5]] }], win: { u0: .455, u1: .64, du: .052, v: .185, w: 46, h: 78 }, glass: [[[.318, .015], [.366, .012], [.38, .1], [.338, .13]], [[.342, .14], [.384, .112], [.428, .125], [.43, .195], [.352, .185]]], doors: [[.565, .09, .075, .25]], text: [{ t: 'F-HTBM', u: .78, v: .165, s: 58, c: '#273241' }] });
-    R.add(new THREE.Mesh(loft([[-3.75, .02, .5, .52], [-3.6, .0, .72, .74], [-3.1, -.05, .92, .98, 2.2], [-2.2, -.02, 1.14, 1.2, 2.3], [-1.35, .06, 1.27, 1.34, 2.3], [-.75, .22, 1.32, 1.6, 2.3], [0, .25, 1.34, 1.64, 2.3], [1.6, .24, 1.3, 1.6, 2.3], [2.8, .3, 1.06, 1.3, 2.2], [4.6, .5, .56, .75, 2], [6.5, .66, .12, .28]], 40), std(0xffffff, .25, .05, { map })));
+    R.add(new THREE.Mesh(loft([[-3.75, .02, .5, .52], [-3.6, .0, .72, .74], [-3.1, -.05, .92, .98, 2.2], [-2.2, -.02, 1.14, 1.2, 2.3], [-1.35, .06, 1.27, 1.34, 2.3], [-.75, .22, 1.32, 1.6, 2.3], [0, .25, 1.34, 1.64, 2.3], [1.6, .24, 1.3, 1.6, 2.3], [2.8, .3, 1.06, 1.3, 2.2], [4.6, .5, .56, .75, 2], [6.5, .66, .12, .28]], 40), tole(std(0xffffff, .25, .05, { map }), { fus: .42, tour: 4.6, suie: [-.36, .16, -2.55, 1.5] })));
     wing(R, [st(.55, -.42, -.95, 1.95, .16, 2), st(2.1, -.28, -.72, 1.72, .15, 1.5), st(5.95, .12, -.42, 1.08, .13, -1), st(6.25, .3, -.1, .75, .1, -1), st(6.42, .85, .35, .4, .09, 0)], [['flap', .05, 1.68, .72], ['ail', 1.72, 1.98, .74]], white, P, { cmat: white });
     wing(R, [st(.12, .62, 5.0, 1.2, .1), st(2.45, .66, 5.4, .72, .1)], [['elev', 0, 1, .62]], white, P); wing(R, [st(0, .7, 3.7, 2.6, .05), st(0, 1.15, 4.65, 1.7, .1), st(0, 2.85, 5.75, .85, .09)], [['rud', 1, 2, .66]], dk, P, { vert: true, mirror: false, cmat: dk });
     const pr = prop([0, .02, -3.82], 1.155, 5, 0, std(0xc9cdd1, .12, .95)); R.add(pr); P.push({ kind: 'prop', g: pr, i: 0 }); for (const s of [-1, 1]) { const e = bar([s * .42, -.18, -3.1], [s * .66, -.3, -2.55], .1, std(0x8a8078, .3, .9)); R.add(e); }
@@ -140,9 +159,9 @@ const BUILD = {
     wing: [st(2.4, -1.5, -10.8, 13.8, .14, 3), st(10.6, -.6, -4.7, 7.6, .115, 1.5), st(28.5, 1.25, 8.0, 2.9, .1, -1.5), st(30.4, 1.75, 9.6, 2.2, .095, -1), st(31.7, 2.8, 11.2, 1.5, .09, 0), st(32.3, 4.3, 12.9, .6, .08, 0)], flaps: [['flap', .06, .97, .76], ['flap', 1.02, 1.6, .76], ['ail', 1.66, 1.97, .76]],
     ht: [st(.8, 1.4, 27.0, 6.3, .1), st(9.4, 2.3, 32.4, 2.2, .09)], vt: [st(0, 2.6, 21.5, 11.8, .05), st(0, 3.7, 24.3, 9.4, .1), st(0, 12.0, 31.6, 3.5, .09)], eng: [10.5, -2.35, -11.4, 1.72, 7.2], nose: [-26.07, -5.1, .52, .38, .34], main: [5.3, 2.6, .7, .53, [[-.87, -1.02], [.87, -1.02], [-.87, 1.02], [.87, 1.02]]], win: { u0: .125, u1: .85, du: .0095, v: .205, w: 9, h: 15 }, doors: [[.1, .15, .017, .12], [.29, .15, .017, .12], [.6, .15, .017, .12], [.83, .15, .017, .12]] }); },
   falcon8x(R, P) {
-    const white = std(0xf5f6f7, .2, .05), al = std(0xc6cace, .2, .85), dk = std(0x1c2836, .25, .2);
+    const white = std(0xf5f6f7, .2, .05), al = tole(std(0xc6cace, .26, .6), { aile: .55, lo: [[-2.91, .589], [-.69, .457]] }), dk = std(0x1c2836, .25, .2);
     const map = livery({ base: '#f5f6f7', belly: '#c9ced4', bellyY: .36, bands: [{ c: '#1c2836', p: [[0, .3], [.45, .318], [1, .24], [1, .252], [.45, .333], [0, .312]] }, { c: '#a3803c', p: [[0, .316], [.45, .339], [1, .256], [1, .262], [.45, .347], [0, .322]] }], win: { u0: .215, u1: .60, du: .0268, v: .2, w: 26, h: 36 }, glass: [[[.083, .008], [.112, .006], [.122, .085], [.094, .112]], [[.097, .118], [.126, .092], [.146, .1], [.146, .155], [.106, .158]], [[.15, .103], [.167, .118], [.165, .155], [.15, .155]]], doors: [[.18, .115, .026, .2]], text: [{ t: 'F-HFLX', u: .70, v: .17, s: 40, c: '#1c2836' }] });
-    R.add(new THREE.Mesh(loft([[-13.0, -.38, .06, .06], [-12.75, -.35, .5, .5], [-12.1, -.24, 1.12, 1.15], [-11.1, -.06, 1.72, 1.74], [-10, .14, 2.2, 2.26], [-8.8, .25, 2.46, 2.5], [-6, .25, 2.5, 2.5], [0, .25, 2.5, 2.5], [4.2, .26, 2.42, 2.45], [6.8, .45, 1.95, 2.05], [9, .82, 1.2, 1.3], [10.6, 1.05, .75, .85]], 40), std(0xffffff, .22, .04, { map })));
+    R.add(new THREE.Mesh(loft([[-13.0, -.38, .06, .06], [-12.75, -.35, .5, .5], [-12.1, -.24, 1.12, 1.15], [-11.1, -.06, 1.72, 1.74], [-10, .14, 2.2, 2.26], [-8.8, .25, 2.46, 2.5], [-6, .25, 2.5, 2.5], [0, .25, 2.5, 2.5], [4.2, .26, 2.42, 2.45], [6.8, .45, 1.95, 2.05], [9, .82, 1.2, 1.3], [10.6, 1.05, .75, .85]], 40), tole(std(0xffffff, .22, .04, { map }), { fus: .5, tour: 7.85 })));
     wing(R, [st(1.0, -.72, -3.9, 6.3, .13, 2), st(4.3, -.5, -.9, 3.5, .11, 1), st(12.3, .25, 4.15, 1.25, .1, -1.5), st(12.75, .55, 4.75, .95, .09), st(13.1, 1.75, 5.9, .42, .08)], [['flap', .1, .97, .74], ['flap', 1.02, 1.6, .74], ['ail', 1.66, 1.96, .74]], al, P, { cmat: al });
     wing(R, [st(.1, 3.1, 8.6, 2.7, .09), st(4.4, 2.75, 11.1, 1.0, .09)], [['elev', .05, 1, .7]], white, P); wing(R, [st(0, 1.2, 5.6, 5.0, .06), st(0, 2.0, 6.6, 4.2, .1), st(0, 5.35, 9.9, 2.1, .1)], [['rud', 1.05, 2, .72]], dk, P, { vert: true, mirror: false, cmat: dk });
     for (const s of [-1, 1]) { const n = nacelle([s * 1.98, .78, 4.7], .6, 3.3, 0xf5f6f7); R.add(n); P.push({ kind: 'fan', g: n.userData.fan, i: s < 0 ? 0 : 2 }); const py = new THREE.Mesh(new THREE.BoxGeometry(.9, .16, 1.9), white); py.position.set(s * 1.25, .72, 6.1); R.add(py); }
