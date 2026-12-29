@@ -49,4 +49,5 @@ Le contrôle fait arriver sur la 04L et partir de la 04R tant que le vent arriè
 - Si le joueur reste arrêté plus de 20 s, le trafic reprend sa route. Un avion bloqué par lui près d'une minute peut finir par le traverser, sans collision comptée.
 - Un seul avion à la fois est aligné sur une piste.
 - Un avion prioritaire est annoncé au joueur : bandeau orange « Cède le passage », arrêt orange sur la ligne verte et, sur un terrain contrôlé, instruction du sol (`aCeder` dans `js/trafic.js`, `passage` dans `js/atc.js`).
+- À Roissy, la file arrêtée avant la piste intérieure traverse d'un coup, et les départs attendent qu'elle soit passée. Deux repoussages dont les trajets se croisent ne partent plus ensemble (`pousse` dans `js/trafic.js`) : ils pouvaient se bloquer pour toujours et remplir le terrain.
 - Essai : `node tests/roulage-joueur.mjs [OACI] [avion] [roulages] [-v]`, `GRAINE=` pour un autre tirage. Le pilote simulé suit la ligne verte et ne freine que pour un avion arrêté ou plus lent devant lui.
