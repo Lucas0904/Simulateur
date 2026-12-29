@@ -6,6 +6,7 @@ import { brumer } from './brume.js';
 import { LV, LF } from './airports.js';
 import { D, TAILLE } from './trafic.js';
 import { Peinture } from './peinture.js';
+import { mk as fins } from './engins.js';
 
 // --- petites pièces colorées réunies dans une seule géométrie ; l'avant est vers -z
 export class Forme {
@@ -46,9 +47,10 @@ const RONDE = {
 const CONES = { a320: [[-17.6, 5.5], [17.6, 5.5], [0, -16.2], [-5.7, -6], [5.7, -2]], a350: [[-32, 13], [32, 13], [0, -31], [-10.5, -7], [10.5, -7]], falcon8x: [[-13, 4], [13, 4]] };
 const h2 = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
 
+let FINS = null; // versions détaillées, pour les engins autour de l'avion du joueur
 class Lot { // un même modèle répété : au loin avec les autres avions, ou devant avec celui du joueur
   constructor(esc, nom, prox) {
-    const g = esc.geoms[nom] || (esc.geoms[nom] = MODELES[nom]()), n = prox ? 14 : nom === 'cone' ? 260 : 130, mk = (m, sc) => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sc.add(q); return q; };
+    const F = prox && (FINS || (FINS = fins(Forme)))[nom], cle = F ? nom + '+' : nom, g = esc.geoms[cle] || (esc.geoms[cle] = (F || MODELES[nom])()), n = prox ? 14 : nom === 'cone' ? 260 : 130, mk = (m, sc) => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sc.add(q); return q; };
     this.max = n; this.m = mk(prox ? esc.matP : esc.mat, prox ? esc.gp : esc.g); if (prox) { this.m.castShadow = this.m.receiveShadow = true; } else if (nom !== 'cone') { this.o = mk(esc.ombre, esc.g); this.o.renderOrder = 3; }
   }
   raz() { this.n = 0; this.k = 0; }
@@ -59,7 +61,7 @@ class Lot { // un même modèle répété : au loin avec les autres avions, ou d
 export class Escale {
   constructor(app) {
     this.a = app; this.g = new THREE.Group(); app.world.add(this.g); this.gp = new THREE.Group(); app.near.add(this.gp); this.geoms = {}; this.loin = {}; this.pres = {}; this.R = null; this.t = 0; this.moi = 1; this.sol = new Peinture(app);
-    this.mat = brumer(new THREE.MeshLambertMaterial({ vertexColors: true }), app.terrain.uni); this.matP = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .05 }); this.ombre = app.trafic.shade.clone(); this.ombre.uniforms = app.terrain.uni; this.ombre.defines = { BAS: '0.000' };
+    this.mat = brumer(new THREE.MeshLambertMaterial({ vertexColors: true }), app.terrain.uni); this.matP = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .05 }); this.matP.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (vColor.b < .03 && vColor.b > vColor.r * 1.9) roughnessFactor = .06; /* vitres */'); }; this.ombre = app.trafic.shade.clone(); this.ombre.uniforms = app.terrain.uni; this.ombre.defines = { BAS: '0.000' };
     this.feuM = () => new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: app.apv.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const N = 900, g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['col', 4], ['dir', 3], ['size', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(N * n), n).setUsage(THREE.DynamicDrawUsage)); this.spots = [app.world, app.near].map(s => { const l = new THREE.HemisphereLight('#ffe9c4', '#6b5b44', 0); s.add(l); return l; }); this.feux = new THREE.Points(g, this.feuM()); this.feux.frustumCulled = false; this.feux.renderOrder = 6; app.world.add(this.feux); this.nf = N;
   }
@@ -100,8 +102,11 @@ export class Escale {
     this.pose(L('cabineP'), cx, y1, cz, o.h + Math.PI / 2); const bx = o.X + ax * (1 - 5.5 / l), bz = o.Z + az * (1 - 5.5 / l), hh = lerp(y0, y1, 1 - 5.5 / l) - 1.4 - o.g - .9, cap = Math.atan2(ux, -uz); this.pose(L('appui'), bx, o.g + .9, bz, cap, Math.max(.5, hh)); this.pose(L('bogie'), bx, o.g, bz, cap);
   }
   lot(n, prox) { const o = prox ? this.pres : this.loin; if (!o[n]) { o[n] = new Lot(this, n, prox); o[n].raz(); } return o[n]; }
+  mur(X, Z, g, h) { // un engin ne se gare pas dans un bâtiment ; réponse gardée en mémoire
+    const B = this.a.bld, R = this.R, k = Math.round(X) + ',' + Math.round(Z); this.murs = this.murs || new Map(); if (this.murs.has(k)) return this.murs.get(k); if (!B.pret(...R.merc(X, Z))) return false; if (this.murs.size > 900) this.murs.clear(); const s = Math.sin(h) * 3, c = Math.cos(h) * 3, r = [[0, 0], [s, -c], [-s, c]].some(([x, z]) => B.hit(...R.merc(X + x, Z + z), g + 1.5)); this.murs.set(k, r); return r;
+  }
   ronde(id, X, Z, hd, g, graine, e, mien) { // véhicules ; e va de 1 (au travail) à 0 (partis)
-    const s = Math.sin(hd), c = Math.cos(hd), L = RONDE[id] || []; L.forEach(([n, x, z, r, ch], i) => { if (!mien && h2(graine, i) > ch) return; if (e <= .02) return; const q = 1 - e, rr = r * RAD, av = q * q * 34, x1 = x + (n === 'tracteur' ? -q * 26 : n === 'groupe' || n === 'fourgon' ? 0 : av), z1 = z + (n === 'groupe' || n === 'fourgon' ? -av : 0), px = X + c * x1 - s * z1, pz = Z + s * x1 + c * z1; if (mien && n === 'tracteur') return; const T = this.lot(n, 0); this.pose(M => { T.put(M, !mien); if (mien) this.lot(n, 1).put(M); }, px, g, pz, hd + rr); });
+    const s = Math.sin(hd), c = Math.cos(hd), L = RONDE[id] || []; L.forEach(([n, x, z, r, ch], i) => { if (!mien && h2(graine, i) > ch) return; if (e <= .02) return; const q = 1 - e, rr = r * RAD, av = q * q * 34, x1 = x + (n === 'tracteur' ? -q * 26 : n === 'groupe' || n === 'fourgon' ? 0 : av), z1 = z + (n === 'groupe' || n === 'fourgon' ? -av : 0), px = X + c * x1 - s * z1, pz = Z + s * x1 + c * z1; if (mien && n === 'tracteur') return; if (this.mur(px, pz, g, hd + rr)) return; const T = this.lot(n, 0); this.pose(M => { T.put(M, !mien); if (mien) this.lot(n, 1).put(M); }, px, g, pz, hd + rr); });
     if (e > .5) for (const [x, z] of CONES[id] || []) this.pose(M => (mien ? this.lot('cone', 1) : this.lot('cone', 0)).put(M), X + c * x - s * z, g, Z + s * x + c * z, 0);
   }
   update(dt) {

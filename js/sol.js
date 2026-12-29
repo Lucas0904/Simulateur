@@ -2,13 +2,24 @@
 // d'aérodrome (vert), eau douce (bleu). Dessinée une fois à partir de la BD TOPO de l'IGN.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, scaleAt } from './geo.js';
-import { PHOTO } from './terrain.js';
+import { PHOTO, MIL } from './terrain.js';
 import { tablier } from './monuments.js';
 
 const LARG = { 'Type autoroutier': 14, 'Route à 2 chaussées': 8, 'Bretelle': 5.5, 'Rond-point': 8, 'Route à 1 chaussée': 5.5 };
 export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|aerodrome|surface_hydrographique|equipement_de_transport)$/;
 export const dedans = (r, x, y) => { let k = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
 const taxi = f => f.L === 'piste_d_aerodrome' && /dur/i.test(f.P.nature || '');
+
+// Bases militaires : la BD TOPO n'en montre ni les voies ni les parkings. On les retrace d'après le réseau de roulage de data/aero.
+const reseaux = new Map();
+export async function militaires(t) {
+  const n = 2 ** t.z, lo = (t.x + .5) / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * (t.y + .5) / n))) * 57.29578, A = MIL.find(([, a, o]) => Math.hypot(la - a, (lo - o) * .69) < .04); if (!A) return [];
+  let p = reseaux.get(A[0]); if (!p) { p = fetch(`data/aero/${A[0]}.json`).then(r => r.ok ? r.json() : null).catch(() => null); reseaux.set(A[0], p); } const d = await p; if (!d) return [];
+  const T = WORLD / n, ay = Math.log(Math.tan(Math.PI / 4 + A[1] / 114.59156)) / (2 * Math.PI) * WORLD, k = 1 / (scaleAt(ay) * T), X0 = (A[2] / 360 * WORLD + WORLD / 2) / T - t.x, Y0 = (WORLD / 2 - ay) / T - t.y, pt = (x, z) => [X0 + x * k, Y0 + z * k], S = [], add = L => { const G = L.flatMap(([x, z]) => pt(x, z)); let ok = false; for (let i = 0; i < G.length; i += 2) if (G[i] > -.1 && G[i] < 1.1 && G[i + 1] > -.1 && G[i + 1] < 1.1) ok = true; if (ok) S.push({ L: 'piste_d_aerodrome', P: { nature: 'Piste en dur' }, G: [G] }); };
+  const rond = (x, z, r) => add(Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * .6283) * r, z + Math.sin(i * .6283) * r]));
+  for (let i = 0; i + 2 < d.e.length; i += 3) { if (d.e[i + 2]) continue; const a = d.e[i] * 2, b = d.e[i + 1] * 2, x = d.n[a] / 10, z = d.n[a + 1] / 10, u = d.n[b] / 10, v = d.n[b + 1] / 10, l = Math.hypot(u - x, v - z); if (l < .5 || l > 900) continue; const nx = -(v - z) / l * 9, nz = (u - x) / l * 9; add([[x + nx, z + nz], [u + nx, v + nz], [u - nx, v - nz], [x - nx, z - nz]]); rond(u, v, 9); }
+  for (const s of d.s) { const h = s[2] * Math.PI / 180, r = s[3] > 1 ? 13 : 24; rond(s[0] / 10 - Math.sin(h) * r * .45, s[1] / 10 + Math.cos(h) * r * .45, r); } return S;
+}
 
 export class Sol {
   constructor(terrain) { this.t = terrain; terrain.sol = this; this.map = new Map(); this.vide = new Set(); this.max = 1024; }

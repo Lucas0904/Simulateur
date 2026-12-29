@@ -18,7 +18,9 @@ export const BR = {
   uNu: { value: new THREE.Vector4(0, 0, 1, 20) },   // extinction, base, sommet, douceur de la couche nuageuse
   uBrG: { value: new THREE.Vector4(6.7e-8, 20, 0, 0) }, // courbure, relief du sommet, soleil 0..1, altitude de la caméra
   uBrC: { value: new THREE.Vector2() }, /* place de la caméra, pour le ciel qui n'a pas de position */ uBrO: { value: new THREE.Vector2() }, uBrL: { value: new THREE.Color() }, uBrH: { value: new THREE.Color() }, uBrS: { value: new THREE.Color() }, uBrA: { value: new THREE.Vector3(0, -1, 0) }, uBrN: { value: null },
+  uNbT: { value: null }, uNbO: { value: new THREE.Vector4(0, 0, 0, 0) }, // ombres des nuages : planche vue du dessus ; décalage, base des nuages, force
 };
+export const NB = 26000; // demi-côté de la planche, en mètres
 // Épaisseur optique seule (utilisable dans un vertex shader).
 THREE.ShaderChunk.brume_od = `
 uniform vec4 uBr, uNu, uBrG; uniform vec2 uBrO, uBrC; uniform sampler2D uBrN;
@@ -41,8 +43,9 @@ THREE.ShaderChunk.neige = `uniform float uSnow;
 vec3 neiger(vec3 c, float y, float ny, float k){ return mix(c, vec3(.86, .885, .93), smoothstep(uSnow - 200., uSnow + 250., y) * smoothstep(.3, .62, ny) * k); }`;
 // Couleur et opacité. Le shader doit déjà déclarer uSun, uFog, uFogC, uFogS.
 THREE.ShaderChunk.brume = `#include <brume_od>
-uniform vec3 uBrL, uBrH, uBrS, uBrA;
-float brSol(vec3 P){ if (uBr.x <= 0.) return 1.; return max(.07, exp(-uBr.x * .45 * max(uBr.y - brF(P.y, uBr.y, uBr.z), 0.) / max(uSun.y, .2))); }
+uniform vec3 uBrL, uBrH, uBrS, uBrA; uniform sampler2D uNbT; uniform vec4 uNbO;
+float brOmb(vec3 P){ if (uNbO.w < .01 || P.y > uNbO.z) return 0.; vec2 q = (P.xz + uSun.xz * ((uNbO.z - P.y) / max(uSun.y, .12)) + uNbO.xy) / ${NB}.; vec2 b = smoothstep(1., .86, abs(q)); return texture2D(uNbT, q * .5 + .5).r * b.x * b.y * uNbO.w; }
+float brSol(vec3 P){ float o_ = 1. - brOmb(P); if (uBr.x <= 0.) return o_; return o_ * max(.07, exp(-uBr.x * .45 * max(uBr.y - brF(P.y, uBr.y, uBr.z), 0.) / max(uSun.y, .2))); }
 vec3 brNappe(vec3 C, vec3 V, float T, float k){ // couleur d'une nappe : sombre dedans, blanche et modelée vue d'en haut
   float up = smoothstep(-6., 26., C.y - T), in_ = clamp(exp(-(T - C.y - V.y * .7 / k) * k * .95), 0., 1.), s = max(dot(V, uSun), 0.);
   vec3 c = mix(uBrL, uBrH, max(up, in_ * .75)); c += uBrS * uBrG.z * (pow(s, 5.) * .16 + pow(s, 40.) * .30) * max(in_, up * .6);
@@ -74,13 +77,13 @@ export function brumer(m, t) {
   m.onBeforeCompile = (s, r) => { old.call(m, s, r); Object.assign(s.uniforms, fogUni(t));
     s.vertexShader = 'varying vec3 vBrW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 b_ = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n b_ = instanceMatrix * b_;\n#endif\n vBrW = (modelMatrix * b_).xyz; }');
     const F = s.fragmentShader.includes('#include <photo>') ? s.fragmentShader : s.fragmentShader.replace('#include <colorspace_fragment>', '#include <photo>\n#include <colorspace_fragment>');
-    s.fragmentShader = 'varying vec3 vBrW; uniform vec3 uSun, uFogC, uFogS; uniform float uFog;\n#include <brume>\n' + F.replace('#include <photo>', '{ vec4 b_ = brume(vBrW); gl_FragColor.rgb = mix(gl_FragColor.rgb, b_.rgb, b_.a); }\n#include <photo>'); };
+    s.fragmentShader = 'varying vec3 vBrW; uniform vec3 uSun, uFogC, uFogS; uniform float uFog;\n#include <brume>\n' + F.replace('#include <photo>', 'gl_FragColor.rgb *= 1. - .62 * brOmb(vBrW); { vec4 b_ = brume(vBrW); gl_FragColor.rgb = mix(gl_FragColor.rgb, b_.rgb, b_.a); }\n#include <photo>'); };
   m.customProgramCacheKey = () => key.call(m) + 'brume'; return m;
 }
 
 // Réglage à chaque image. wx.fog = { vis, h, patch, wave } : visibilité dans la nappe, épaisseur, bancs, ondulation.
 export class Brume {
-  constructor(t) { this.t = t; if (!BR.uBrN.value) BR.uBrN.value = motif(); Object.assign(t.uni, BR); BR.uBrG.value.x = t.uni.uCurve ? t.uni.uCurve.value : 6.7e-8; this.sx = this.sy = 0; this.g = null; }
+  constructor(t) { this.t = t; if (!BR.uBrN.value) { BR.uBrN.value = motif(); const o = BR.uNbT.value = new THREE.DataTexture(new Uint8Array(512 * 512), 512, 512, THREE.RedFormat); o.magFilter = o.minFilter = THREE.LinearFilter; o.needsUpdate = true; } Object.assign(t.uni, BR); BR.uBrG.value.x = t.uni.uCurve ? t.uni.uCurve.value : 6.7e-8; this.sx = this.sy = 0; this.g = null; }
   F(y, T, s) { const x = (y - T) / s; return y - s * (x > 18 ? x : Math.log(1 + Math.exp(Math.max(x, -18)))); }
   update(app, mx, my, sc, wx, camY, dt) {
     const w = wx.fog, b = BR.uBr.value, n = BR.uNu.value; const drift = app.t; const u = (mx * sc - drift * -Math.sin(wx.w[0] * Math.PI / 180) * wx.w[1] * .5) / PER, v = (-my * sc - drift * Math.cos(wx.w[0] * Math.PI / 180) * wx.w[1] * .5) / PER; BR.uBrO.value.set(u - Math.floor(u), v - Math.floor(v));

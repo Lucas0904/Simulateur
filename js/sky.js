@@ -1,7 +1,7 @@
 // Ciel, soleil, étoiles, nuages et couleurs de lumière selon l'heure.
 import * as THREE from '../vendor/three.module.min.js';
 import './grade.js';
-import { BR, fogUni } from './brume.js';
+import { BR, fogUni, NB } from './brume.js';
 import { RAD, DEG, clamp, lerp, smooth } from './geo.js';
 
 // Position du soleil : jour de l'année, heure UTC, latitude, longitude.
@@ -100,8 +100,16 @@ export class Sky {
     if (this.puff > .001) dens = lerp(dens, 3 / 70, this.puff ** 2); // traversée d'un cumulus
     this.t.brume.colors(amb, sun, el, ov, this.night); for (const c of [T.uFogC.value, T.uFogS.value, u.uFogC.value]) c.lerp(BR.uBrL.value, ov * .82); this.inCloud = Math.max(this.puff || 0, clamp(this.t.brume.local(camAlt) * 90, 0, 1));
     T.uFog.value = dens; this.cu.uFog.value = dens; this.cu.uSunC.value.setRGB(...p.sun); this.cu.uAmb.value.setRGB(...amb); this.cu.uDark.value = lerp(1, .62, wx.cover) * (1 - .13 * (wx.storm || 0)); u.uVb.value = dens * Math.max(200, Math.min(1600, wx.cover > .5 ? wx.base - camAlt : 1600)) * (1 - smooth(6000, 16000, wx.vis));
-    this.light.color.setRGB(...sun); this.light.intensity = 3.1; this.light.position.copy(dir).multiplyScalar(100); this.hemi.color.setRGB(...amb); this.hemi.groundColor.setRGB(...amb.map((v, i) => v * [.62, .62, .5][i])); this.hemi.intensity = 3.1;
+    this.light.color.setRGB(...sun); this.omA = lerp(this.omA || 0, this.ombre(0, camAlt, 0), .06); this.light.intensity = 3.1 * (1 - this.omA); this.light.position.copy(dir).multiplyScalar(100); this.hemi.color.setRGB(...amb); this.hemi.groundColor.setRGB(...amb.map((v, i) => v * [.62, .62, .5][i])); this.hemi.intensity = 3.1;
   }
+  // planche des ombres portées : chaque bouffée basse y dépose une tache douce (102 m par point)
+  planche(ci, cj, C) {
+    const t = BR.uNbT.value, D = t.image.data, N = 512, px = 2 * NB / N, F = this.fo || (this.fo = new Float32Array(N * N)); F.fill(0);
+    for (const c of this.list) { if (c[9] === undefined) continue; const R = c[3] * .74 / px, x = (c[0] - (ci + .5) * C + NB) / px - .5, y = (c[2] - (cj + .5) * C + NB) / px - .5; for (let v = Math.max(0, Math.ceil(y - R)); v <= Math.min(N - 1, y + R); v++) for (let u = Math.max(0, Math.ceil(x - R)); u <= Math.min(N - 1, x + R); u++) { const q = 1 - ((u - x) ** 2 + (v - y) ** 2) / (R * R); if (q > 0) F[v * N + u] += q * 1.5; } }
+    for (let i = 0; i < N * N; i++) D[i] = 255 * (1 - Math.exp(-F[i] * 1.6)); t.needsUpdate = true;
+  }
+  // part de soleil masquée par les cumulus en un point du monde affiché
+  ombre(x, y, z) { const o = BR.uNbO.value, S = this.sun; if (o.w < .01 || y > o.z || !BR.uNbT.value) return 0; const h = (o.z - y) / Math.max(S.y, .12), u = Math.round(((x + S.x * h + o.x) / NB * .5 + .5) * 512 - .5), v = Math.round(((z + S.z * h + o.y) / NB * .5 + .5) * 512 - .5); return u < 0 || v < 0 || u > 511 || v > 511 ? 0 : BR.uNbT.value.image.data[v * 512 + u] / 255 * o.w; }
   // champ de nuages déterministe autour de la caméra
   updateClouds(mx, my, sc, wx, cam, dt) {
     this.off += dt; const C = 5200, wxo = this.off * wx.wind[0], wzo = this.off * wx.wind[1];
@@ -110,7 +118,7 @@ export class Sky {
       this.cell = id; this.list = []; const R = 8;
       if (wx.cover > .02) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
         const a = ci + i, b = cj + j; let s = Math.abs((a * 73856093) ^ (b * 19349663)) % 2147483646 + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; r(); r();
-        if (r() > wx.cover * 1.15) continue; const cx = (a + r()) * C, cz = (b + r()) * C, big = .6 + r() * 1.1, dk = wx.cover > .8, th = (wx.top - wx.base) * (.45 + r() * .5) * Math.min(1, big), n = dk ? Math.round(lerp(4, 7, r())) : Math.round(lerp(16, 30, r()) * big), dist = Math.hypot(i, j), keep = dk ? 1 : dist > 5 ? .22 : dist > 2.6 ? .45 : 1;
+        if (r() > wx.cover * 1.15) continue; const cx = (a + r()) * C, cz = (b + r()) * C, big = (.6 + r() * 1.1) * (wx.cover > .8 ? 1 : 1 + .4 * smooth(.25, .6, wx.cover)), dk = wx.cover > .8, th = (wx.top - wx.base) * (.45 + r() * .5) * Math.min(1, big), n = dk ? Math.round(lerp(4, 7, r())) : Math.min(34, Math.round(lerp(14, 26, r()) * big)), dist = Math.hypot(i, j), keep = dk ? 1 : dist > 5 ? .22 : dist > 2.6 ? .45 : 1;
         if (!dk) { // cumulus : une à trois tours soudées par de grosses bouffées centrales, puis des bourgeons plus petits autour
           const nc = 1 + Math.floor(r() * 2.4 * Math.min(1.2, big)), ax = r() * 6.283, K = Array.from({ length: nc }, (_, q) => { const o = (q - (nc - 1) / 2) * (620 + r() * 260) * big; return [cx + Math.cos(ax) * o, cz + Math.sin(ax) * o, th * (q === (nc >> 1) ? 1 : .45 + r() * .4), (640 + r() * 220) * big]; }), E0 = 980 * big;
           for (let k = 0; k < Math.ceil(n * keep) && this.list.length < this.max; k++) { const [kx, kz, kh, kr] = K[k % nc], q = Math.floor(k / nc), co = q < 3, h = co ? q * .27 + r() * .12 : r() ** 1.25, a2 = r() * 6.283, rr = (co ? r() * .28 : Math.sqrt(.25 + r() * .75) * Math.sqrt(1 - h * .82)) * kr, z = (co ? 430 + r() * 150 : 200 + r() * 200 * (1.2 - h * .5)) * big * (co ? Math.min(1.25, 1 / Math.sqrt(keep)) : 1 / Math.sqrt(keep)), X = kx + Math.cos(a2) * rr, Zz = kz + Math.sin(a2) * rr;
@@ -124,6 +132,8 @@ export class Sky {
         if (r() > wx.c2 * 1.3) continue; for (let k = 0; k < n && this.list.length < this.max; k++) { const z = (420 + r() * 420) * (dist > 5 ? 1.8 : dist > 2.6 ? 1.35 : 1); this.list.push([(a + r()) * C, wx.b2 + r() * 260, (b + r()) * C, z, Math.floor(r() * 8) + (r() > .5 ? 8.01 : .01), .5 + r() * .25, .55 + r() * .3]); }
       }
     }
+    if (this.omb !== this.cell || !this.omK) { this.omb = this.cell; this.omK = 1; this.planche(ci, cj, C); }
+    { const k = clamp((.8 - wx.cover) / .1, 0, 1) * smooth(.04, .16, this.sun.y), o = BR.uNbO.value; o.set(ex - (ci + .5) * C, ez - (cj + .5) * C, wx.base + 120, .92 * k); }
     const L = this.list, cx = cam.x, cy = cam.y, cz = cam.z; let near = 0; for (const c of L) { const X = c[0] - ex, Z = c[2] - ez; c[7] = (X - cx) ** 2 + (c[1] - cy) ** 2 + (Z - cz) ** 2; const R = c[3] * .72; if (wx.cover <= .85 && c[7] < R * R) near += 1 - c[7] / (R * R); } this.puff = lerp(this.puff || 0, clamp(near * .9, 0, 1), Math.min(1, dt * 2.5));
     if (!this.n || ++this.n % 6 === 1) { L.sort((a, b) => b[7] - a[7]); this.n = this.n || 1; }
     const S = this.sun, A = this.inst.array, B = this.info.array; const N = this.n || 0, T = this.t; L.forEach((c, i) => { if (c[8] === undefined || (N + i) % 180 === 0) { const X = mx + (c[0] - ex) / sc, Y = my - (c[2] - ez) / sc, t = c[1] < 5200 && T.best(9, X, Y, false); c[8] = t ? T.sample(t, X, Y) : 0; } /* un nuage qui toucherait un versant rétrécit : sinon le relief le coupe net */ const z = wx.cover > .85 ? c[3] : Math.min(c[3], Math.max(0, (c[1] - c[8]) / .5)); A[i * 4] = c[0] - ex; A[i * 4 + 1] = c[1]; A[i * 4 + 2] = c[2] - ez; A[i * 4 + 3] = z < c[3] * .3 ? 0 : z; B[i * 4] = c[4]; B[i * 4 + 1] = c[5]; B[i * 4 + 2] = c[6]; B[i * 4 + 3] = c[9] === undefined ? 9 : c[9] * S.x + c[10] * S.y + c[11] * S.z; }); this.cu.uBase.value = wx.cover > .8 ? -1e5 : wx.base;
