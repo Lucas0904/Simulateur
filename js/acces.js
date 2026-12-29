@@ -5,7 +5,7 @@ import { Session, W, ABC, norme, souple, propre, joli } from './acces-api.js';
 const JOURS = 7, $ = i => document.getElementById(i); // sans réseau, l'accès reste ouvert sept jours après la dernière vérification
 const moi = new Session('acces-moi'), adm = new Session('acces-admin');
 const garde = { get v() { try { return JSON.parse(localStorage.getItem('acces-code')); } catch (e) { return null; } }, set v(x) { x ? localStorage.setItem('acces-code', JSON.stringify(x)) : localStorage.removeItem('acces-code'); } };
-let lance = false;
+let lance = false, sansInstall = false;
 const joue = () => { if (lance) return; lance = true; const p = $('porte'); if (p) p.remove(); $('load').classList.remove('off'); import('./main.js'); };
 
 // oui, non (motif), ou réseau
@@ -21,11 +21,16 @@ function porte(etat) {
   if (lance) { location.reload(); return; } // accès coupé pendant une partie
   let p = $('porte'); if (!p) { p = document.createElement('main'); p.id = 'porte'; document.body.append(p); }
   $('load').classList.add('off');
-  const g = garde.v || {}, app = document.documentElement.classList.contains('app'), ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-  p.innerHTML = `<form><h1>Simulateur France</h1><p>L'accès est sur invitation. Entre ton pseudo et le code que tu as reçu.</p>${ios && !app ? "<p class=\"info\">Installe d'abord l'appli : touche Partager, puis « Sur l'écran d'accueil ». Ouvre-la, et entre ton code dedans.</p>" : ''}
+  const g = garde.v || {}, app = document.documentElement.classList.contains('app'), ios = /iPhone|iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  // sur iPhone et iPad, chaque navigateur garde son propre accès : entrer le code avant l'installation userait une place pour rien
+  if (ios && !app && !sansInstall && !g.c) {
+    p.innerHTML = `<form><h1>Simulateur France</h1><p>Installe d'abord l'appli. Tu entreras ton code dedans.</p><p class="info">1. Ouvre cette page dans Safari, pas dans une messagerie.<br>2. Touche Partager, puis « Sur l'écran d'accueil ».<br>3. Ouvre « Simu France » depuis l'écran d'accueil.</p><button id="acN" type="button">Continuer sans installer</button><a href="admin.html">Administration</a></form>`;
+    $('acN').onclick = () => { sansInstall = true; porte(etat); }; return;
+  }
+  p.innerHTML = `<form><h1>Simulateur France</h1><p>L'accès est sur invitation. Entre ton pseudo et le code que tu as reçu.</p>
     <label for="acP">Pseudo</label><input id="acP" maxlength="24" autocomplete="nickname" autocapitalize="off" spellcheck="false">
     <label for="acC">Code</label><input id="acC" maxlength="600" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
-    <p id="acM" role="alert"></p><button id="acE" class="on" type="submit">Entrer</button><button id="acD" type="button">Je n'ai pas de code : envoyer une demande</button><a href="admin.html">Administration</a></form>`;
+    <p id="acM" role="alert"></p><button id="acE" class="on" type="submit">Entrer</button><button id="acD" type="button">Pas de code, ou code refusé : envoyer une demande</button><a href="admin.html">Administration</a></form>`;
   $('acP').value = g.p || ''; $('acC').value = g.c ? joli(g.c) : '';
   const dit = (t, bon) => { $('acM').textContent = t; $('acM').className = bon ? 'bon' : ''; }, occupe = v => { $('acE').disabled = $('acD').disabled = v; }; dit(TXT[etat] || '');
   // tout le message reçu collé dans une case : on y prend le pseudo et le code (Safari retire les retours à la ligne)
@@ -44,11 +49,11 @@ function porte(etat) {
         nom = (await moi.lire('codes/' + c)).pseudo; if (souple(nom) !== souple(v)) { occupe(false); return dit('Ton code est bon, mais il a été créé pour un autre pseudo. Écris le pseudo exactement comme dans le message reçu.'); }
       }
       garde.v = { c, p: nom, vu: Date.now() }; joue();
-    } catch (x) { dit(panne(x) || (x.code === 403 ? `Le code ${joli(c)} n'est pas accepté : il est mal recopié, bloqué, supprimé, ou déjà utilisé sur trop d'appareils. Recopie-le depuis le message reçu, ou demande un nouveau code.` : `Le service a répondu une erreur (${x.code} ${String(x.motif).slice(0, 60)}). Envoie une capture de cet écran.`)); occupe(false); }
+    } catch (x) { dit(panne(x) || (x.code === 403 ? `Le code ${joli(c)} n'est pas accepté : il est mal recopié, bloqué, supprimé, ou déjà utilisé sur trop d'appareils. Recopie-le depuis le message reçu. Si c'est le bon, touche « envoyer une demande » : on pourra te redonner une place.` : `Le service a répondu une erreur (${x.code} ${String(x.motif).slice(0, 60)}). Envoie une capture de cet écran.`)); occupe(false); }
   };
   $('acD').onclick = async () => {
     const v = pseudo(); if (!v) return; occupe(true); dit('Envoi…', 1);
-    try { await avec(() => moi.ecrit([W.pose('demandes/' + moi.uid, { pseudo: v }, [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }])])); dit("Demande envoyée. Quand elle sera acceptée, tu recevras un code à entrer ici.", 1); }
+    try { await avec(() => moi.ecrit([W.pose('demandes/' + moi.uid, { pseudo: v }, [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }])])); dit("Demande envoyée. Quand elle sera acceptée, entre ici le code que tu as, ou celui que tu vas recevoir.", 1); }
     catch (x) { dit(panne(x) || "La demande n'est pas partie. Réessaie."); }
     occupe(false);
   };
