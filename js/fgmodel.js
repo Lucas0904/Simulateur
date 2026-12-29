@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp } from './geo.js';
 import * as I from './instruments.js';
 import { dalle } from './cabine-kit.js';
+import { ecran } from './systemes.js';
 
 const lcd = v => (c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }; // fenêtres du FCU
 const a350ND = I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot);
@@ -69,7 +70,7 @@ export class FGAircraft {
       // positions quantifiées : échelle et décalage dans la matrice
       o.matrixAutoUpdate = false; const base = new THREE.Matrix4().makeScale(...p.sz).setPosition(...p.lo); o.userData = { base, map }; o.matrix.copy(base); fixNormals(m, p.sz, glass ? 0 : p.in && !this.d.ext ? 1 : /^inst|^interior-inst/.test(p.tex || '') ? 1 : /^interior/.test(p.tex || '') ? 2 : 0, this.uRE || (this.uRE = { value: new THREE.Vector4(...(this.d.retro || [1, .84, .64]), 0) }));
       const ops = (p.ops || []).filter(o => o.t !== 'mat'); if (ops.length) { const k = JSON.stringify(ops); if (!this.dyn.has(k)) this.dyn.set(k, { ops, list: [] }); this.dyn.get(k).list.push(o); }
-      const draw = this.d.screens && this.d.screens[p.name[0]]; if (draw) this.screen(o, draw); (p.in ? this.inn : this.out).push(o);
+      const draw = this.d.screens && this.d.screens[p.name[0]]; if (draw) this.screen(o, draw), this.scr[this.scr.length - 1].nom = p.name[0]; (p.in ? this.inn : this.out).push(o);
       if (p.em) this.em.push({ m, e: p.em }); if (this.d.prop.includes(p.name[0])) (this.props = this.props || []).push(o); this.body.add(o);
     }
     for (const s of D.j.screens || []) { // écran du GPS
@@ -104,13 +105,13 @@ export class FGAircraft {
     for (const { m, e } of this.em) { const k = e.q && !test(e.q, P) ? 0 : +(P[e.p] ?? 0); m.emissive.setRGB(...e.e).multiplyScalar(Math.min(1.2, k)); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } }
     if (this.uRE) this.uRE.value.w = night;
     if (this.props) { const r = P['engines/engine[0]/rpm'] || 0; for (const m of this.props) if (/running/.test(m.name)) { m.material.opacity = this.isIn ? .13 : .42; m.material.depthWrite = false; } else m.visible = r < 500; }
-    for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 ? 1 : 0;
+    for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 && !(f.sys && (!f.sys.sw.balise || !f.sys.niv)) ? 1 : 0;
     for (const g of this.ab) { const k = f.eng.some(e => e.on) ? f.ab || 0 : 0; g.visible = k > .02; g.scale.set(1, 1, k * (.92 + .12 * Math.sin(t * 61) + .06 * Math.sin(t * 97))); }
     if (this.isIn && this.d.texts) this.texts(S);
-    if (this.isIn && this.scr.length) for (let n = this.d.quads ? 1 : this.scr.length > 4 ? 2 : (this.sk = (this.sk || 0) + 1) % 10 ? 0 : 1; n--;) { let s; if (this.d.quads) { this.sk = (this.sk || 0) + 1; const L = this.sk % 8 ? this.big || (this.big = this.scr.filter(q => q.cv.width > 400)) : this.small || (this.small = this.scr.filter(q => q.cv.width < 400)), k = this.sk % 8 ? 'kb' : 'ks'; s = L[this[k] = ((this[k] || 0) + 1) % L.length]; } else s = this.scr[this.k = ((this.k || 0) + 1) % this.scr.length]; s.c.save(); s.draw(s.c, s.cv.width, s.cv.height, S); s.c.restore(); s.m.material.color.setScalar(lerp(1, .72, night)); s.t.needsUpdate = true; }
+    if (this.isIn && this.scr.length) for (let n = this.d.quads ? 1 : this.scr.length > 4 ? 2 : (this.sk = (this.sk || 0) + 1) % 10 ? 0 : 1; n--;) { let s; if (this.d.quads) { this.sk = (this.sk || 0) + 1; const L = this.sk % 8 ? this.big || (this.big = this.scr.filter(q => q.cv.width > 400)) : this.small || (this.small = this.scr.filter(q => q.cv.width < 400)), k = this.sk % 8 ? 'kb' : 'ks'; s = L[this[k] = ((this[k] || 0) + 1) % L.length]; } else s = this.scr[this.k = ((this.k || 0) + 1) % this.scr.length]; s.c.save(); ecran(s, S, s.nom ?? this.scr.indexOf(s)); s.c.restore(); s.m.material.color.setScalar(lerp(1, .72, night)); s.t.needsUpdate = true; }
   }
   texts(S) {
-    const V = this.d.texts(S); for (const x of this.txt) { const v = V[x.n]; if (v === undefined || v === x.v) continue; x.v = v; const c = x.c; c.clearRect(0, 0, 192, 40); c.font = '30px Segments, monospace'; c.textBaseline = 'middle'; c.textAlign = x.al; c.fillStyle = '#ffb347'; c.fillText(v, x.al === 'right' ? 190 : x.al === 'left' ? 2 : 96, 21); x.t.needsUpdate = true; }
+    const V = this.d.texts(S), mort = S.f && S.f.sys && S.f.sys.niv < 2; if (mort) for (const k in V) V[k] = ''; for (const x of this.txt) { const v = V[x.n]; if (v === undefined || v === x.v) continue; x.v = v; const c = x.c; c.clearRect(0, 0, 192, 40); c.font = '30px Segments, monospace'; c.textBaseline = 'middle'; c.textAlign = x.al; c.fillStyle = '#ffb347'; c.fillText(v, x.al === 'right' ? 190 : x.al === 'left' ? 2 : 96, 21); x.t.needsUpdate = true; }
   }
   evide(o) { // index sans les triangles qui tiennent dans le creux de la cabine, dessinée à part
     this.plein = o.geometry.index; const P = o.geometry.attributes.position, I = this.plein.array, v = new THREE.Vector3(), s = this.d.scale || 1, O = this.d.off, d = new Uint8Array(P.count), k = []; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.userData.base).multiplyScalar(s); d[i] = this.d.creux(v.x + O[0], v.y + O[1], v.z + O[2]) ? 1 : 0; }

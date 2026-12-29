@@ -2,12 +2,14 @@
 // Repère monde : x est, y haut, z sud. Repère avion : x droite, y haut, z arrière.
 import { Quaternion, Vector3 } from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, G, clamp, lerp, smooth, scaleAt, atmosphere, casFrom, tasFromCas, wrap360 } from './geo.js';
+import { regime } from './systemes.js';
 
 const V = () => new Vector3();
 const _air = V(), _f = V(), _m = V(), _p = V(), _v = V(), _n = V(), _w = V(), _t = V(), _fw = V(), _sd = V();
 const _q = new Quaternion(), _qi = new Quaternion();
 const DT = 1 / 200;
 
+const E0 = s => ({ a320: .03, a350: .06 }[s.id] || .015); // débit de l'APU (kg/s)
 export class Flight {
   constructor(spec, world) {
     this.s = spec;
@@ -197,8 +199,8 @@ export class Flight {
       if (this.flap === 1 && this.slats && s.slat1.ext && d.cas < s.slat1.ext) this.slats = false; // A350 : sortie automatique
       this.flapF += clamp((this.flap === 1 && this.slats ? 0 : 1) - this.flapF, -dt / s.flapT, dt / s.flapT);
     }
-    const B = this.bloc; if (!(B && B.volets)) this.flapPos += clamp(this.flap - this.flapPos, -dt / s.flapT, dt / s.flapT);
-    if (!s.fixedGear && !(B && (B.train && this.gear || B.gravite && !this.gear))) this.gearPos += clamp(this.gear - this.gearPos, -dt / s.gearT[1], dt / s.gearT[0]);
+    const B = this.bloc; if (!(B && B.volets)) { const k = this.hyd ? this.hyd.volets : 1; this.flapPos += clamp(this.flap - this.flapPos, -dt / s.flapT * k, dt / s.flapT * k); }
+    if (!s.fixedGear && !(B && (B.train && this.gear || B.gravite && !this.gear))) { const k = this.hyd && !(B && B.gravite) ? this.hyd.train : 1; this.gearPos += clamp(this.gear - this.gearPos, -dt / s.gearT[1] * k, dt / s.gearT[0] * k); }
     // Aide au pilotage (avions sans commandes électriques) : quand les volets bougent, l'assiette tenue suit la portance
     // gagnée ou perdue et le compensateur accompagne, comme un pilote qui garde sa trajectoire.
     if (this.assist && !s.fbw && !(this.law && this.law.q !== undefined) && !this.onGround) {
@@ -307,14 +309,15 @@ export class Flight {
     // souffle de l'hélice sur la queue : gouvernes efficaces dès l'arrêt, et nez tiré à gauche
     if (dq > 1) { _m.x += dq * s.S * s.c * (s.Cmde * S.e + s.Cmq * qg * c2 * 0.5); _m.y -= dq * s.S * s.b * (s.Cndr * (S.r - s.swirl) + s.Cnr * rg * b2 * 0.5); }
 
+    if (this.deseq && !onG) _m.z -= this.deseq; // carburant plus lourd d'un côté
     // --- moteurs
     let flow = 0, sfl = 0;
     { const pret = this.abC > 0 && this.fuel > 0 && this.eng.some(e => e.on && !e.fail && e.n > .9); this.abR += clamp((pret ? this.abC : 0) - this.abR, -dt * 2.5, dt * .55); } // la postcombustion s'allume quand le moteur est au plein gaz sec, et monte en 2 s
     this.eng.forEach((en, k) => {
       const E = s.engines[k];
-      if (en.dem) { en.dem += dt / (E.type === 'jet' ? 24 : E.type === 'turboprop' ? 18 : 2.2); en.r = Math.min(1, en.dem); if (en.dem >= 1) { en.on = true; en.n = 0; en.dem = 0; } } else if (en.on && this.fuel > 0) en.r = 1; else en.r *= Math.exp(-dt / (E.type === 'piston' ? .7 : 7)); // r : rotation, 1 au ralenti
+      if (en.dem) { if (!en.att) en.dem += dt / (en.dur || (E.type === 'jet' ? 24 : E.type === 'turboprop' ? 18 : 2.2)); en.r = Math.min(1, regime(E.type, en.dem)); if (en.dem >= 1) { en.on = true; en.n = 0; en.dem = 0; } } else if (en.on && this.fuel > 0) en.r = 1; else en.r *= Math.exp(-dt / (E.type === 'piston' ? .7 : 7)); // r : rotation, 1 au ralenti
       const has = this.fuel > 0 && en.on && !en.fail;
-      const tgt = has ? inp.thr : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) * (E.spool || 1) : E.type === 'turboprop' ? 0.9 : 0.35;
+      const tgt = has ? inp.thr * (this.reg ?? 1) : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) * (E.spool || 1) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);
       let T = has ? this.thrust(k, en.n, u, M, atm) * (1 - 0.18 * (this.ice || 0)) * (1 - (this.carb || 0)) : -E.drag * Q;
       if (this.reverse && onG && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
@@ -329,7 +332,7 @@ export class Flight {
       }
       flow += has ? E.sfc * (E.type === 'jet' ? Math.max(E.T * .047 * Math.pow(atm.rho / 1.225, .35), Math.abs(T)) : this.puissance(E, atm) * Math.max(E.type === 'piston' ? .07 : .22, en.n)) / 1000 + (E.ab ? this.ab * E.ab / 1000 * E.sfcAb : 0) : 0; // débit de ralenti des réacteurs, puissance réelle à l'altitude pour les hélices
     });
-    this.dq = sfl; this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
+    this.dq = sfl; flow *= this.riche || 1; if (this.sys && this.sys.apu > .2) flow += E0(s); this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
     this.g = _f.y / (this.mass * G);
 
     // --- poids, puis roues dans le repère monde
@@ -352,7 +355,7 @@ export class Flight {
       _fw.set(Math.sin(st), 0, -Math.cos(st)).applyQuaternion(this.q); _fw.addScaledVector(_n, -_fw.dot(_n)).normalize();
       _sd.crossVectors(_fw, _n);
       const vf = _v.dot(_fw), vs = _v.dot(_sd), hard = w.surface ? w.surface(gx, gy) : 1;
-      const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1), 0, 1)) : 0;
+      const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1) * (this.hyd ? this.hyd.frein : 1), 0, 1)) : 0;
       const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * (s.frein || 0.62);
       const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
       const Fy = -N * mu * clamp(slip / 0.14, -1, 1);

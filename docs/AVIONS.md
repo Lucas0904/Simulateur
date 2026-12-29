@@ -55,6 +55,19 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 - **Pilote automatique** : volets rentrés, il réduit la montée quand la vitesse approche du décrochage.
 - Estimés, sans source chiffrée : force du souffle et de l'effet de sol, seuils de la protection de basse vitesse. Consommation de l'A350 en croisière non vérifiée, faute de source.
 
+## Circuits et mise en route
+
+`js/systemes.js` (logique), `js/systemes-ui.js` (page « Systèmes »). Essai : `node tests/systemes.mjs [avion]`.
+
+- **Trois états de départ** : avion en marche, avion préparé (vols de ligne : courant et air déjà là, il reste à lancer les moteurs), avion froid (réglage « Moteurs coupés »). La page montre l'étape suivante, la fait à la demande, ou fait tout.
+- **Airbus** : ordre des étapes d'après la [documentation FlyByWire](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/starting-the-aircraft/) et la [fiche A350 d'Aerofly](https://www.aerofly.com/aircraft-tutorials/a350/), qui décrivent des simulateurs. Lancement du LEAP-1A avec ventilation, puis allumage, d'après [Aviation Hunt](https://www.aviationhunt.com/?p=8653). [Hydraulique de l'A320](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/hyd/) : trois circuits, PTU, pompes électriques, éolienne. Écrans en essai pendant 25 s (40 s au plus sur l'avion).
+- **TBM 930** : carburant ouvert après 13 % de NG, démarreur limité à 30 s, déséquilibre maximal de 15 USG, d'après le [manuel du TBM 850](https://tbm.aero/documents/file/128). Ouvrir trop tôt donne un démarrage trop chaud.
+- **DR400** : réservoirs, magnétos, mélange et alternateur d'après le [manuel Just Flight](https://downloads.justflight.com/products/JFF004095/Robin_DR400_XP12_manual.pdf). Un réservoir vide arrête le moteur, sauf si l'aide au pilotage change de réservoir.
+- **Falcon 8X** : [électricité](https://www.smartcockpit.com/docs/Falcon_7X-Electrical_Power.pdf) et [carburant](https://www.smartcockpit.com/docs/Falcon_7X-Fuel_System.pdf) du Falcon 7X.
+- **Rafale** : sélecteur 5K, groupe auxiliaire et manettes auxiliaires d'après [AzurPoly](https://docs.azurpoly.com/rafale/procedures), un simulateur.
+- **Estimés ou simplifiés** : durées de lancement (sauf LEAP-1A), durée de batterie (30 min), alignement des centrales ramené à 1 min, contenance des réservoirs des Airbus, répartition par moitiés ou par tiers sur le TBM, le Rafale et le Falcon, hydraulique de l'A350, du Falcon et du Rafale, effet du mélange et des magnétos sur la puissance.
+- **Cabines** : les commandes du TBM, du Falcon et du Rafale se touchent. Les boutons du plafonnier des Airbus restent décoratifs : passer par la page.
+
 ## Performances mesurées
 `node tests/perfs.mjs [avion]` mesure montée, croisière, plané, descente, montée en régime et roulis. Atmosphère standard, sans vent.
 

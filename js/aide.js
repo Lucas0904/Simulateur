@@ -1,6 +1,7 @@
 // Aide courte : au sol, navigation, approches et pannes, sur l'écran d'accueil et dans le menu de pause.
 export const AIDE = {
   sol: ['Au sol', [
+    ["Mettre l'avion en route", 'Dans les réglages, choisis « Moteurs coupés » au départ. « Systèmes » montre alors l\'étape suivante : fais-la toi-même, ou touche « Tout faire automatiquement ».'],
     ['Partir du poste', 'Position de départ « Au poste ». Avec un avion de ligne, touche « Repoussage » : le tracteur te recule, ne touche ni aux freins ni aux gaz.'],
     ['Rouler', "Desserre le frein de parc, mets un peu de gaz et suis la ligne verte. Elle devient orange avant une piste : arrête-toi et attends l'accord du contrôle."],
     ['Parler au contrôle', '« Radio » propose les bons messages au bon moment. Dans ses réglages, « Le copilote répond » parle à ta place.'],

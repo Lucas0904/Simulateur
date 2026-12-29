@@ -260,8 +260,8 @@ export class Champ {
     const P = a.P, d = D[a.type], lourd = a.type === 'a350'; const acc = a.remise ? 1.2 : { a350: 1.9, a320: 2.1, falcon8x: 2.6, tbm930: 2.4, dr400: 1.5 }[a.type], vmax = d.vr * (a.type === 'dr400' ? 1.25 : 1.28); a.gs = Math.min(vmax, a.gs + acc * dt * (a.vz > 1 ? .45 : 1)); const elev = P.t.elev;
     if (a.gs > d.vr || a.remise) { const vz = { a350: 11, a320: 13, falcon8x: 16, tbm930: 8, dr400: 3.6 }[a.type]; a.pitch = Math.min(a.pitch + 2.6 * dt, d.jet ? 14 : 8); if (a.pitch > 6 || !d.jet && a.pitch > 4) a.vz = Math.min(vz, (a.vz || 0) + 2.4 * dt); }
     a.vs = a.vz || 0; const sol = !a.vz && !a.remise; if (sol) { a.e0 = (a.e0 || 0) * Math.exp(-dt * .6); a.u += a.gs * dt; a.X = P.X + P.sx * a.u - P.sz * a.e0; a.Z = P.Z + P.sz * a.u + P.sx * a.e0; a.hdg = P.h; }
-    else { a.phase = 'depart'; if (a.res && a.alt - elev > 25) this.rend(a); if (a.alt - elev > 45) a.train = Math.max(0, a.train - dt / 8); a.bank += clamp(-a.bank, -4 * dt, 4 * dt); const h = a.hdg * RAD, c = Math.sqrt(Math.max(1, a.gs * a.gs - a.vs * a.vs)); a.X += Math.sin(h) * c * dt; a.Z -= Math.cos(h) * c * dt; a.alt += a.vs * dt; }
-    if (!sol && a.alt - elev > (a.type === 'dr400' ? 170 : 500)) { [a.x, a.y] = this.R.merc(a.X, a.Z); this.quitte(a); a.remise = 0; this.fl.reprend(a, this.fl.ap(a.vers), P.t.elev); } // la flotte poursuit la route
+    else { a.phase = 'depart'; if (a.res && a.alt - elev > 25) this.rend(a); if (a.alt - elev > 45) a.train = Math.max(0, a.train - dt / 8); { const e = a.vire === undefined ? 0 : wrap180(a.vire - a.hdg); a.bank += clamp(clamp(e * 1.5, -25, 25) - a.bank, -4 * dt, 4 * dt); if (e) a.hdg = wrap360(a.hdg + 9.81 * Math.tan(a.bank * RAD) / Math.max(a.gs, 30) * dt / RAD); } const h = a.hdg * RAD, c = Math.sqrt(Math.max(1, a.gs * a.gs - a.vs * a.vs)); a.X += Math.sin(h) * c * dt; a.Z -= Math.cos(h) * c * dt; a.alt += a.vs * dt; }
+    if (!sol && a.alt - elev > (a.type === 'dr400' ? 170 : 500)) { [a.x, a.y] = this.R.merc(a.X, a.Z); this.quitte(a); a.remise = 0; a.vire = undefined; this.fl.reprend(a, this.fl.ap(a.vers), P.t.elev); } // la flotte poursuit la route
   }
   pose(a) { // coordonnées communes et altitude au sol
     [a.x, a.y] = this.R.merc(a.X, a.Z); const vol = a.phase === 'arrivee' || a.phase === 'finale' || a.phase === 'depart'; if (!vol) { if (a.gs > .05 || this.t > (a.th || 0)) { a.th = this.t + 2 + Math.random() * 2; a.sol = this.pres ? this.a.terrain.height(a.x, a.y) : this.R.elev; } a.alt = (a.sol ?? this.R.elev) + D[a.type].bas; } else a.sol = undefined;
@@ -333,6 +333,9 @@ export class Trafic {
     const L = A.rw.filter(r => r.surf === 'H').sort((a, b) => b.len - a.len)[0] || A.rw[0], n = face(L.he) > face(L.le) ? L.he : L.le; return { arr: [n], dep: [n] };
   }
   champ(id) { const c = this.champs.get(id); return c && c.actif ? c : null; }
+  interrompt(a, cap) { // le contrôleur sort un avion de la finale, faute d'espacement : montée en virant vers le cap donné
+    const c = a.champ; if (!c || !c.avions.includes(a) || !/arrivee|finale/.test(a.phase)) return false; c.lache(a); a.phase = 'depart'; a.remise = 1; a.vire = cap; a.vz = 0; a.eta = null; return true;
+  }
   accueille(a) { // la flotte présente un avion en finale au terrain animé
     const c = this.champ(a.vers); if (!c || a.s < a.fin || a.r.L - a.s < 2600 || !a.gli || Math.abs(a.ec) > .6 || a.touche) return; if (c.prend(a)) return; if (!a.dest && a.vers === a.base) { a.touche = 1; return; } // terrain plein : déroutement, visible comme un vrai
     const F = this.flotte, L = (a.dest || LIGNES).filter(id => id !== a.vers), B = F.ap(a.base !== a.vers && !this.champ(a.base) ? a.base : alea(L)); a.phase = 'route'; a.rwy = null; a.niv2 = Math.max(a.alt, F.niveau(a, F.ap(a.vers), B)); a.tour = null; F.reprend(a, B, F.ap(a.vers).elev, true);
