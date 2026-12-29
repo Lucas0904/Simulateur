@@ -2,6 +2,8 @@
 export const AIDE = {
   sol: ['Au sol', [
     ["Mettre l'avion en route", 'Dans les réglages, choisis « Moteurs coupés » au départ. « Systèmes » montre alors l\'étape suivante : fais-la toi-même, ou touche « Tout faire automatiquement ».'],
+    ["Calculateur de vol des Airbus", 'Bouton « MCDU » (A320) ou « FMS » (A350), ou touche son écran dans la cabine. Écris au clavier, puis touche la ligne à remplir. Ligne vide touchée : le calculateur propose une valeur, touche encore pour la valider. PERF : vitesses de décollage, FLEX, minima. F-PLN : touche un point pour le modifier, CLR puis le point pour le retirer.'],
+    ["Vitesse gérée des Airbus", 'Dans « Pilote auto », ou en touchant le bouton SPD de la cabine : le calculateur choisit la vitesse, du décollage à l\'approche. Avec une température FLEX entrée, mets la manette entre 80 et 97 % pour décoller à poussée réduite.'],
     ['Partir du poste', 'Position de départ « Au poste ». Avec un avion de ligne, touche « Repoussage » : le tracteur te recule, ne touche ni aux freins ni aux gaz.'],
     ['Rouler', "Desserre le frein de parc, mets un peu de gaz et suis la ligne verte. Elle devient orange avant une piste : arrête-toi et attends l'accord du contrôle."],
     ['Parler au contrôle', '« Radio » propose les bons messages au bon moment. Dans ses réglages, « Le copilote répond » parle à ta place.'],
