@@ -120,10 +120,22 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   vec3 n = normalize(vN); vec2 g = vW.xz + uOff; if (hasRel > .5) { vec3 r = texture2D(rel, vRel).xyz * 2. - 1.; n = normalize(r); }
   float sl = 1.0 - n.y;
   // couleur de secours, dérivée du relief, seulement là où la photo manque
-  float n1 = 0., n3 = 0.; if (vH > uSnow - 600.) { n1 = ns(g * .0021); n3 = ns(g * .0006); }
+  float n1 = 0., n3 = 0.; 
+#ifdef HAUT
+if (vH > uSnow - 600.) { n1 = ns(g * .0021); n3 = ns(g * .0006); }
+#endif
+
   vec3 c = vec3(0.);
   float ph = 0., bdp = 0., blc = 0.; vec3 flou = vec3(0.); // l'IGN renvoie du blanc pur hors couverture : on garde alors la couleur de secours
-  if (hasMap > .5) { vec3 a = textureLod(map, vUv, max(lA + 4., 0.)).rgb, p0 = texture2D(map, vUv).rgb; if (d < 2500.) p0 = max(p0 * .35, p0 + (p0 - textureLod(map, vUv, max(lA + 1.6, 0.)).rgb) * .55 * (1. - smoothstep(300., 2500., d))); float bl0 = min(a.r, min(a.g, a.b)); ph = max(1. - smoothstep(.975, .995, bl0), smoothstep(1200., 1600., vH)); /* en altitude, le blanc pur est de la vraie neige */ if (vRaw < 5. && vH < 5.) flou = textureLod(map, vUv, max(lA + 4.5, 0.)).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = textureLod(map, vUv, max(lA + 1.8, 0.)).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = textureLod(map, vUv, max(lA + 2.5, 0.)).rgb; vec3 b7 = textureLod(map, vUv, max(lA + 7., 0.)).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); } /* en mer, la photo s'arrête : on s'en écarte peu à peu */ { float tm = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., sat = smoothstep(17.5, 21., tm), l0 = max(dot(p0, vec3(.3,.6,.1)), .004); /* jusqu'au niveau 12, l'IGN sert une image satellite aux couleurs vives, ensuite la photo aérienne, plus grise : mêmes teintes pour les deux, réglage mesuré sur seize lieux */
+  if (hasMap > .5) { vec3 a = textureLod(map, vUv, max(lA + 4., 0.)).rgb, p0 = texture2D(map, vUv).rgb; 
+#ifdef PRES
+if (d < 2500.) p0 = max(p0 * .35, p0 + (p0 - textureLod(map, vUv, max(lA + 1.6, 0.)).rgb) * .55 * (1. - smoothstep(300., 2500., d)));
+#endif
+ float bl0 = min(a.r, min(a.g, a.b)); ph = max(1. - smoothstep(.975, .995, bl0), smoothstep(1200., 1600., vH)); /* en altitude, le blanc pur est de la vraie neige */ 
+#ifdef EAU
+if (vRaw < 5. && vH < 5.) flou = textureLod(map, vUv, max(lA + 4.5, 0.)).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = textureLod(map, vUv, max(lA + 1.8, 0.)).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = textureLod(map, vUv, max(lA + 2.5, 0.)).rgb; vec3 b7 = textureLod(map, vUv, max(lA + 7., 0.)).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); }
+#endif
+ /* en mer, la photo s'arrête : on s'en écarte peu à peu */ { float tm = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., sat = smoothstep(17.5, 21., tm), l0 = max(dot(p0, vec3(.3,.6,.1)), .004); /* jusqu'au niveau 12, l'IGN sert une image satellite aux couleurs vives, ensuite la photo aérienne, plus grise : mêmes teintes pour les deux, réglage mesuré sur seize lieux */
     vec3 q0 = vec3(l0) + (p0 - l0) * vec3(1.13, 1.13, 1.16); if (sat > 0.) q0 = mix(q0, .80 * pow(l0, .85) * (vec3(1.) + (p0 / l0 - 1.) * .68), sat); p0 = max(q0, 0.); }
     c = pow(p0, vec3(1.05)) * 1.04; }
   if (ph < 1.) { n1 = ns(g * .0021); n3 = ns(g * .0006); float n2 = ns(g * .013);
@@ -134,6 +146,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   proc = mix(proc, vec3(.45,.43,.40), smoothstep(.22, .42, sl)); proc = mix(proc, vec3(.93,.95,.98), smoothstep(2500., 3000., vH + 400. * n2) * (1. - smoothstep(.3,.5,sl)));
   proc *= .82 + .3 * n2; c = mix(proc, c, ph); }
 
+
+#ifdef ETIRE
   if (hasMap > .5 && ph > .5 && d < 14000.) { // image satellite étirée (hors de France) : parcelles, bosquets et grain dessinés à la place du flou
     float tx = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., k = smoothstep(9., 16., tx) * (1. - smoothstep(5000., 14000., d));
     if (k > 0.) { vec2 gl = vW.xz + mod(uOff, 5000.); float px = length(fwidth(gl)), l = dot(c, vec3(.3,.6,.1)), vert = smoothstep(-.01, .03, c.g - max(c.r, c.b)) * (1. - smoothstep(.10, .22, l));
@@ -141,12 +155,22 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       float ar = smoothstep(.02, .22, a2 + a1 * .6 + a3 * .3); vec2 dj = vec2(a1 + a2 * .9 + a3 * .5, (ns(gl / 13. + 60.) - .5) * 1.5 + (ns(gl / 4.1 + 80.) - .5) * .6 * (1. - smoothstep(1.3, 4.5, px))) * 30. * k; vec3 cj = texture2D(map, vUv + dj / (256. * tx)).rgb; c = mix(c, pow(cj, vec3(1.05)) * 1.04, k); // bords des parcelles rendus nets et irréguliers
       c = mix(c, mix(vec3(l), c, .82) * .88, k); c *= 1. + k * mix(a1 * .22 + a2 * .22 + a3 * .20, ar * -.42 + .16 + a3 * .5, vert); }
   }
+#endif
+
   // matières relevées par l'IGN : routes, voies d'aérodrome, eau
   float road = 0., taxi = 0., eau = 0., aire = 0., mka = 1., fr0 = 1. - smoothstep(900., 2600., d);
+
+#ifdef PRES
   if (hasMk > .5) { vec4 k = texture2D(mk, vMk); mka = k.a; eau = smoothstep(.35, .65, k.b); vec2 gl = vW.xz + mod(uOff, 1000.); float lu = dot(c, vec3(.3,.6,.1)), e1 = 0.; if (fr0 > 0. && k.r > .08 && k.r < .5) e1 = (ns(gl * .9) - .5) * .12;
     road = smoothstep(.16, .34, k.r + e1 * .5) * fr0; taxi = smoothstep(.16, .34, k.g) * fr0; float nr = 1. - smoothstep(40., 260., d), g1 = .5, g2 = .5; if (max(road, taxi) > 0.) { g1 = ns(gl * .31); if (nr > 0.) g2 = ns(gl * 7.) * .6 + ns(gl * 23.) * .4; }
     if (road > 0.) { vec3 as = mix(vec3(.115,.118,.122), vec3(lu), .42) * (.86 + .2 * g1) * (1. + nr * .5 * (g2 - .5)); c = mix(c, as, road * .85); c = mix(c, vec3(.62), smoothstep(.62, .84, k.r) * road * (.35 + .4 * (1. - smoothstep(100., 900., d)))); }
     if (taxi > 0.) { float cl = smoothstep(.17, .24, lu); vec2 sl = abs(fract(gl / 7.5) - .5) * 7.5; float jw = max(.05, fwidth(gl.x) + fwidth(gl.y)), jt = (1. - smoothstep(.02, .03 + jw, 3.75 - max(sl.x, sl.y))) * (1. - smoothstep(.15, 1.1, jw)) * min(1., .08 / jw); vec3 su = mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl); float pr = .45; if (hasTon > .5) { vec4 b = texture2D(ton, vMk); aire = clamp(b.a * 2. - 1., 0., 1.) * taxi; b.a = smoothstep(.1, .45, b.a); vec3 bt = pow(b.rgb, vec3(1.05)) * 1.04; float bl = dot(bt, vec3(.3,.6,.1)); bt = mix(vec3(bl) * vec3(1.02, 1., .965), bt, .35); float ec = log(max(lu, .004) / max(bl, .004)); cl = mix(cl, smoothstep(.17, .24, bl), b.a); su = mix(su, mix(bt, mix(vec3(.13,.132,.136), vec3(.40,.395,.375), cl), .25), b.a); pr = mix(.45, .55 * (1. - smoothstep(.16, .5, ec > 0. ? ec * .7 : -ec)), b.a); } su = mix(su, c, pr) * (.86 + .22 * g1) * (1. + nr * .45 * (g2 - .5)) * (.93 + .1 * h21(floor(gl / 7.5)) * cl); su *= 1. - jt * mix(.12, .42, cl); { float ls = dot(su, vec3(.3,.6,.1)); su = mix(vec3(ls) * vec3(1.01, 1., .975), su, .7) * (1. - .30 * smoothstep(.20, .50, ls)); } c = mix(c, su, taxi * (hasTon > .5 ? 1. : .9)); } }
+#else
+  if (hasMk > .5) mka = texture2D(mk, vMk).a;
+#endif
+
+
+#ifdef PRES
   float near = 1. - smoothstep(50., 280., d); near *= 1. - max(road, taxi);
   if (near > 0. && vRaw > .6) { // matière fine : brins d'herbe sur le vert, grain sur le sol nu et le bitume
     vec2 gl = vW.xz + mod(uOff, 100.); vec3 t1 = texture2D(herbe, gl / 4.).rgb, t2 = texture2D(herbe, gl.yx / 12.5 + .37).rgb; float k = dot(t1, vec3(.3,.6,.1)) / .10 * .55 + dot(t2, vec3(.3,.6,.1)) / .10 * .45, green = smoothstep(-.004, .02, c.g - max(c.r * .97, c.b)), sec = (1. - green) * smoothstep(.03, .10, c.r - c.b) * smoothstep(.0, .05, c.g - c.b);
@@ -155,7 +179,11 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (near > 0. && vRaw > .6 && ph > .5) { // sols gris hors des voies : la photo étirée y laisse des véhicules flous ; on garde la teinte, on efface les taches, on ajoute le grain
     vec3 cm = pow(textureLod(map, vUv, max(lA + 3.5, 0.)).rgb, vec3(1.05)) * 1.04; float l1 = dot(c, vec3(.3,.6,.1)), l2 = dot(cm, vec3(.3,.6,.1)), s2 = max(cm.r, max(cm.g, cm.b)) - min(cm.r, min(cm.g, cm.b)), gris = (1. - smoothstep(.025, .07, s2 / (l2 + .15))) * smoothstep(.03, .08, l2) * near * (1. - smoothstep(120., 280., d)); vec2 ga = vW.xz + mod(uOff, 1000.);
     if (gris > .01) { vec3 as = mix(vec3(l2), cm, .6) * (.90 + .20 * ns(ga * .29)) * (1. + .42 * (ns(ga * 7.) * .6 + ns(ga * 23.) * .4 - .5)); c = mix(c, as, gris * .72); } }
+#endif
+
   c *= 1. - .32 * smoothstep(.97, .88, mka) * (1. - smoothstep(3000., 4900., d)); // sous-bois à l'ombre des arbres en relief
+
+#ifdef SAIS
   if (ph > .5 && vRaw > .8 && uSais.x + uSais.y + uSais.z > .01) { // saisons : la photo est prise en été ; bois et champs changent de couleur (x hiver, y automne, z printemps, w part de feuillage persistant)
     vec3 m2 = c; if (d < 3500.) m2 = mix(textureLod(map, vUv, max(lA + 2.5, 0.)).rgb, c, smoothstep(2200., 3500., d)); float lm = dot(m2, vec3(.3,.6,.1)), ls = dot(c, vec3(.3,.6,.1)), libre = (1. - max(road, max(taxi, eau))) * step(.8, vRaw), sur = smoothstep(.97, .88, mka);
     float foret = libre * max(sur, (1. - smoothstep(.050, .070, lm)) * smoothstep(.02, .11, (max(c.g, m2.g) - max(m2.r, .001)) / max(m2.g, .004)));
@@ -170,12 +198,20 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       if (champ > .02) { if (hasMk > .5) champ *= 1. - smoothstep(.03, .07, texture2D(mk, vMk, 5.).r); vec3 terre = vec3(1.28, .93, .66), ble = vec3(.80, 1.13, .42); float vert = max(1. - smoothstep(.02, .12, te), smoothstep(.40, .46, lm)), h = max(uSais.x, uSais.y * .8);
         c = mix(c, mix(terre, ble, vert) * (ls * .24 + .045), champ * h * .85); c = mix(c, mix(ble, vec3(1.32, 1.0, .10) * 1.25, smoothstep(.03, .06, te) * (1. - smoothstep(.10, .13, te))) * (ls * .42 + .07), champ * uSais.z * .8); } } // au printemps, blé en herbe et colza
   }
-  float snowl = 0.; if (vH > uSnow - 600.) snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1 + 300. * (ns(g * .011) - .5)) * (1. - smoothstep(.24, .42, sl + (ns(g * .027) - .5) * .14)); if (uSnow > 2800.) snowl *= 1. - smoothstep(-.5, .5, ph); // en été, la photo montre déjà les vrais névés
+#endif
+
+  float snowl = 0.; 
+#ifdef HAUT
+if (vH > uSnow - 600.) snowl = smoothstep(uSnow - 200., uSnow + 250., vH + 260. * n1 + 300. * (ns(g * .011) - .5)) * (1. - smoothstep(.24, .42, sl + (ns(g * .027) - .5) * .14)); if (uSnow > 2800.) snowl *= 1. - smoothstep(-.5, .5, ph); // en été, la photo montre déjà les vrais névés
   if (snowl > 0.) { // la neige garde le dessin du sol : haies et bois percent, routes et pistes dégagées, congères
     float l0 = dot(c, vec3(.3,.6,.1)), l1 = clamp(l0 * 1.6 / (l0 + .16), .3, 1.15), bois = 1. - smoothstep(.035, .105, l0); vec3 ng = vec3(.86,.89,.94) * mix(1., mix(.74, 1.05, l1) * (.95 + .10 * n3), smoothstep(-.5, .5, ph)) ; vec3 sale = mix(c * .9, vec3(.50,.51,.53), .30);
     c = mix(c, mix(mix(ng, sale, max(road * .85, taxi * .8)), c * mix(.8, 1., smoothstep(1700., 2200., vH)) + mix(.045, .012, smoothstep(1700., 2200., vH)), bois * mix(.72, .95, smoothstep(1700., 2200., vH))), snowl * .94); }
+#endif
+
   float lum = dot(c, vec3(.3,.6,.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-  float sea = smoothstep(-.3, -2.5, vRaw);
+  float sea = 0.;
+#ifdef EAU
+  sea = smoothstep(-.3, -2.5, vRaw);
   if (vRaw < .6 && ph < .5) sea = max(sea, step(vH, .5));
   if (ph > .5 && vRaw < .6) sea = max(sea, smoothstep(.0, .05, c.b - c.r) * (1. - smoothstep(.22, .34, lum)) * step(vH, 1.5));
   if (ph > .5 && vRaw < .3 && vH < .6) sea = max(sea, smoothstep(.3, .05, vRaw) * (1. - smoothstep(.30, .42, dot(flou, vec3(.3,.6,.1)))) * (1. - smoothstep(.015, .055, flou.r - flou.b)) * (1. - smoothstep(.02, .06, flou.g - flou.b))); // eau sombre ou grise que sa couleur ne trahit pas
@@ -188,6 +224,9 @@ void main(){ vec3 sC = uSunC * brSol(vW);
   if (ph > .5) eau *= 1. - smoothstep(.15, .25, dot(flou, vec3(.3,.6,.1))) * (1. - smoothstep(5., 8., vH)) * step(vRaw, 8.); // estran : le chenal du plan ne suit plus les bancs de sable
   eau *= 1. - smoothstep(700., 1750., d); // plus loin, la photo suffit : pas de marche de couleur au bord des tuiles détaillées
   sea = max(sea, eau * step(.3, vRaw));
+#endif
+
+#ifdef HAUT
   float nev = 0.; if (vH > 1300. && sea < .5) nev = smoothstep(.60, .84, lum) * (1. - smoothstep(.06, .14, sat)) * smoothstep(1300., 1800., vH);
   if (vH > 1300. && sea < .5) { float par = smoothstep(.20, .40, 1. - n.y + (lum - .72) * -.35) * smoothstep(1300., 1800., vH); // paroi : la neige n'y tient pas, et la photo surexpose le granite
     nev *= 1. - par * (1. - smoothstep(.86, .97, lum)); vec3 roc = pow(max(c, vec3(.001)), vec3(1.45)) * vec3(.66, .64, .62); c = mix(c, roc, par * (1. - nev) * smoothstep(.28, .58, lum)); }
@@ -195,9 +234,12 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     vec2 q = g + (ns(g * .004) - .5) * 60.; float f1 = 1. - smoothstep(60., 170., length(fwidth(g))), f2 = 1. - smoothstep(14., 45., length(fwidth(g))), f3 = 1. - smoothstep(3., 11., length(fwidth(g))); vec2 e1 = vec2(24., 0.), e2 = vec2(7., 0.), e3 = vec2(2., 0.); vec2 u1 = q * .0068, u2 = q * .024, u3 = q * vec2(.12, .05);
     vec2 pt = vec2(ns(u1 + e1 * .0068) - ns(u1 - e1 * .0068), ns(u1 + e1.yx * .0068) - ns(u1 - e1.yx * .0068)) * 1.1 * f1 + vec2(ns(u2 + e2 * .024) - ns(u2 - e2 * .024), ns(u2 + e2.yx * .024) - ns(u2 - e2.yx * .024)) * .55 * f2 + vec2(ns(u3 + e3 * .12) - ns(u3 - e3 * .12), ns(u3 + e3.yx * .05) - ns(u3 - e3.yx * .05)) * .16 * f3;
     n = normalize(n - vec3(pt.x, 0., pt.y) * nev * .8); c = mix(c, min(c, vec3(.80, .83, .87)) * (.93 + .10 * ns(u1 * 2.3)), nev); }
+#endif
+
   float dl = max(dot(n, uSun), 0.), flatL = max(uSun.y, 0.05);
   c *= 1. - .30 * uWet * step(.5, vRaw);
   vec3 col = c * (uAmb + sC * mix(dl, dl / flatL * flatL, .5));
+#ifdef EAU
   if (sea > 0.) {
     vec2 w = g * .02; float t = uTime * .35;
     vec3 wn = normalize(vec3(ns(w*1.7 + t) - ns(w*1.7 - t + 9.), 7. + d * .002, ns(w*1.9 - t + 4.) - ns(w*1.9 + t + 17.)));
@@ -215,6 +257,8 @@ void main(){ vec3 sC = uSunC * brSol(vW);
     float mt = smoothstep(5.5, 16., uMer.w) * (1. - eau) * (1. - smoothstep(2500., 9000., d)); if (mt > 0.) { vec2 m = g * vec2(.11, .05); float e = ns(m + vec2(t * .5, t * .2)) * .5 + ns(g * .37 + t * .6) * .5; e = smoothstep(.90 - .20 * mt, .98 - .16 * mt, e) * ns(g * 1.3 + 7.); wcol = mix(wcol, vec3(.72, .78, .8) * (uAmb + sC * .7), e * mix(.75, .35, smoothstep(600., 5000., d))); } // moutons, dès 6 m/s
     col = mix(col, wcol, sea);
   }
+#endif
+#ifdef NUIT
   if (uNight > .01 && sea < .5) { // éclairage urbain : zones claires et peu saturées de la photo
     float urb = smoothstep(.09,.24, lum) * (1. - smoothstep(.025,.075, sat)) * (1. - smoothstep(900., 1500., vH)) * (1.-snowl);
     if (ph < .5) urb = smoothstep(.80,.92, ns(g * .00035)) * .8;
@@ -232,15 +276,23 @@ void main(){ vec3 sC = uSunC * brSol(vW);
       vec2 q = g / 64.; float s = 0.; for (int a = 0; a < 4; a++) { vec2 o = floor(q - .5) + vec2(a == 1 || a == 3 ? 1. : 0., a > 1 ? 1. : 0.); vec2 e = q - o - .5 + (vec2(h21(o), h21(o + 9.)) - .5) * .35; s += exp(-dot(e, e) * 5.5); }
       col += uNight * aire * c * (.10 + .62 * s) * vec3(1., .87, .66); }
   }
+#endif
+#ifdef EAU
   if (ph > .5 && vRaw < .6 && vH < .6 && sea < .95) { // estuaires limoneux et sable découvert : luisants, le ciel s'y reflète
     float t3 = uTime * .3, lu = (1. - sea) * (1. - max(taxi, road)) * smoothstep(.6, .2, vH); vec2 g3 = vW.xz + mod(uOff, 5000.); float rd = ns(g3 * .021 + t3 * .1) * .5 + ns(g3 * .11 - t3) * .5;
     col = mix(col, uFogC, lu * (.10 + .50 * pow(1. - max(-V.y, 0.), 3.)) * (.75 + .5 * rd)); vec3 r3 = reflect(V, normalize(vec3((rd - .5) * .09, 1., (ns(g3 * .13 + 40. + t3) - .5) * .09))); col += sC * lu * pow(max(dot(r3, uSun), 0.), 90.) * .35; }
+#endif
   if (uWet > .02 && max(taxi, road) > .05) { float f5 = pow(1. - max(-V.y, 0.), 5.), fl = smoothstep(.38, .72, ns(g * .11) * .6 + ns(g * .47) * .4); col = mix(col, uFogC, uWet * max(taxi, road * .7) * f5 * mix(.25, .72, fl)); } // enrobé mouillé : le ciel s'y reflète
   vec4 br = brume(vW); col = mix(col, br.rgb, br.a);
   gl_FragColor = vec4(col, 1.);
   #include <photo>
   #include <colorspace_fragment>
 }`;
+
+// Ce programme est long : le téléphone paie même les parties qui ne servent pas. Il est donc découpé en versions courtes, à l'image identique.
+// Chaque tuile prend celle qui lui suffit : PRES (moins de 2,6 km), EAU, HAUT (neige et rochers), NUIT, SAIS (saisons), ETIRE (photo agrandie).
+// Une version neuve est préparée sans bloquer l'image ; en attendant, la version complète la remplace.
+const OPT = ['PRES', 'EAU', 'HAUT', 'NUIT', 'SAIS', 'ETIRE'], TOUT = 63, defs = Array.from({ length: 64 }, (_, k) => Object.fromEntries(OPT.map((o, i) => [o, k >> i & 1]).filter(q => q[1]).map(([o]) => [o, 1])));
 
 export class Terrain {
   constructor(scene, quality = 1) {
@@ -323,12 +375,12 @@ export class Terrain {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const q = (j + 1) * (W + 2) + i + 1, a = E[q - 1] - E[q + 1], b = E[q - W - 2] - E[q + W + 2], l = Math.hypot(a, b, 2 * cell), k = (j * W + i) * 3; nr[k] = a / l; nr[k + 1] = 2 * cell / l; nr[k + 2] = b / l; }
     let s = W * W; const sk = cell * 1.5 + 4;
     for (const f of [i => i, i => N * W + i, i => i * W, i => i * W + N]) { for (let i = 0; i < W; i++) { const a = f(i), b = s + i; for (let c = 0; c < 3; c++) { pos[b * 3 + c] = pos[a * 3 + c]; nr[b * 3 + c] = nr[a * 3 + c]; } pos[b * 3 + 1] -= sk; raw[b] = raw[a]; } s += W; }
-    n.pos = pos; n.nr = nr; n.raw = raw; n.hz = t.z; n.mn = mn - sk; n.mx = mx; n.dirty = false; n.rug = n.z > 8 && n.z < 15 && mx - mn > S * sc * .06 && !(aire && n.z > 11);
+    n.pos = pos; n.nr = nr; n.raw = raw; n.hz = t.z; n.mn = mn - sk; n.mx = mx; n.eau = mn < 5.4; n.dirty = false; n.rug = n.z > 8 && n.z < 15 && mx - mn > S * sc * .06 && !(aire && n.z > 11);
     if (!n.mesh) {
       const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('uv', this.uv);
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('nrm', new THREE.BufferAttribute(nr, 3)); g.setAttribute('raw', new THREE.BufferAttribute(raw, 1));
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, ton: { value: this.blank }, hasTon: { value: 0 }, rel: { value: this.blank }, hasRel: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
-      n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; this.group.add(n.mesh); this.applyTex(n); this.applyMk(n);
+      const m = new THREE.ShaderMaterial({ defines: defs[TOUT], vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, ton: { value: this.blank }, hasTon: { value: 0 }, rel: { value: this.blank }, hasRel: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
+      n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; n.v = TOUT; this.group.add(n.mesh); this.applyTex(n); this.applyMk(n);
     } else for (const a of ['position', 'nrm', 'raw']) n.mesh.geometry.attributes[a].needsUpdate = true;
     return true;
   }
@@ -358,7 +410,7 @@ export class Terrain {
     n.tex = t; n.img = 2; this.photoSeen = true; for (const m of this.nodes.values()) if (m.mesh && m.z >= n.z) { const s = 2 ** (m.z - n.z); if (Math.floor(m.x / s) === n.x && Math.floor(m.y / s) === n.y) this.applyTex(m); }
   }
   applyMk(n) { // carte des matières, commune aux tuiles de niveau 15 et plus fines
-    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : this.sol && n.z >= 15 && this.sol.vide.has(Math.floor(n.x / 2 ** (n.z - 15)) + '/' + Math.floor(n.y / 2 ** (n.z - 15))) ? -1 : 0; u.mk.value = m ? m.tex : this.blank; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
+    const m = this.sol && this.sol.get(n.z, n.x, n.y), u = n.mesh.material.uniforms; u.hasMk.value = m ? 1 : this.sol && n.z >= 15 && this.sol.vide.has(Math.floor(n.x / 2 ** (n.z - 15)) + '/' + Math.floor(n.y / 2 ** (n.z - 15))) ? -1 : 0; u.mk.value = m ? m.tex : this.blank; n.sec = !!m && m.eau === false; u.hasTon.value = m && m.ton ? 1 : 0; u.ton.value = m && m.ton || this.blank; if (m) { const s = 2 ** (n.z - 15); u.mkT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); }
   }
   remask(k) { for (const n of this.nodes.values()) if (n.mesh && n.z >= 15) { const s = 2 ** (n.z - 15); if (Math.floor(n.x / s) + '/' + Math.floor(n.y / s) === k) this.applyMk(n); } }
   applyTex(n) {
@@ -367,12 +419,22 @@ export class Terrain {
     u.map.value = this.blank; u.hasMap.value = 0;
   }
 
+  version(n, d, sc) { // version du programme qui suffit à cette tuile
+    const U = n.mesh.material.uniforms, m = U.hasMk.value > .5, p = d < (n.v & 1 && n.v !== TOUT ? 2900 : 2650); let k = p ? 1 : 0; if (n.eau || p && m && !n.sec) k |= 2; if (n.mx > Math.min(1250, this.uni.uSnow.value - 620)) k |= 4; k |= this.glob; if (n.S * sc / 256 * U.uvT.value.x > 8 && d < 14500) k |= 32;
+    if (n.v === k || this.chg > 7) return; if (!this.pret(k)) k = TOUT; if (n.v === k) return; n.v = k; const M = n.mesh.material; M.defines = defs[k]; M.needsUpdate = true; this.chg++;
+  }
+  pret(k) { // vrai quand cette version est prête sur la carte graphique
+    const P = this.prets || (this.prets = new Map([[TOUT, 1]])), e = P.get(k); if (e === 1) return true; if (e || this.cours || !this.app || !this.app.r.compileAsync) return false; const a = this.app, m = new THREE.Mesh(this.tri || (this.tri = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3))), new THREE.ShaderMaterial({ defines: defs[k], vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni } }));
+    this.cours = 1; P.set(k, m); const t = setTimeout(() => { this.cours = 0; }, 8000); a.r.compileAsync(m, a.cam, a.world).then(() => { P.set(k, 1); (this.temoins = this.temoins || []).push(m); this.cours = 0; clearTimeout(t); }, () => { this.cours = 0; }); return false; // les témoins gardent les programmes en vie
+  }
+
   // mx,my : origine flottante (position avion) ; cam : caméra dans ce repère
   update(mx, my, cam, camAlt) {
     this.mx = mx; this.my = my; this.frame++; const sc = scaleAt(my), F = this.frame;
     cam.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     this.uni.uOff.value.set((mx * sc) % 50000, (-my * sc) % 50000);
     for (const n of this.nodes.values()) if (n.mesh) n.mesh.visible = false;
+    { const q = this.uni.uSais.value; this.chg = 0; this.glob = (this.uni.uNight.value > .005 ? 8 : 0) | (q.x + q.y + q.z > .005 ? 16 : 0); }
     let budget = 5, fin = 2; const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0; const hz0 = 4400 * Math.sqrt(Math.max(3, camAlt));
     const visit = n => {
       n.used = F; const s = n.S * sc, X = (n.x * n.S - WORLD / 2 - mx) * sc, Z = -(WORLD / 2 - n.y * n.S - my) * sc;
@@ -387,7 +449,7 @@ export class Terrain {
         if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
       }
       this.image(n); if (n.rug && !n.rel && n.vis && fin > 0 && this.relief(n)) fin--;
-      if (n.vis) { const m = n.mesh; m.visible = true; m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; }
+      if (n.vis) { const m = n.mesh; m.visible = true; m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; this.version(n, d, sc); }
       return true;
     };
     const z0 = 7, cxT = Math.floor(tx(z0, mx)), cyT = Math.floor(ty(z0, my));

@@ -138,7 +138,7 @@ export class AirportView {
     for (const a of this.near) {
       let v = this.live.get(a);
       if (!v) { if (made || !a.rw.some(r => r.ok)) { if (!a.rw.some(r => r.ok)) for (const r of a.rw) { this.t.need(12, Math.floor((r.x0 / 40075016.686 + .5) * 4096), Math.floor((.5 - r.y0 / 40075016.686) * 4096)); this.t.need(12, Math.floor((r.x1 / 40075016.686 + .5) * 4096), Math.floor((.5 - r.y1 / 40075016.686) * 4096)); } continue; } v = this.make(a); made++; }
-      const k = sc / v.s; v.g.position.set((a.x - mx) * sc, 0, -(a.y - my) * sc); v.g.scale.set(k, 1, k); this.papi(v, view);
+      const k = sc / v.s; v.g.position.set((a.x - mx) * sc, 0, -(a.y - my) * sc); v.g.scale.set(k, 1, k); if (v.sock && v.sock.isObject3D) v.sock.parent.visible = Math.hypot(v.g.position.x, v.g.position.z) < 3000; this.papi(v, view);
     }
   }
   drop(a, v) { this.g.remove(v.g); v.g.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material && o.material !== this.mat) o.material.dispose(); }); this.live.delete(a); }
@@ -190,11 +190,11 @@ export class AirportView {
       if (hard && L > 900) for (const e of [0, 1]) { const D = e ? r.d1 : r.d0, u = D + (L > 1700 ? 330 : 220), ix = []; for (let k = 0; k < 4; k++) { const w = -(h + 14 + (3 - k) * 9); const n = light(r, e ? L - u : u, e ? -w : w, .8, wh, e ? -1 : 1, 3.2); ld[n * 3 + 2] = 2; ix.push(n); } const p = pt(r, e ? L - u : u, 0); papis.push({ ix, p, last: -1 }); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setAttribute('gm', new THREE.Float32BufferAttribute(GM, 1)); geo.setAttribute('rw', new THREE.Float32BufferAttribute(RW, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
-    const m = new THREE.Mesh(geo, this.mat); m.renderOrder = 2; m.frustumCulled = false; g.add(m);
+    const m = new THREE.Mesh(geo, this.mat); m.renderOrder = 2; geo.computeBoundingSphere(); geo.boundingSphere.radius += 300; g.add(m); // hors du champ : pas dessinée
     const v = { g, s, papis };
     if (lp.length) {
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('col', new THREE.Float32BufferAttribute(lc, 4)); lg.setAttribute('dir', new THREE.Float32BufferAttribute(ld, 3)); lg.setAttribute('size', new THREE.Float32BufferAttribute(ls, 1));
-      const l = new THREE.Points(lg, new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: this.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); l.renderOrder = 6; l.frustumCulled = false; g.add(l); v.col = lg.attributes.col;
+      const l = new THREE.Points(lg, new THREE.ShaderMaterial({ vertexShader: LV, fragmentShader: LF, uniforms: this.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); l.renderOrder = 6; lg.computeBoundingSphere(); lg.boundingSphere.radius += 300; g.add(l); v.col = lg.attributes.col;
     }
     if (a.rw.some(q => q.ok)) v.sock = this.sock(a, g, s, pt);
     this.g.add(g); this.live.set(a, v); return v;

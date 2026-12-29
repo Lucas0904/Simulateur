@@ -46,7 +46,7 @@ export class Sol {
         const A = calque(tx, 26), B = calque(gros, 38), q = A.getContext('2d'); q.globalCompositeOperation = 'source-in'; q.drawImage(B, 0, 0); c.drawImage(A, 0, 0, N, N); A.width = B.width = 1; } }
     c.globalCompositeOperation = 'destination-out'; for (const f of bois) { const n = f.P.nature || ''; c.fillStyle = `rgba(0,0,0,${/conif/i.test(n) ? .24 : /mixte/i.test(n) ? .31 : .4})`; this.path(c, f.G, N, 1); c.fill('evenodd'); } // bois dans l'opacité : .76 résineux, .69 mixtes, .6 feuillus
     const x = new THREE.CanvasTexture(cv); x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.onUpdate = () => { cv.width = cv.height = 1; x.onUpdate = null; };
-    const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
+    const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx, eau: eau.length > 0 }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
   }
   // Teinte propre des aires et des voies : la photo aérienne y porte des ombres et des avions figés. On garde, par carreau d'environ
   // 9 m, la couleur médiane du revêtement dans un rayon de 28 m ; le terrain s'en sert à la place des taches.

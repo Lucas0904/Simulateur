@@ -29,14 +29,14 @@ class Friend {
     if (Object.hasOwn(PLANES, o.a) && o.a !== this.plane) { this.free(); this.plane = o.a; }
   }
   stop() { this.L = []; this.pos = null; this.show(false); if (this.tag) this.tag.hidden = true; }
-  state(a, now) {
-    if (!valid(a) || !this.plane) return; const k = now - a[0], l = this.L[this.L.length - 1];
+  state(a, now, rel) {
+    this.dl = lerp(this.dl ?? DELAY, rel ? 480 : DELAY, .08); /* par le relais, les positions arrivent moins régulièrement : un peu plus de marge */ if (!valid(a) || !this.plane) return; const k = now - a[0], l = this.L[this.L.length - 1];
     if (!l || k - this.off > 1500 || k - this.off < -1500 || a[0] < l[0]) { this.L = []; this.off = k; } else this.off = Math.min(k, this.off + .05); // écart d'horloge : le trajet le plus court
     this.L.push(a); if (this.L.length > 30) this.L.shift(); this.at = now;
   }
   // position à l'instant voulu : entre deux messages, ou prolongée un court moment
   sample(now) {
-    const L = this.L; if (!L.length || now - this.at > LOST) return this.pos = null; const t = now - this.off - DELAY; let i = L.length - 1; while (i > 0 && L[i][0] > t) i--;
+    const L = this.L; if (!L.length || now - this.at > LOST) return this.pos = null; const t = now - this.off - (this.dl ?? DELAY); let i = L.length - 1; while (i > 0 && L[i][0] > t) i--;
     const a = L[i], b = L[i + 1] || a, k = b === a ? 0 : clamp((t - a[0]) / (b[0] - a[0]), 0, 1), o = this.pos || (this.pos = { q: new THREE.Quaternion(), v: new THREE.Vector3() }), m = n => lerp(a[n], b[n], k), e = b === a ? clamp((t - a[0]) / 1000, 0, 1.5) : 0, s = scaleAt(a[2]);
     o.x = m(1) + a[9] * e / s; o.y = m(2) - a[11] * e / s; o.h = m(3) + a[10] * e; o.gnd = m(4); o.q.set(a[5], a[6], a[7], a[8]).normalize().slerp(Q.set(b[5], b[6], b[7], b[8]).normalize(), k); o.v.set(m(9), m(10), m(11)); o.r = b; o.m = m; o.cas = m(CAS); o.g = !!(b[FL] & 1); return o;
   }
@@ -102,7 +102,7 @@ function prepare(root, app) {
 export class Online {
   constructor(app) {
     this.app = app; this.F = new Map(); this.code = null; this.st = 'off'; this.me = pseudo(app.store.get('pseudo', '')); this.link = readCode(/ami=/.test(location.hash) ? location.hash : ''); this.sent = 0; this.note = '';
-    this.net = new Net({ join: id => this.join(id), leave: id => this.leave(id), hello: (id, o) => this.hello(id, o), state: (id, a) => { const f = this.F.get(id); if (f && f.fly) f.state(a, performance.now()); }, error: c => this.error(c) });
+    this.net = new Net({ join: id => this.join(id), leave: id => this.leave(id), hello: (id, o) => this.hello(id, o), state: (id, a, rel) => { const f = this.F.get(id); if (f && f.fly) f.state(a, performance.now(), rel); }, error: c => this.error(c) });
     $('home').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) this.act(b.dataset.o, b.dataset.id); }); $('bami').addEventListener('click', () => this.panel());
     addEventListener('hashchange', () => { const c = readCode(/ami=/.test(location.hash) ? location.hash : ''); if (c && c !== this.code && app.phase !== 'fly') { this.link = c; app.ui.tab = 'ami'; app.ui.home(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.hid = Date.now(); else if (this.code && this.hid && Date.now() - this.hid > 15000) this.open(this.code, this.lead); }); // iPadOS coupe les liaisons en arrière-plan
@@ -113,11 +113,11 @@ export class Online {
 
   // --- salon
   async open(code, lead) {
-    this.net.close(); for (const f of this.F.values()) f.drop(); this.F.clear(); this.code = code; this.lead = lead; this.st = 'connecte'; this.t0 = Date.now(); this.note = ''; this.last = ''; this.got = ''; this.redraw(1);
+    this.net.close(); for (const f of this.F.values()) f.drop(); this.F.clear(); this.code = code; this.lead = lead; this.net.der = this.card(); this.st = 'connecte'; this.t0 = Date.now(); this.note = ''; this.last = ''; this.got = ''; this.redraw(1);
     try { await this.net.open(code); if (this.code === code && this.st === 'connecte') { this.st = 'ok'; this.redraw(); } } catch (e) { console.warn('Partie en ligne', e); if (this.code !== code) return; this.quit(); this.note = e.message === 'webrtc' ? "Cet appareil n'autorise pas les liaisons directes entre joueurs. Vérifie que le mode Isolement est coupé dans les réglages." : 'Connexion impossible. Vérifie Internet, puis réessaie.'; this.redraw(1); }
   }
   quit() { this.net.close(); for (const f of this.F.values()) f.drop(); this.F.clear(); this.code = null; this.st = 'off'; this.lead = false; this.note = ''; this.pill(); }
-  join(id) { if (this.F.has(id) || this.F.size >= MAX - 1) return; const used = [...this.F.values()].map(f => f.col); this.F.set(id, new Friend(id, COL.find(c => !used.includes(c)) || COL[0])); this.net.hello(this.card(), id); this.redraw(); }
+  join(id) { if (this.F.has(id) || this.F.size >= MAX - 1) return; const used = [...this.F.values()].map(f => f.col); this.F.set(id, new Friend(id, COL.find(c => !used.includes(c)) || COL[0])); this.net.hello(this.card()); this.redraw(); }
   leave(id) { const f = this.F.get(id); if (!f) return; this.F.delete(id); f.drop(); if (f.told) this.app.ui.toast(`${f.name} a quitté la partie`); this.redraw(); }
   hello(id, o) {
     if (!this.F.has(id)) this.join(id); const f = this.F.get(id); if (!f) return; const was = f.fly; f.hello(o); const T = m => this.app.ui.toast(m);

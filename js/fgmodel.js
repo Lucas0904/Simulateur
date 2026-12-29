@@ -42,7 +42,7 @@ export const loadFG = (id, tick) => cache[id] || (cache[id] = new Promise(async 
   try {
     const d = FG[id], j = await (await fetch(d.url + 'model.json')).json(), names = Object.keys(j.tex); let n = 0; const step = () => tick && tick(++n / (names.length + 1));
     const bin = fetch(d.url + (j.gz ? 'model.bin.gz' : 'model.bin')).then(r => { if (!r.ok) throw new Error('modèle absent'); return j.gz ? unzip(r) : r.arrayBuffer(); }).then(b => (step(), b));
-    const tex = {}; await Promise.all(names.map(k => new Promise(r => { const i = new Image(); i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (d.uni && d.uni.test(k)) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; tex[k] = t; step(); r(); }; i.onerror = () => r(); i.src = d.url + k + '.webp'; })));
+    const tex = {}; await Promise.all(names.map(k => new Promise(r => { const i = new Image(); i.onload = () => { let im = i; if (Math.min(screen.width, screen.height) < 500 && i.width > 1024) { im = document.createElement('canvas'); im.width = i.width >> 1; im.height = i.height >> 1; const x = im.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, im.width, im.height); i.onload = null; i.src = ''; } /* téléphone : quatre fois moins de mémoire */ const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (d.uni && d.uni.test(k)) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; tex[k] = t; step(); r(); }; i.onerror = () => r(); i.src = d.url + k + '.webp'; })));
     if (d.font) try { const f = new FontFace('Segments', `url(${d.font})`); document.fonts.add(await f.load()); } catch (e) { }
     ok({ j, bin: await bin, tex });
   } catch (e) { delete cache[id]; ko(e); }
@@ -59,7 +59,7 @@ const test = (q, P) => { switch (q[0]) { case 'p': return P[q[1]] ?? 0; case 'v'
 
 export class FGAircraft {
   constructor(spec, D) {
-    this.s = spec; this.d = FG[spec.id]; this.fg = true; this.root = new THREE.Group(); this.body = new THREE.Group(); this.body.position.set(...this.d.off); this.body.scale.setScalar(this.d.scale || 1); this.root.add(this.body); this.dyn = new Map(); this.P = {}; this.acc = {}; this.em = []; this.size = Math.max(spec.b, spec.L) * 1.15;
+    this.s = spec; this.D = D; this.d = FG[spec.id]; this.fg = true; this.root = new THREE.Group(); this.body = new THREE.Group(); this.body.position.set(...this.d.off); this.body.scale.setScalar(this.d.scale || 1); this.root.add(this.body); this.dyn = new Map(); this.P = {}; this.acc = {}; this.em = []; this.size = Math.max(spec.b, spec.L) * 1.15;
     this.eye = new THREE.Vector3(...this.d.eye); this.pitch0 = this.d.pitch * RAD; this.fov = this.d.fov; this.glass = []; this.night = 0; this.scr = []; this.inn = []; this.out = [];
     const blocs = [];
     for (const p of D.j.parts) {
