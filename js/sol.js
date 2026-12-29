@@ -6,7 +6,7 @@ import { PHOTO, MIL } from './terrain.js';
 import { tablier } from './monuments.js';
 
 const LARG = { 'Type autoroutier': 14, 'Route à 2 chaussées': 8, 'Bretelle': 5.5, 'Rond-point': 8, 'Route à 1 chaussée': 5.5 };
-export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|aerodrome|surface_hydrographique|equipement_de_transport)$/;
+export const COUCHES = /^(batiment|zone_de_vegetation|troncon_de_route|piste_d_aerodrome|aerodrome|surface_hydrographique|equipement_de_transport|reservoir)$/;
 export const dedans = (r, x, y) => { let k = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
 const taxi = f => f.L === 'piste_d_aerodrome' && /dur/i.test(f.P.nature || '');
 
