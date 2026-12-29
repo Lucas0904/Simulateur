@@ -9,7 +9,7 @@ let rate = 0; const ok = (t, v) => { console.log(v ? 'ok   ' : 'RATÉ ', t); if 
   const b = await chromium.launch(); let actif = true;
   const appareil = async (vp = { width: 1180, height: 788 }) => { const c = await b.newContext({ viewport: vp, deviceScaleFactor: 2, serviceWorkers: 'block' }); await c.route('**/js/acces-config.js*', r => r.fulfill({ contentType: 'text/javascript', body: `export const CFG={actif:${actif},cle:'x',projet:'demo-simu',emu:{auth:'${A}',base:'http://localhost:8085'}};` })); await c.route('**/js/main.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.JEU=1' })); const p = await c.newPage(); p.on('pageerror', e => { console.log('erreur page', e.message); rate++; }); p.c = c; return p; };
   const U = 'http://localhost:8080/', va = p => p.goto(U).then(() => p.waitForFunction(() => window.JEU || document.getElementById('porte'), null, { timeout: 20000 })), jeu = p => p.evaluate(() => !!window.JEU), cap = (p, n) => process.env.CAP && p.screenshot({ path: `${process.env.CAP}/${n}.png` });
-  const entre = async (p, n, c) => { await p.fill('#acP', n); await p.fill('#acC', c); await p.click('#acE'); await p.waitForFunction(() => window.JEU || !document.getElementById('acE').disabled); return jeu(p); };
+  const entre = async (p, n, c) => { await p.fill('#acP', n); await p.fill('#acC', c); await p.click('#acE'); await p.waitForFunction(() => window.JEU || document.getElementById('acE') && !document.getElementById('acE').disabled); return jeu(p); };
   const fini = (p, t) => p.waitForFunction(t => document.body.innerText.includes(t), t, { timeout: 15000 });
 
   const z = await appareil(); await va(z); ok('sans code, porte fermée', !await jeu(z)); await cap(z, 'porte');
