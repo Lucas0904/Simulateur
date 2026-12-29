@@ -26,6 +26,9 @@ select option{color:#111}input[type=range]{padding:0;accent-color:var(--ac);min-
 #palert{top:36%;left:50%;transform:translate(-50%,-50%);padding:16px 26px;background:var(--ac);border-color:#fff;color:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:88vw}#palert b{display:block;font-size:24px}#palert span{font-size:16px;font-weight:500}
 #panne{z-index:2;top:calc(98px + var(--t));left:50%;transform:translateX(-50%);min-height:44px;white-space:nowrap;background:#b36a00;border-color:#ffd28a;color:#fff}#panne.r{background:#c81e1e;border-color:#fff}#panne.v{opacity:.82}#panne b{margin-right:10px}#panel li button{float:right;min-height:44px;margin:-9px 0 -9px 10px}#panel li.act{min-height:44px}
 .clean #fly>*{display:none}
+/* plafonnier sur iPhone : seuls restent Pause, Vue et les messages */
+.plaf #fly>:is(#info,#hub,#thr,#left,#yaw,#right,#stick,#trim,#radio,#bami,#inst),.plaf #top button:not(#bview):not([data-a=pause]){display:none!important}
+.plaf #top{flex-direction:column}
 .replay #fly>:not(#top):not(#rep):not(#cams):not(#info):not(#inst){display:none}.replay #top button:not([data-a=view]){display:none}.replay #inst{bottom:calc(84px + var(--b))}
 #panel{position:absolute;z-index:5;top:calc(104px + var(--T));left:50%;transform:translateX(-50%);width:min(560px,94vw);max-height:calc(var(--H,100vh) - var(--T) - 124px);overflow:auto;touch-action:pan-y;background:rgba(11,24,36,.95);border:1px solid var(--l);border-radius:16px;padding:16px}
 #panel h2{margin:0 0 10px;font-size:21px}#panel h3{margin:14px 0 4px;font-size:15px}#panel p{margin:6px 0;color:var(--dim)}#panel ul{list-style:none;margin:0;padding:0}#panel li{padding:7px 0 7px 28px;position:relative;border-top:1px solid var(--l)}#panel li::before{content:"";position:absolute;left:2px;top:10px;width:15px;height:15px;border:2px solid var(--dim);border-radius:4px}#panel li.ok::before{background:var(--ok);border-color:var(--ok)}
