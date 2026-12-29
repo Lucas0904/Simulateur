@@ -11,7 +11,7 @@ export class EcranGrand {
   sous(x, y) { // écran de la cabine sous le doigt
     const L = this.liste().filter(s => s.m && s.cv.width > 200); if (!L.length) return null; this.a.cam2.updateMatrixWorld(); P.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); RC.setFromCamera(P, this.a.cam2); const h = RC.intersectObjects(L.map(s => s.m), false)[0]; return h ? L.find(s => s.m === h.object) : null;
   }
-  ouvre(s) { this.s = s; this.b.hidden = false; this.n = 0; this.taille(); this.dessine(); }
+  ouvre(s) { if (/^mcdu/.test(s.nom || '') || s.draw.fms) return this.a.fmu.ouvre(); this.s = s; this.b.hidden = false; this.n = 0; this.taille(); this.dessine(); }
   ferme() { this.s = null; this.b.hidden = true; }
   taille() { // la plus grande place libre entre le menu et les commandes
     if (!this.s) return; const a = this.a, r = this.s.cv.width / this.s.cv.height, W = innerWidth * (a.tel ? .56 : .66), H = innerHeight * (a.tel ? .74 : .68), w = Math.min(W, H * r), h = w / r, d = Math.min(devicePixelRatio || 1, 2.5); this.cv.style.width = Math.round(w) + 'px'; this.cv.style.height = Math.round(h) + 'px'; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d);

@@ -70,6 +70,15 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 - **Voyants des Airbus** : éteints en vol normal, d'après les pages FlyByWire [ELEC](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/elec/), [FUEL](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/fuel/), [APU](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/apu/) et [HYD](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/hyd/). Les boutons des circuits non simulés restent éteints et affichent « non simulé » au toucher. Les interrupteurs et sélecteurs du modèle ne bougent pas.
 - **A350** : le modèle d'origine n'a ni gravures ni panneau central. Le lettrage et ce panneau (HYD, ADIRS, FUEL, ELEC) sont dessinés dans une disposition simplifiée, pas celle de l'avion ; les noms des batteries et des pompes viennent de la fiche Aerofly.
 
+## Calculateur de vol des Airbus (`js/fms.js`, `js/fms-ui.js`)
+- **Pages** : INIT, F-PLN, LAT REV, DIR, PERF, RAD NAV, FUEL PRED, PROG, d'après les pages FlyByWire [interface](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/mcdu/interface/), [INIT](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/mcdu/init/), [F-PLN](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/mcdu/f-pln/), [PERF](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/mcdu/perf/) et [FUEL PRED](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/mcdu/fuel-pred/). Disposition des touches : gravures des deux modèles de cabine.
+- **A350** : mêmes pages, avec son clavier QWERTY et une présentation proche de ses écrans. Ce n'est pas la vraie disposition de ses pages.
+- **Effet sur le vol** : route, piste et niveau de croisière (transmis au contrôle), vitesse gérée, poussée réduite FLX, minima annoncés, balises réglées. Au départ à froid, masses et vitesses de décollage sont à entrer.
+- **Publié** : VAPP = VLS + un tiers du vent de face, entre 5 et 15 kt ; réduction de poussée et accélération à 1 500 ft.
+- **Estimé** : V1, VR, V2 (vitesses de référence corrigées de la masse), vitesses ECON selon l'indice de coût, REC MAX, effet de la température FLEX (0,85 % de poussée par degré, 25 % au plus), forfaits de réserve et de dégagement, vitesses F, S et O. À ne pas utiliser pour un vrai vol.
+- **Absent** : contraintes d'altitude et de vitesse, plan secondaire, ATC COMM, voies aériennes, départs et arrivées publiés, survol imposé (OVFY). VAPP ne suit pas le vent en temps réel (GS mini).
+- Essai : `node tests/fms.mjs [a320|a350]`, saisies puis vol complet à vitesse gérée.
+
 ## Performances mesurées
 `node tests/perfs.mjs [avion]` mesure montée, croisière, plané, descente, montée en régime et roulis. Atmosphère standard, sans vent.
 
