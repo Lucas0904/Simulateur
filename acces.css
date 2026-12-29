@@ -1,0 +1,8 @@
+#porte,#adm{position:absolute;inset:0;z-index:60;overflow:auto;background:var(--bg);display:grid;place-items:center;padding:20px max(20px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom));touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#porte form,#adm form{width:min(400px,100%);display:grid;gap:8px}#porte h1,#adm h1{margin:0;font-size:26px}#porte p,#adm p{margin:0;color:var(--dim)}
+#porte .info{color:var(--ink);border-left:3px solid var(--ac);padding-left:10px}#porte label,#adm label{font-size:13px;color:var(--dim);margin-top:4px}
+#acC{letter-spacing:.12em;text-transform:uppercase}#acC::placeholder{letter-spacing:.12em}#porte #acM,#adm .msg{color:#ff9c87;min-height:21px}#porte #acM.bon,#adm .msg.bon{color:var(--ok)}
+#porte a,#adm a{color:var(--dim);justify-self:center;padding:10px}button:disabled{opacity:.5}
+#adm.ouvert{display:block}#adm .c{width:min(720px,100%);margin:0 auto;display:grid;gap:10px}#adm header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#adm header h1{flex:1}
+#adm h2{font-size:17px;margin:14px 0 0}#adm .l{border:1px solid var(--l);border-radius:12px;padding:12px;display:grid;gap:10px}#adm .l.off{opacity:.75}#adm .l b{font-size:17px;overflow-wrap:anywhere}#adm .l small{color:var(--dim);display:block}
+#adm .code{font:700 18px ui-monospace,Menlo,monospace;letter-spacing:.06em;-webkit-user-select:text;user-select:text}#adm .r{display:flex;flex-wrap:wrap;gap:8px}#adm .n{display:grid;grid-template-columns:1fr 150px;gap:8px}#adm .n button{grid-column:1/-1}
