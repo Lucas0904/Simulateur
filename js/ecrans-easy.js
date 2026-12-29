@@ -21,7 +21,7 @@ function cas(c, x, y, w, h, S) { fen(c, x, y, w, h, 'CAS'); const L = alarmesEas
 function pilotage(c, w, h, S, droite) { // deux tiers pilotage, un tiers moteurs et alarmes
   const k = h / 512, W = w / k, q = 186, x = droite ? 0 : W - q; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.save(); c.beginPath(); c.rect((droite ? q : 0) * k, 0, w - q * k, h); c.clip(); c.translate((droite ? q : 0) * k - 0, 0); widePFD(c, w - q * k, h, S, 'easy'); c.restore(); c.save(); c.scale(k, k); moteurs(c, x, 0, q, 284, S); cas(c, x, 286, q, 226, S); c.restore();
 }
-export const pdu = (c, w, h, S) => pilotage(c, w, h, S), pduD = (c, w, h, S) => pilotage(c, w, h, S, 1);
+export const pdu = (c, w, h, S) => pilotage(c, w, h, S), pduD = (c, w, h, S) => pilotage(c, w, h, S, 1); pdu.ms = 50; pduD.ms = 90;
 
 export function inav(c, w, h, S) { // carte et liste des points
   const k = h / 512, W = w / k, q = 200; c.save(); c.scale(k, k); c.fillStyle = '#000'; c.fillRect(0, 0, W, 512); Bx(c, 0, 0, W - q - 2, 22, '#27313b', '#5b6670', 1); F(c, 13, 600, AR); T(c, 'I-NAV', 34, 12, WH); ['VERT', 'MAP', 'WX', 'TRFC', 'TERR', 'APTS'].forEach((t, i) => { const X = 84 + i * 56; Bx(c, X, 3, 52, 16, i % 3 ? '#3f6f94' : '#2a343e', '#6c7a86', 1, 3); F(c, 11, 600, AR); T(c, t, X + 26, 11.5, WH); }); carte(c, 0, 23, W - q - 2, 400, S, { rose: 1, fs: 14, cy: .6, R: .56, av: 15 });

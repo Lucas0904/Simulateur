@@ -6,7 +6,7 @@ import { RAD, clamp, lerp } from './geo.js';
 import { Kit, V, bloc, coussin, gaine, nappe, Coque } from './cabine-kit.js';
 import * as E from './ecrans-easy.js';
 import { secours } from './ecrans-g3000.js';
-import { ecran } from './systemes.js';
+import { cadence, vu } from './cadence.js';
 
 export class CabineFalcon {
   constructor(spec) {
@@ -131,7 +131,7 @@ export class CabineFalcon {
     const K = this.K, a = f.in, v = (o, k, t, q = 14) => { o[k] += (t - o[k]) * Math.min(1, dt * q); }; K.nuit = night; const sp = clamp(a.pitch, -1, 1), sr = clamp(a.roll, -1, 1); v(this.sticks[1].rotation, 'x', -sp * .28, 20); v(this.sticks[1].rotation, 'z', sr * .28, 20);
     const L = this.lev; L.thr.forEach((G, i) => v(G.rotation, 'x', f.reverse && i === 1 ? -.36 : lerp(-.3, .32, a.thr))); v(L.rev.rotation, 'x', f.reverse ? -.9 : 0); v(L.ab.rotation, 'x', lerp(.3, -.28, f.spoil)); v(L.sf.rotation, 'x', lerp(.3, -.28, f.flap / 3)); v(this.train.position, 'y', this.trainY[f.gear ? 1 : 0], 8);
     const c = Math.round(S.hdg / 2) * 2; if (c !== this.cap) { this.cap = c; const q = this.compas; q.c.fillStyle = '#0c0d0e'; q.c.fillRect(0, 0, 44, 18); for (let d = -40; d <= 40; d += 10) { const h = Math.round(c / 10) * 10 + d, x = 22 + (h - c) * .58; if (x < 1 || x > 43) continue; const b = (h % 360 + 360) % 360; if (b % 30) { q.c.fillStyle = '#e9ecee'; q.c.fillRect(x - .15, 11, .3, 4); } else q.txt({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[b] || b / 10, x, 7.5, 5); } q.c.fillStyle = '#ff7a2a'; q.c.fillRect(21.8, 1, .4, 16); q.fini(); }
-    this.lampe.intensity = night * .15; this.lueur.intensity = night * .2; K.tick(f, S, dt, night); const h = this.hud; for (const g of h.g) g.visible = S.hud; if (S.hud) { E.vth(h.c, h.cv.width, h.cv.height, S, this.hudFov); h.t.needsUpdate = true; } h.m.material.opacity = lerp(1, .55, night);
-    const dim = lerp(1, .62, night), Q = this.screens; this.n = (this.n || 0) + 1; const d = s => { s.c.save(); ecran(s, S, s.nom ?? this.screens.indexOf(s)); s.c.restore(); s.m.material.color.setScalar(dim); s.t.needsUpdate = true; }, gr = Q.filter(s => !s.rare), ra = Q.filter(s => s.rare); if (!this.pret) { this.pret = 1; Q.forEach(d); } else if (this.n % 20) d(gr[this.k = (this.k + 1) % gr.length]); else d(ra[this.r = ((this.r || 0) + 1) % ra.length]);
+    this.lampe.intensity = night * .15; this.lueur.intensity = night * .2; K.tick(f, S, dt, night); const h = this.hud; for (const g of h.g) g.visible = S.hud; if (S.hud && vu(h.m, S)) { E.vth(h.c, h.cv.width, h.cv.height, S, this.hudFov); h.t.needsUpdate = true; } h.m.material.opacity = lerp(1, .55, night);
+    cadence(this.screens, S, lerp(1, .62, night));
   }
 }

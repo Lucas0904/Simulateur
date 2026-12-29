@@ -3,10 +3,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp } from './geo.js';
 import * as I from './instruments.js';
 import { dalle } from './cabine-kit.js';
-import { ecran } from './systemes.js';
+import { decoupe } from './champ.js';
+import { cadence } from './cadence.js';
 import { PANNEAUX, Plafonnier } from './plafonnier.js';
 
-const lcd = v => (c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }; // fenêtres du FCU
+const lcd = v => Object.assign((c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }, { cle: S => [S.f && S.f.sys ? S.f.sys.niv + '/' + (S.f.sys.ecr > 0) + '/' + (S.f.sys.ecr < 22) : '', ...v(S)].join() }); // fenêtres du FCU
 const a350ND = I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot);
 // Calage de chaque modèle dans le repère du simulateur et place du pilote.
 export const FG = {
@@ -21,11 +22,11 @@ export const FG = {
     lights: { nav: [[-30.2, 2.9, 11, 'r'], [30.2, 2.9, 11, 'g'], [0, 2.1, 36, 'w']], strobe: [[-30.2, 2.9, 11.2, 'w'], [30.2, 2.9, 11.2, 'w']], beacon: [[0, 4.35, -2, 'r'], [0, -2.75, -2, 'r']], land: [[-3.6, -1.6, -8], [3.6, -1.6, -8], [0, -3, -26]], k: 3.2 },
     // six écrans de 15 pouces : coins haut gauche, haut droit, bas gauche
     quads: [
-      [[-.9895, 2.6797, -30.3253], [-.6428, 2.6633, -30.4654], [-.9786, 2.4606, -30.2729], I.marge(I.duo(I.ois, I.mfdPerf), .022, .025)],
-      [[-.6257, 2.6611, -30.4783], [-.2514, 2.6611, -30.4783], [-.6257, 2.4454, -30.4124], I.marge(I.duo(I.port(I.airbusPFD, I.pfdFoot), a350ND), .022, .025)],
+      [[-.9895, 2.6797, -30.3253], [-.6428, 2.6633, -30.4654], [-.9786, 2.4606, -30.2729], Object.assign(I.marge(I.duo(I.ois, I.mfdPerf), .022, .025), { ms: 300 })],
+      [[-.6257, 2.6611, -30.4783], [-.2514, 2.6611, -30.4783], [-.6257, 2.4454, -30.4124], Object.assign(I.marge(I.duo(I.port(I.airbusPFD, I.pfdFoot), a350ND), .022, .025), { ms: 100 })],
       [[-.1867, 2.6611, -30.4783], [.1876, 2.6611, -30.4783], [-.1867, 2.4454, -30.4124], I.marge(I.duo(I.port(I.airbusEWD, I.pfdFoot), I.port(I.airbusSD, I.ndFoot)), .022, .025)],
-      [[.2523, 2.6611, -30.4783], [.6266, 2.6611, -30.4783], [.2523, 2.4454, -30.4124], I.marge(I.duo(a350ND, I.port(I.airbusPFD, I.pfdFoot)), .022, .025)],
-      [[.6436, 2.6634, -30.465], [.9903, 2.6797, -30.325], [.6327, 2.4443, -30.4126], I.marge(I.duo(I.mfdPerf, I.ois), .022, .025)],
+      [[.2523, 2.6611, -30.4783], [.6266, 2.6611, -30.4783], [.2523, 2.4454, -30.4124], Object.assign(I.marge(I.duo(a350ND, I.port(I.airbusPFD, I.pfdFoot)), .022, .025), { ms: 160 })],
+      [[.6436, 2.6634, -30.465], [.9903, 2.6797, -30.325], [.6327, 2.4443, -30.4126], Object.assign(I.marge(I.duo(I.mfdPerf, I.ois), .022, .025), { ms: 300 })],
       [[-.1867, 2.4263, -30.4004], [.1876, 2.4263, -30.4004], [-.1867, 2.2739, -30.2342], Object.assign(I.marge(I.duo(I.mfdFms, I.mfdPerf), .022, .025), { fms: 1, ms: 400 })],
       [[-.1117, 2.8804, -30.2627], [-.0259, 2.8804, -30.2627], [-.1117, 2.8597, -30.2584], lcd(S => [['SPD', Math.round(S.ap.spd)], ['HDG', String(Math.round(S.ap.hdg) % 360).padStart(3, '0')]]), 384],
       [[.0254, 2.8804, -30.2627], [.1117, 2.8804, -30.2627], [.0254, 2.8597, -30.2584], lcd(S => [['ALT', Math.round(S.ap.alt / 100) * 100], ['V/S', S.ap.ver === 'VS' ? (S.ap.vs < 0 ? '-' : '+') + Math.abs(Math.round(S.ap.vs / 100) * 100) : '-----']]), 384],
@@ -71,8 +72,8 @@ export class FGAircraft {
       // positions quantifiées : échelle et décalage dans la matrice
       o.matrixAutoUpdate = false; const base = new THREE.Matrix4().makeScale(...p.sz).setPosition(...p.lo); o.userData = { base, map }; o.matrix.copy(base); fixNormals(m, p.sz, glass ? 0 : p.in && !this.d.ext ? 1 : /^inst|^interior-inst/.test(p.tex || '') ? 1 : /^interior/.test(p.tex || '') ? 2 : 0, this.uRE || (this.uRE = { value: new THREE.Vector4(...(this.d.retro || [1, .84, .64]), 0) }));
       const ops = (p.ops || []).filter(o => o.t !== 'mat'); if (ops.length) { const k = JSON.stringify(ops); if (!this.dyn.has(k)) this.dyn.set(k, { ops, list: [] }); this.dyn.get(k).list.push(o); }
-      const draw = this.d.screens && this.d.screens[p.name[0]]; if (draw) this.screen(o, draw), this.scr[this.scr.length - 1].nom = p.name[0]; (p.in ? this.inn : this.out).push(o);
-      if (p.em) this.em.push({ m, e: p.em }); if (this.d.prop.includes(p.name[0])) (this.props = this.props || []).push(o); this.body.add(o);
+      const draw = this.d.screens && this.d.screens[p.name[0]]; if (draw) this.screen(o, draw), this.scr[this.scr.length - 1].nom = p.name[0]; const bouts = p.in && !draw && !glass && !ops.length && !this.d.prop.includes(p.name[0]) ? decoupe(o) : [o]; (p.in ? this.inn : this.out).push(...bouts);
+      if (p.em) this.em.push({ m, e: p.em }); if (this.d.prop.includes(p.name[0])) (this.props = this.props || []).push(o); this.body.add(...bouts);
     }
     for (const s of D.j.screens || []) { // écran du GPS
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 416; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const g = new THREE.BufferGeometry(), [o, w, h] = [s.o, s.w, s.h], pt = (a, b) => [0, 1, 2].map(i => o[i] + w[i] * a + h[i] * b + (i === 2 ? .0006 : 0)); g.setAttribute('position', new THREE.Float32BufferAttribute([...pt(0, 0), ...pt(1, 0), ...pt(1, 1), ...pt(0, 1)], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); this.body.add(m); this.scr.push({ cv, c: cv.getContext('2d'), t, draw: I.gpsMap, m });
@@ -111,7 +112,7 @@ export class FGAircraft {
     for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 && !(f.sys && (!f.sys.sw.balise || !f.sys.niv)) ? 1 : 0;
     for (const g of this.ab) { const k = f.eng.some(e => e.on) ? f.ab || 0 : 0; g.visible = k > .02; g.scale.set(1, 1, k * (.92 + .12 * Math.sin(t * 61) + .06 * Math.sin(t * 97))); }
     if (this.isIn && this.d.texts) this.texts(S);
-    if (this.isIn && this.scr.length) for (let n = this.d.quads ? 1 : this.scr.length > 4 ? 2 : (this.sk = (this.sk || 0) + 1) % 10 ? 0 : 1; n--;) { let s; if (this.d.quads) { this.sk = (this.sk || 0) + 1; const L = this.sk % 8 ? this.big || (this.big = this.scr.filter(q => q.cv.width > 400)) : this.small || (this.small = this.scr.filter(q => q.cv.width < 400)), k = this.sk % 8 ? 'kb' : 'ks'; s = L[this[k] = ((this[k] || 0) + 1) % L.length]; } else s = this.scr[this.k = ((this.k || 0) + 1) % this.scr.length]; if (s.draw.ms) { const T = performance.now(); if (T - (s.T || 0) < s.draw.ms) continue; s.T = T; const k = s.draw.cle && s.draw.cle(S) + (night > .5); if (k && k === s.vu) continue; s.vu = k; } s.c.save(); ecran(s, S, s.nom ?? this.scr.indexOf(s)); s.c.restore(); s.m.material.color.setScalar(lerp(1, .72, night)); s.t.needsUpdate = true; }
+    if (this.isIn) cadence(this.scr, S, lerp(1, .72, night));
   }
   texts(S) {
     const V = this.d.texts(S), mort = S.f && S.f.sys && S.f.sys.niv < 2; if (mort) for (const k in V) V[k] = ''; for (const x of this.txt) { const v = V[x.n]; if (v === undefined || v === x.v) continue; x.v = v; const c = x.c; c.clearRect(0, 0, 192, 40); c.font = '30px Segments, monospace'; c.textBaseline = 'middle'; c.textAlign = x.al; c.fillStyle = '#ffb347'; c.fillText(v, x.al === 'right' ? 190 : x.al === 'left' ? 2 : 96, 21); x.t.needsUpdate = true; }
