@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { PLANES } from './planes.js';
 import { brumer } from './brume.js';
+import { dedans } from './champ.js';
 import { SHADE, SHADEF } from './scenery.js';
 import { Flotte, LIGNES, seuil } from './flotte.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp, smooth, wrap180, wrap360, scaleAt } from './geo.js';
@@ -372,7 +373,7 @@ export class Trafic {
     {
       const f = app.f, sc = scaleAt(f.y), c = app.cam.position, M = this.mm = this.mm || new THREE.Matrix4(), Q = this.qq = this.qq || new THREE.Quaternion(), E = this.ee = this.ee || new THREE.Euler(0, 0, 0, 'YXZ'), P = this.pp = this.pp || new THREE.Vector3(), S = this.ss = this.ss || new THREE.Vector3(1, 1, 1), cap = [34, 60, 95][app.set.quality] || 60; for (const a of this.avions) { a.wx = (a.x - f.x) * sc; a.wz = -(a.y - f.y) * sc; a.dc = Math.hypot(a.wx - c.x, a.alt - c.y, a.wz - c.z); }
       const loin = a => { const b = D[a.type].b; return a.haut > 40 ? b * 460 : b < 20 ? 2500 : 6500; }, cle = a => a.phase === 'parking' ? a.dc : a.dc * .3, L = this.avions.filter(a => a.dc < loin(a)).sort((x, y) => cle(x) - cle(y)).slice(0, cap); // ceux qui bougent d'abord : un avion en vol ne doit jamais céder sa place à un avion garé
-      for (const a of L) { const o = this.meshes.get(a.type); if (!o) continue; const l = a.dc < D[a.type].b * 5 ? 0 : 1; E.set(a.pitch * RAD, -a.hdg * RAD, -a.bank * RAD); Q.setFromEuler(E); P.set(a.wx, a.alt - ((a.wx - c.x) ** 2 + (a.wz - c.z) ** 2) * app.terrain.uni.uCurve.value, a.wz); M.compose(P, Q, S); const add = m => { if (m.n < 96) m.setMatrixAt(m.n++, M); }; add(o.liv[a.liv][l]); if (a.train > .5 && o.train) add(o.train[l]); if (a.haut < 60 && a.dc < 3000 && !/arrivee|finale|depart|route/.test(a.phase)) { P.y = a.alt; M.compose(P, Q, S); add(o.ombre); } }
+      for (const a of L) { const o = this.meshes.get(a.type); if (!o || !dedans(app, a.wx, a.alt, a.wz, Math.max(D[a.type].b, D[a.type].L) * .8 + 10 + a.dc * .02)) continue; const l = a.dc < D[a.type].b * 5 ? 0 : 1; E.set(a.pitch * RAD, -a.hdg * RAD, -a.bank * RAD); Q.setFromEuler(E); P.set(a.wx, a.alt - ((a.wx - c.x) ** 2 + (a.wz - c.z) ** 2) * app.terrain.uni.uCurve.value, a.wz); M.compose(P, Q, S); const add = m => { if (m.n < 96) m.setMatrixAt(m.n++, M); }; add(o.liv[a.liv][l]); if (a.train > .5 && o.train) add(o.train[l]); if (a.haut < 60 && a.dc < 3000 && !/arrivee|finale|depart|route/.test(a.phase)) { P.y = a.alt; M.compose(P, Q, S); add(o.ombre); } }
       if (app.phase === 'fly' && !app.over) for (const a of L) if (a.dc < 260) this.choc(a, D[a.type]);
     }
     for (const o of this.meshes.values()) if (o) { const all = [...Object.values(o.liv).flat(), ...(o.train || []), o.ombre]; for (const m of all) { m.count = m.n || 0; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; } }

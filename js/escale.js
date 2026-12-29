@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, clamp, lerp, smooth, wrap180, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
+import { lotDedans } from './champ.js';
 import { LV, LF } from './airports.js';
 import { D, TAILLE } from './trafic.js';
 import { Peinture } from './peinture.js';
@@ -51,10 +52,10 @@ let FINS = null; // versions détaillées, pour les engins autour de l'avion du 
 class Lot { // un même modèle répété : au loin avec les autres avions, ou devant avec celui du joueur
   constructor(esc, nom, prox) {
     const F = prox && (FINS || (FINS = fins(Forme)))[nom], cle = F ? nom + '+' : nom, g = esc.geoms[cle] || (esc.geoms[cle] = (F || MODELES[nom])()), n = prox ? 14 : nom === 'cone' ? 260 : 130, mk = (m, sc) => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sc.add(q); return q; };
-    this.max = n; this.m = mk(prox ? esc.matP : esc.mat, prox ? esc.gp : esc.g); if (prox) { this.m.castShadow = this.m.receiveShadow = true; } else if (nom !== 'cone') { this.o = mk(esc.ombre, esc.g); this.o.renderOrder = 3; }
+    this.esc = esc; this.prox = prox; this.max = n; this.m = mk(prox ? esc.matP : esc.mat, prox ? esc.gp : esc.g); if (prox) { this.m.castShadow = this.m.receiveShadow = true; } else if (nom !== 'cone') { this.o = mk(esc.ombre, esc.g); this.o.renderOrder = 3; }
   }
   raz() { this.n = 0; this.k = 0; }
-  put(M, vis = true, omb = true) { if (vis && this.n < this.max) this.m.setMatrixAt(this.n++, M); if (omb && this.o && this.k < this.max) this.o.setMatrixAt(this.k++, M); }
+  put(M, vis = true, omb = true) { if (!this.prox && !lotDedans(this.esc.a, this.m.geometry, M, this.esc.g.position.x, this.esc.g.position.z)) return; if (vis && this.n < this.max) this.m.setMatrixAt(this.n++, M); if (omb && this.o && this.k < this.max) this.o.setMatrixAt(this.k++, M); }
   fin() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) this.m.instanceMatrix.needsUpdate = true; if (this.o) { this.o.count = this.k; this.o.visible = this.k > 0; if (this.k) this.o.instanceMatrix.needsUpdate = true; } }
 }
 

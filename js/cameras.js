@@ -85,7 +85,7 @@ export class Cameras {
       for (const i in ZERO) s[i] += (t[i] - s[i]) * k;
       const v = this.view; fov = v === 'cockpit' ? this.cabin(c, o) : v === 'aile' || v === 'derive' || v === 'train' ? this.fixed(v, c, o) : v === 'tour' || v === 'passage' ? this.ground(v, c, o) : v === 'cine' ? this.cinema(dt, c, o) : this.orbit(v, dt, c, o);
     }
-    c.fov = fov; c.updateMatrixWorld(); const n = app.cam2, ins = app.view === 'cockpit' && app.phase === 'fly'; n.fov = fov; n.near = ins ? .04 : clamp(c.position.distanceTo(o) * .05, .15, 2); n.far = ins ? 120 : Math.max(900, c.position.distanceTo(o) + 200); n.position.copy(c.position).sub(o); n.quaternion.copy(c.quaternion); n.updateProjectionMatrix();
+    app.S.cam = app.cam2; app.S.t = app.t; c.fov = fov; c.updateMatrixWorld(); const n = app.cam2, ins = app.view === 'cockpit' && app.phase === 'fly'; n.fov = fov; n.near = ins ? .04 : clamp(c.position.distanceTo(o) * .05, .15, 2); n.far = ins ? 120 : Math.max(900, c.position.distanceTo(o) + 200); n.position.copy(c.position).sub(o); n.quaternion.copy(c.quaternion); n.updateProjectionMatrix();
   }
   home(dt, c, o, d) { // tourne lentement autour de l'avion, à droite du menu
     const app = this.app, f = app.f; if (app.pending) app.orb.a = 2.45; else app.orb.a += dt * .05; const a = app.orb.a - f.d.hdg * RAD, e = app.orb.e;
