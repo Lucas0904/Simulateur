@@ -1,5 +1,6 @@
 // Cabine cliquable : trouve la commande sous le doigt, l'actionne et affiche son nom avec sa valeur.
 import * as THREE from '../vendor/three.module.min.js';
+import { DEF } from './systemes.js';
 import { RAD, FT, clamp } from './geo.js';
 
 const nf = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f/g, ' '), p3 = v => String(((Math.round(v) % 360) + 360) % 360 || 360).padStart(3, '0'), ECH = [5, 10, 20, 40, 80], _v = new THREE.Vector3(), _q = new THREE.Vector3();
@@ -26,6 +27,8 @@ const CMD = {
   radio: a => ({ n: 'Radio', tap: () => a.act.atc(), muet: 1 }),
   hud: a => ({ n: 'Tête haute', tap: () => a.act.hud(), v: () => a.hudOn() ? 'affichée' : 'masquée' }),
   carte: a => ({ n: 'Carte', tap: () => a.act.map(), muet: 1 }),
+  page: a => ({ n: 'Systèmes', tap: () => a.act.sys(), muet: 1 }),
+  sys: (a, k) => { const f = a.f, C = DEF[f.s.id].cmd.find(c => c[0] === k), n = C[2].length, w = f.sys.sw; return { n: C[1], tap: () => a.sys.regle(f, k), pas: d => { const v = clamp(w[k] + d, 0, n - 1); if (v !== w[k]) { const m = a.sys.regle(f, k, v); if (m) a.ui.toast(m, 1); } }, px: 26, v: () => C[2][f.sys.sw[k]] }; },
   liste: a => ({ n: 'Check-list', tap: () => a.act.check(), muet: 1 }),
   mot: (a, k) => ({ n: a.f.eng.length > 1 ? 'Moteur ' + (+k + 1) : 'Moteur', tap: () => { const e = a.f.eng[k]; return e.on || e.dem ? a.arreter(+k) : a.demarrer(+k); }, v: () => { const e = a.f.eng[k]; return e.on ? 'en marche' : e.dem ? 'démarrage' : 'arrêté'; } }),
   coupe: (a, k) => ({ n: a.f.eng.length > 1 ? 'Carburant moteur ' + (+k + 1) : 'Carburant', tap: () => { const e = a.f.eng[k]; if (e.on || e.dem) return a.arreter(+k); return 'Moteur déjà arrêté. Touche le démarreur pour le lancer.'; }, v: () => a.f.eng[k].on ? 'ouvert' : 'coupé' }),

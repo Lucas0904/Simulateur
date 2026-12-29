@@ -22,6 +22,8 @@ Ne pas utiliser pour la navigation réelle.
 - ILS supposé sur les grandes pistes éclairées, approche RNP sinon.
 - Pas de circuit d'attente ni de créneau de départ. Le contrôle dirige les avions du trafic et voit les amis en ligne.
 - L'altitude minimale de guidage vient du relief du simulateur, pas de la carte publiée. `js/approches.js` (créé par `tools/approches.py`) note les bouts de piste dont l'approche est gênée par le relief : l'appli préfère l'autre bout, sauf fort vent arrière.
+- Guidage : la vent arrière s'allonge tant que l'avion est trop haut pour rejoindre le plan, ou pour passer derrière un avion qui se pose en même temps. Après deux échecs dus au relief, le contrôleur donne l'autre bout de piste, vent arrière. Essais sur vrai relief : `RELIEF=/tmp/relief9.bin node tests/atc.mjs vers LFLP avion=tbm930 vent=220,20 vit=170` (fichier créé par `tools/relief.py`).
+- Espacement en finale (`espacement` dans js/atc.js) : vitesse d'approche d'abord ; au-delà de 3,5 NM, l'avion trop proche devant est sorti de la finale (`interrompt` dans js/trafic.js) ; plus près, remise de gaz du joueur. Seuils propres au simulateur.
 - Tour de piste VFR standard, sans les consignes propres à chaque terrain.
 
 ## Au sol
