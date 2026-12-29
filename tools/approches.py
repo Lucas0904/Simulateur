@@ -20,4 +20,4 @@ for A in json.load(open('data/airports.json')):
             # guidage radar : altitude minimale autour de l'interception, à 11 NM, marge de 2 000 pieds en montagne
             d = s * 11 * NM / 111320 / n; h = alt(la + dy * d, lo + dx * d / c, 40); p = max(p, math.degrees(math.atan2(h + (610 if h > 1500 else 305) - e, 13.5 * NM)))
             if p > 3.2: out[A[0] + nom] = round(p, 1)
-open('js/approches.js', 'w').write("// Bouts de piste dont l'approche à 3 degrés est gênée par le relief : pente nécessaire. Créé par tools/approches.py.\nexport const RELIEF = " + json.dumps(out, separators=(',', ':')).replace('"', "'") + ";\n"); print(len(out))
+open('js/approches.js', 'w').write("// Bouts de piste dont l'approche à 3 degrés est gênée par le relief : pente nécessaire. Créé par tools/approches.py.\nexport const RELIEF = " + json.dumps(out, separators=(',', ':')).replace('"', "'") + ";\n// pente d'un bout de piste ; une piste courte parallèle hérite de sa voisine\nexport const relief = (id, n) => RELIEF[id + n] || RELIEF[id + n.replace(/\\D+$/, '')] || 3;\n"); print(len(out))
