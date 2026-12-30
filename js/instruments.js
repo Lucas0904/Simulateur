@@ -257,7 +257,8 @@ const OUT = {
   a350: [[0, 420, airbusPFD], [435, 420, (c, w, h, S) => nd(c, w, h, S, { terrain: 1 })], [870, 420, airbusEWD]]
 };
 OUT.dr500 = OUT.dr400;
-export const outside = id => OUT[id];
+OUT.a380 = OUT.a350;
+export const outside = id => OUT[id]; export const horsBord = (id, L) => { OUT[id] = L; };
 export function strip(c, w, h, S) { // bandeau translucide, à la place des écrans
   c.clearRect(0, 0, w, h); Bx(c, 0, 0, w, h, 'rgba(8,18,28,.5)', null, 0, 26); const f = S.f, m = h / 2, cell = (x, t, v, u, col = WH) => { F(c, 24, 500, AR); T(c, t, x, 34, 'rgba(215,228,238,.85)'); F(c, 54, 700, AR); T(c, v, x, 92, col); F(c, 22, 500, AR); T(c, u, x, 138, 'rgba(215,228,238,.85)'); }, vmin = S.stall > .3;
   cell(100, 'Vitesse', Math.round(S.cas), 'kt', vmin || f.overspeed ? RD : WH); cell(290, 'Cap', p3(S.hdg), 'degrés'); c.save(); c.beginPath(); c.arc(480, m, 86, 0, 7); c.clip(); horizon(c, 480, m, 172, 172, 3.2, S, { arc: 60, fs: 1, ptr: WH }); c.restore(); Ln(c, [410, m, 450, m, 462, m + 12], AM, 6); Ln(c, [550, m, 510, m, 498, m + 12], AM, 6); Bx(c, 476, m - 4, 8, 8, AM);

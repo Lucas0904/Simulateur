@@ -9,7 +9,7 @@ const _air = V(), _f = V(), _m = V(), _p = V(), _v = V(), _n = V(), _w = V(), _t
 const _q = new Quaternion(), _qi = new Quaternion();
 const DT = 1 / 200;
 
-const E0 = s => ({ a320: .03, a350: .06 }[s.id] || .015); // débit de l'APU (kg/s)
+const E0 = s => ({ a320: .03, a350: .06, atr72: .025, b777: .055, a380: .08 }[s.id] || .015); // débit de l'APU (kg/s)
 export class Flight {
   constructor(spec, world) {
     this.s = spec;

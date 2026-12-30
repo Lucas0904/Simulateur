@@ -14,7 +14,7 @@ for x0, x1, y0, y1 in [(1322, 1524, 368, 397), (486, 686, 866, 895)]:
 d.rounded_rectangle(B(1447, 321, 1485, 390), radius=int(7 * k), outline=(150, 150, 155), width=2)
 A = np.asarray(im).astype(int).copy(); yy, xx = np.mgrid[0:im.height, 0:im.width] / k
 L = Image.new('L', im.size, 0); q = ImageDraw.Draw(L) # dérive entière
-for p in [[(10, 0), (190, 0), (260, 130), (385, 222), (420, 240), (640, 276), (640, 281), (112, 293), (8, 30)], [(2000, 500), (1815, 500), (1755, 630), (1625, 725), (1590, 738), (1370, 774), (1370, 780), (1902, 792), (2000, 530)]]: q.polygon([(x * k, y * k) for x, y in p], fill=255)
+for p in [[(10, 0), (190, 0), (290, 120), (400, 210), (430, 232), (640, 274), (640, 281), (112, 293), (8, 30)], [(2000, 500), (1815, 500), (1725, 620), (1610, 712), (1580, 730), (1370, 772), (1370, 780), (1902, 792), (2000, 530)]]: q.polygon([(x * k, y * k) for x, y in p], fill=255)
 fin = np.asarray(L) > 0; lum = A.mean(2)
 gris = (abs(A - 165).max(2) < 8)
 fus = gris & ((yy > 250) & (yy < 470) & (yy > 275) | (yy > 745)) # bande du fuselage

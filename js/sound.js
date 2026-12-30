@@ -10,9 +10,9 @@ const T = (x, ...p) => { if (x <= p[0]) return p[1]; for (let i = 2; i < p.lengt
 const COMMON = ['roule', 'roulex', 'toucher', 'pneu', 'pluie', 'tirette', 'clic', 'x-idle', 'x-dist', 'x-rumble', 'dr-ext', 'vent'], CALLS = [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5].map(n => 'v-' + n);
 const JET = ['c-idle', 'c-idle2', 'c-spool', 'c-hum', 'c-comb', 'c-comb2', 'c-rev', 'x-idle', 'x-idler', 'x-spool', 'x-low', 'x-rumble', 'x-dist', 'x-rev', 'vent', 'air', 'train', 'volets', 'levier', 'verrou'], GPWS = ['v-sink', 'v-pull', 'v-gear', 'v-flaps', 'v-bank', 'v-plan', 'v-dont', 'v-terrain', 'v-trop', 'v-trafic', 'v-cent', 'v-mini'];
 const BANK = { dr400: ['dr-int', 'dr-ext', 'dr-helice', 'dr-vent', 'dr-decro', 'dr-volets', 'dr-arret', 'dr-lance'], tbm930: ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall', ...GPWS], a320: [...JET, ...CALLS, ...GPWS, 'v-retard', 'stall', 'criquet', 'crc', 'ap-off'], falcon8x: [...JET, ...CALLS, ...GPWS], rafale: JET };
-BANK.a350 = BANK.a320;
-const SOUFFLANTE = { a320: [18, 65, 1], a350: [22, 45, .9], falcon8x: [24, 110, .5], tbm930: [5, 33.33, 1] }; // aubes de la soufflante ou pales de l'hélice, tours par seconde à 100 %, force du bourdonnement
-const TONE = { a320: 1, a350: .8, falcon8x: 1.17, rafale: 1.1 }; // hauteur du son : plus grave pour les grosses soufflantes
+BANK.a350 = BANK.a320; BANK.b737 = BANK.b777 = [...JET, ...CALLS, ...GPWS, 'stall', 'crc']; BANK.dhc6 = ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall']; BANK.atr72 = ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall', 'criquet', 'crc', 'ap-off', ...CALLS, ...GPWS];
+const SOUFFLANTE = { a320: [18, 65, 1], a350: [22, 45, .9], falcon8x: [24, 110, .5], tbm930: [5, 33.33, 1], dhc6: [3, 36.7, 1], atr72: [6, 20, 1], b737: [18, 70, .9], b777: [22, 39, 1] }; // aubes de la soufflante ou pales de l'hélice, tours par seconde à 100 %, force du bourdonnement
+const TONE = { a320: 1, a350: .8, falcon8x: 1.17, rafale: 1.1, b737: 1.04, b777: .74 }; // hauteur du son : plus grave pour les grosses soufflantes
 const IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
 const INSIDE = { cockpit: 1, aile: 1 };
 
@@ -69,7 +69,7 @@ export class Sound {
       faire('accord', 1, t => .22 * (si(523, t) + si(659, t) + si(784, t)) + .05 * (si(1046, t) + si(1318, t))); faire('carillon', 1.1, t => Math.min(1, t * 400) * Math.exp(-t * 4.2) * (.5 * si(830, t) + .18 * si(1660, t) + .08 * si(2490, t)));
     }
     delete this.buf.scie; const F = SOUFFLANTE[id]; if (!F) return; // au-delà de la vitesse du son, chaque aube crée une onde de choc un peu différente : raies multiples de la vitesse de rotation
-    let g = 7; const al = () => (g = (g * 16807) % 2147483647) / 2147483647, N = F[0], h = id === 'tbm930' ? .12 : 1, A = Array.from({ length: N }, () => 1 + (al() - .55) * .9 * h), J = Array.from({ length: N }, () => (al() - .5) * .25 * h), tours = 8, s = tours / F[1]; let y = 0;
+    let g = 7; const al = () => (g = (g * 16807) % 2147483647) / 2147483647, N = F[0], h = ['tbm930', 'dhc6', 'atr72'].includes(id) ? .12 : 1, A = Array.from({ length: N }, () => 1 + (al() - .55) * .9 * h), J = Array.from({ length: N }, () => (al() - .5) * .25 * h), tours = 8, s = tours / F[1]; let y = 0;
     const d = faire('scie', s, t => { const p = t * F[1] % 1 * N, i = Math.floor(p), q = clamp((p - i) * (1 + J[i]), 0, 1); return y += (A[i] * (1 - 2 * q) - y) * (h < 1 ? .05 : .35); }); let m = 0; for (const v of d) m += v / d.length; for (let i = 0; i < d.length; i++) d[i] = (d[i] - m) * .5;
   }
   loop(k, v, rate = 1, ext = false, src = k) { // volume et vitesse voulus ; la boucle ne tourne que si on l'entend

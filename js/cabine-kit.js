@@ -28,7 +28,7 @@ export function dalle(t, o = {}) { const m = new THREE.MeshBasicMaterial({ map: 
 export class Kit {
   constructor(o) { // o.eye : œil dans le repère de la planche ; o.sol, o.jour : hauteurs du plancher et des vitres pour l'ombre d'ambiance
     this.eye = o.eye; this.root = new THREE.Group(); this.C = new THREE.Group(); this.C.rotation.y = Math.PI; this.C.position.set(o.eye[0], -o.eye[1], o.eye[2]); this.root.add(this.C);
-    this.u = { uCI: { value: new THREE.Matrix4() }, uAO: { value: new THREE.Vector4(o.sol, o.jour, o.nez, o.casq) } }; this.lots = new Map(); this.glow = []; this.anim = []; this.mats = []; this.zones = [];
+    this.u = { uCI: { value: new THREE.Matrix4() }, uAO: { value: new THREE.Vector4(o.sol, o.jour, o.nez, o.casq) } }; this.lots = new Map(); this.glow = []; this.anim = []; this.mats = []; this.zones = []; this.amb = o.amb || 4.6;
   }
   // Matière : couleur, rugosité, grain éventuel (échelle dans uv1, en mètres) et ombre d'ambiance selon la place dans la cabine.
   mat(c, r = .75, m = .02, o = {}) {
@@ -40,7 +40,7 @@ export class Kit {
         #endif`).replace('#include <aomap_fragment>', `
         { vec3 n = normalize(vCn) * faceDirection; float h = smoothstep(uAO.x, uAO.y, vCk.y), a = mix(.6, 1., h * h); // la lumière vient des vitres
           float sous = smoothstep(uAO.z - .5, uAO.z + .05, vCk.z) * (1. - smoothstep(uAO.w - .06, uAO.w, vCk.y)); a *= mix(1., .72, sous * (1. - h * .6)) * mix(.78, 1., n.y * .5 + .5);
-          reflectedLight.indirectDiffuse *= a * 4.6; reflectedLight.indirectSpecular *= a * 1.6; }`); }; M.customProgramCacheKey = () => 'cabine'; return M;
+          reflectedLight.indirectDiffuse *= a * ${this.amb.toFixed(2)}; reflectedLight.indirectSpecular *= a * 1.6; }`); }; M.customProgramCacheKey = () => 'cabine' + this.amb; return M;
   }
   // Ajoute une pièce fixe : géométrie, matière, place, rotation (rx, ry, rz). ry = PI tourne la face vers le pilote.
   put(g, m, p = [0, 0, 0], rot, s) { const M = new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]), 'YXZ')), s ? V(...s) : V(1, 1, 1)); return this.lot(g, m, M); }

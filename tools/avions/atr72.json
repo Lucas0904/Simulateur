@@ -29,6 +29,19 @@
     0.76,
     -11.205
    ]
+  },
+  {
+   "src": "FlightDeck|Instruments",
+   "min": [
+    -0.29,
+    0.13,
+    -11.25
+   ],
+   "max": [
+    0.29,
+    0.262,
+    -10.955
+   ]
   }
  ],
  "inside": "FlightDeck|Instruments",
