@@ -10,6 +10,7 @@ export const POSES = { face: 'Face', planche: 'Instruments', plafonnier: 'Plafon
 const ZERO = { a: 0, e: 0, z: 1, x: 0, y: 0 };               // angles, zoom, décalages
 const LIM = { cockpit: [2.7, 1.2, .6, 4], poursuite: [1e9, 1.5, .4, 8], libre: [1e9, 1.5, .4, 8], aile: [2.6, 1.1, .7, 5], derive: [2.8, 1.2, .6, 5], train: [2.8, 1.2, .6, 5], tour: [0, 0, .3, 6], passage: [0, 0, .3, 6], cine: [1e9, 1.5, .4, 8] };
 const ORBIT = { poursuite: 1, libre: 1, cine: 1 }, wrapPi = v => Math.atan2(Math.sin(v), Math.cos(v));
+const CALME = matchMedia('(prefers-reduced-motion: reduce)').matches; // réglage « Réduire les animations » de l'appareil
 const quat = (x, y, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 
 export class Cameras {
@@ -93,9 +94,9 @@ export class Cameras {
     c.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(d).add(o); c.position.y = Math.max(c.position.y, f.d.gnd + 1.2); c.lookAt(o); if (innerWidth > 700) c.position.addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion), -d * .27); return 46;
   }
   cabin(c, o) {
-    const app = this.app, f = app.f, s = this.c, K = app.cock, e = K.eye.clone(), sk = f.onGround ? clamp(f.d.gs / 70, 0, 1) * .0035 : f.stall * .006 + Math.min(.006, app.env.turb * .0012 * Math.min(1, f.d.tas / 80)), m = app.paused ? 0 : sk;
-    e.x += s.x + (Math.random() - .5) * m; e.y += s.y + (Math.random() - .5) * m * 1.6 - clamp((f.gLoad || 1) - 1, -1, 4) * .006;
-    c.position.copy(e.applyQuaternion(f.q)).add(o); c.quaternion.copy(f.q).multiply(quat(clamp(K.pitch0 + s.e, -1.45, 1.45), s.a)); return clamp((K.fov || 66) * (app.tel ? .84 : 1) / s.z, 14, 95);
+    const app = this.app, f = app.f, s = this.c, K = app.cock, e = K.eye.clone(), T = f.tt, m = !T ? 0 : CALME ? .3 : 1, mt = app.hudOn() ? m * .2 : m, E = f.eng[0], pis = f.s.engines[0].type === 'piston' ? (E.dem ? .0022 : E.on ? .0005 - .0003 * E.n : E.r > .05 && E.r < .9 ? .002 : 0) : 0, vib = () => app.paused ? 0 : (Math.random() - .5) * pis * m; // moteur à pistons : la cabine tremble au démarrage et à l'arrêt. Tête haute affichée : la tête bouge moins, pour garder les repères sur le paysage
+    e.x += s.x + vib(); e.y += s.y + vib(); if (m) { e.x += clamp(T.x, -.05, .05) * mt; e.y += clamp(T.y, -.06, .06) * mt; e.z += clamp(T.z, -.05, .05) * mt; }
+    c.position.copy(e.applyQuaternion(f.q)).add(o); c.quaternion.copy(f.q); if (m) c.quaternion.multiply(quat(clamp(T.p, -.08, .08) * m, 0, clamp(T.r, -.08, .08) * m)); c.quaternion.multiply(quat(clamp(K.pitch0 + s.e, -1.45, 1.45), s.a)); return clamp((K.fov || 66) * (app.tel ? .84 : 1) / s.z, 14, 95);
   }
   size() { // encombrement réel du modèle, pour poser les caméras fixées à la cellule
     const m = this.app.model; if (this.box && this.box.m === m) return this.box; const r = m.root, p = r.parent, vis = r.visible; r.visible = true; if (p) p.remove(r); r.updateMatrixWorld(true);

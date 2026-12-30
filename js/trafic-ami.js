@@ -31,7 +31,7 @@ export class Partage {
     const V = [], X = []; for (const [n, e] of this.E) if (!choix.has(e.a) || e.a.cache) { this.E.delete(n); X.push(n); }
     for (const a of choix) { let e = this.E.get(a.num); if (!e) this.E.set(a.num, e = { a, t: -1e9, s: -1e9, p: '' }); const p = a.phase + (a.rwy || '') + (a.poste ? a.poste.i : ''), g = a.phase === 'parking' ? 12000 : a.dAmi < 8000 ? 950 : a.dAmi < 25000 ? 1900 : 4500; if (e.p === p && t - e.t < g) continue; const st = t - e.s > 20000; e.t = t; e.p = p; if (st) e.s = t;
       const v = [a.num, Math.max(0, PH.indexOf(a.phase)), r1(a.x), r1(a.y), r1(a.alt), r1(a.hdg), r1(a.pitch), r1(a.bank), r1(a.gs), r1(a.vs), a.train > .5 ? 1 : 0, a.haut < 1 ? 1 : 0, a.rwy || 0, a.phase === 'parking' && a.poste ? a.poste.i : -1, a.ap || 0]; if (st) v.push([a.cs, a.ind, a.k, a.liv, a.de || 0, a.vers || 0, Math.round(a.f0 * 100) / 100]); V.push(v); }
-    if (!V.length && !X.length && t - this.der < 2000) return; this.der = t; const k = this.a.ts || 1; do { O.net.trafic({ q: ++this.q, k, v: V.splice(0, LOT), x: X.splice(0, 80) }); } while (V.length);
+    if (!V.length && !X.length && t - this.der < 2000) return; this.der = t; const k = 1; do { O.net.trafic({ q: ++this.q, k, v: V.splice(0, LOT), x: X.splice(0, 80) }); } while (V.length);
   }
   // --- demandes d'un invité : un avion garé sur sa place ou son chemin, une finale interrompue par son contrôleur
   demande(o) {

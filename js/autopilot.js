@@ -79,6 +79,7 @@ export class Autopilot {
   update(dt) {
     const f = this.f, d = f.d, s = f.s, dv = this.dev(); this.tr.step(dt); if (this.radio) this.radio.step(dt);
     // --- automanette
+    f.vitTenue = this.athr;
     if (this.athr && !f.crashed) {
       const flare = this.land === 'FLARE' || this.land === 'ROLL';
       if (this.ver === 'TOGA' && this.altOn) f.in.thr = Math.min(s.supersonic ? .7 : 1, f.in.thr + dt * .5); // Rafale : poussée réduite, il en a trop
