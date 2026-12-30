@@ -343,6 +343,8 @@ for g in groups.values():
     if g['two']: d['two'] = 1
     if g['inn']: d['in'] = 1
     if g['ops']: d['ops'] = g['ops']
+    for a in cfg.get('ajoute', []): # animation ajoutée devant celles du modèle
+        if re.search(a['name'], d['name'][0]): d['ops'] = [a['op']] + d.get('ops', [])
     if g['em']: d['em'] = g['em']
     J.append(d)
 T = {}

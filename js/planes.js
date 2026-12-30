@@ -31,6 +31,16 @@ export const PLANES = {
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.4], [0, 1, 0]],
     vr: 60, v2: 84, vref: 70, vy: 92, cruise: 135, vmo: 166, vs0: 55, vs1: 60, ceil: 14500, toFlap: 1, toTrim: 0.06, cruiseAlt: 5500, glass: false,
   },
+  dhc6: {
+    ...base, ...light, id: 'dhc6', name: 'DHC-6 Twin Otter', short: 'Twin Otter', cat: 'Biturbine à décollage court', from: 'Dix-neuf places, train fixe et grands volets : l\'avion des îles, de Saint-Barthélemy aux Saintes. Livrée antillaise.',
+    empty: 3350, payload: 1500, fuel: 1114, fuel0: 0.55, Imass: 5200, I: inertia(5200, 19.81, 15.77, 0.25, 0.36, 0.38),
+    S: 39, b: 19.81, c: 1.98, L: 15.77, CL0: 0.35, CLa: 5.4, CLmax: 1.62, CD0: 0.039, k: 0.042, Cm0: 0.05, Cma: -1.5, Cmq: -34, Cmde: 1.05, Clda: 0.05, Clp: -0.55, Mcr: 0.5, gearCD: 0, flapT: 7,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '10', CL: 0.35, CLm: 0.38, CD: 0.012, Cm: -0.03, v: 103 }, { n: '20', CL: 0.68, CLm: 0.72, CD: 0.035, Cm: -0.06, v: 93 }, { n: '37', CL: 1.1, CLm: 1.2, CD: 0.1, Cm: -0.1, v: 93 }],
+    engines: [-2.857, 2.857].map(x => ({ type: 'turboprop', P: 462e3, Ts: 11500, eta: 0.79, flat: 1.15, rpm: 2110, sfc: 0.00011, windmill: 0.5, windN: 3, drag: 0.12, disc: 5.27, queue: 0.25, p: [x, 0.66, -2.2] })),
+    gear: gearSet(0, -2.33, -4.02, 1.9, -2.33, 0.53, 7, 5.5, 55), fixedGear: true, maxSink: 5, gBreak: 5,
+    hull: [[-9.7, 0.95, 0.3, 'w'], [9.7, 0.95, 0.3, 'w'], [0, -0.3, 8.6, 't'], [0, -1.25, -4.5], [0, 3.5, 8.5], [0, -1.3, 0]],
+    vr: 70, v2: 80, vref: 74, vy: 100, cruise: 145, vmo: 166, vs0: 56, vs1: 73, ceil: 25000, toFlap: 1, toTrim: 0.03, cruiseAlt: 9000, glass: false, ils: true, autobrake: false,
+  },
   atr72: {
     ...base, ...liner, id: 'atr72', name: 'ATR 72-600', short: 'ATR 72', cat: 'Avion de ligne régional', from: 'Biturbopropulseur de 72 places, assemblé à Toulouse. Il dessert les îles et les petites pistes.',
     empty: 13450, payload: 6500, fuel: 5000, fuel0: 0.4, Imass: 20000, I: inertia(20000, 27.05, 27.17, 0.27),

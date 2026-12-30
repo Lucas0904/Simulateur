@@ -5,7 +5,7 @@ import { PLANES } from '../js/planes.js';
 import { KT, FT, latToY, offset, between, NM } from '../js/geo.js';
 const monde = () => ({ height: () => 0, normal: (x, y, o) => o.set(0, 1, 0), windAt: (h, o) => o.set(0, 0, 0), turb: 0, dT: 0, qnh: 1013.25 }), Y = latToY(48), dt = 1 / 30;
 export const CAS = { // masse (kg), montée : [vitesse, Mach, palier ft], croisière : [ft, Mach ou kt vraie], descente : [vitesse, Mach, de, à]
-  dr400: { m: 900, monte: [78, 9, 8000], croise: [[7500, 0], [500, 0]], plane: 73 }, dr500: { m: 1150, monte: [92, 9, 8500], croise: [[7500, 0], [500, 0]], plane: 92 }, tbm930: { m: 3354, monte: [124, 9, 31000], croise: [[28000, 0]], plane: 120 },
+  dr400: { m: 900, monte: [78, 9, 8000], croise: [[7500, 0], [500, 0]], plane: 73 }, dr500: { m: 1150, monte: [92, 9, 8500], croise: [[7500, 0], [500, 0]], plane: 92 }, dhc6: { m: 5670, monte: [100, 9, 10000], croise: [[10000, 0], [5000, 0]], plane: 95 }, tbm930: { m: 3354, monte: [124, 9, 31000], croise: [[28000, 0]], plane: 120 },
   atr72: { m: 21850, monte: [170, 9, 17000], croise: [[17000, 0], [24000, 0]], plane: 140, desc: [240, .55, 17000, 1500] },
   a320: { m: 70000, monte: [290, .78, 35000], croise: [[35000, .78]], plane: 220, desc: [300, .78, 35000, 1500], ralenti: [[250, 10000], [220, 5000]] }, a350: { m: 220000, monte: [300, .85, 37000], croise: [[37000, .85]], plane: 250, desc: [300, .85, 37000, 1500] },
   falcon8x: { m: 20900, monte: [260, .78, 41000], croise: [[41000, .8], [41000, 0]], plane: 220, desc: [280, .8, 41000, 1500] }, rafale: { m: 14500, monte: [450, .9, 36000], croise: [[36000, .9]], plane: 230 },

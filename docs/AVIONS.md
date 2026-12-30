@@ -44,6 +44,11 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Cabine** (`js/cabine-rafale.js`, `js/ecrans-rafale.js`) : liste et rôle des écrans et des commandes d'après la [documentation AzurPoly](https://docs.azurpoly.com/rafale/general-description/) et l'[essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article) (tête haute de 30 × 20°, siège incliné de près de 30°, train limité à 230 kt). Tête haute dessinée d'après la [symbologie française enseignée à l'ISAE](https://www.fun-mooc.fr/c4x/isaesupaero/25001S02/asset/SymbologieTeteHaute.pdf) : maquette, vecteur vitesse, chevrons de pente totale, crochets d'incidence. Cotes, place exacte des panneaux, libellés et pages des écrans : reconstitués. Vus de la cabine, le nez, la perche, les canards et la voilure sont ceux du modèle extérieur ; l'image des rétroviseurs est peinte.
 - Pas d'armement ni de radar de combat.
 
+## DHC-6 Twin Otter (série 300)
+- **Sources** : [GlobalAir](https://www.globalair.com/aircraft-for-sale/Specifications?specid=1088) et [PPRuNe](https://www.pprune.org/tech-log/372165-number-twin-otter.html) : 12 500 lb, VMO 166 kt, volets sortis 103 puis 93 kt, décrochage 73, 66 et 56 kt, montée 1 440 à 1 600 ft/min, environ 300 lb/h par moteur.
+- **Modèle 3D** : DHC-6 de FlightGear, cabine à aiguilles animée. Livrée « Antilles Sim » peinte par nous.
+- **Reste à faire** : leviers et boutons cliquables dans la cabine, examen de carrière et mission. Courbes moteur et inerties estimées.
+
 ## ATR 72-600
 - **[Fiche ATR](https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf)** : 27,17 × 27,05 m, 61 m² ; deux PW127M de 2 475 ch au décollage ; 23 000 kg au décollage, 22 350 kg à l'atterrissage, 21 000 kg sans carburant ; 13 450 kg à vide ; 5 000 kg de carburant ; décollage 1 304 m, atterrissage 915 m, 1 355 ft/min, croisière 275 kt.
 - **[Fiches de limites d'un pilote](https://www.brainscape.com/flashcards/atr72-600-limitations-4622991/packs/6835170)**, non officielles : VMO 250 kt, volets 185 et 150 kt, train 170, 160 et 185 kt, 25 000 ft, 35 kt de vent de travers.

@@ -1,0 +1,106 @@
+{
+ "alias": {
+  "Aircraft/dhc6": "dhc6"
+ },
+ "skip": [
+  "Lights/",
+  "Effects/",
+  "Equipment/",
+  "shadow",
+  "Pilot/",
+  "floats"
+ ],
+ "skipobj": [
+  "hotspot",
+  "fasteningpoint",
+  "^click-",
+  "glass_interior",
+  "prop\\.disk$",
+  "taxilight.flare",
+  "crsdn",
+  "-tiedown-",
+  "^robin$",
+  "^inhg\\.(dn|up)$",
+  "^tiller-center$",
+  "^KI206\\.crs",
+  "^Bug(plus|minus)$",
+  "^(ias|alt|vs)\\.(up|dwn|minus)$"
+ ],
+ "inside": "Flightdeck|Cabin",
+ "maxtex": 1024,
+ "tex": {
+  "paint2-r": 2048,
+  "flightdeck-panel": 2048,
+  "flightdeck-ohpanel": 2048
+ },
+ "knob": 1,
+ "heirs": 1,
+ "gz": 1,
+ "live": [
+  "^gear/",
+  "^surface-positions/",
+  "n2$",
+  "throttle-(fwd|rvrs)$",
+  "propeller-pitch$",
+  "engine.\\d..condition$",
+  "^controls/flight/",
+  "parkingbrake-lever",
+  "tiller$",
+  "landing-light-pos",
+  "instrumentation/(adf/ind|airspeed|altimeter|attitude|clock|engine-instruments|heading|magnetic|nav\\[\\d\\]/(gs|heading|radials)|radar|slip|turn|vertical|volt)",
+  "(dc-master|generator-active|boost-pump|inverter|master-avionics|beacon|nav-lights|strobe|power-source|tank-selector)-pos$",
+  "outputs/",
+  "annunciators",
+  "autopilot",
+  "caution-panel/(gen|low-fuel|aft-boost|fwd-boost|oil|low-press)",
+  "fire-detector",
+  "autopilot/settings/\\w*flag$",
+  "instrumentation/(comm|nav|adf)(\\[\\d\\])?/frequencies"
+ ],
+ "replace": {
+  "paint2-r": "tools/avions/dhc6-peinture.png"
+ },
+ "const": {
+  "sim/yokes-visible": 1
+ },
+ "ajoute": [
+  {
+   "name": "^Lprop\\.\\d$",
+   "op": {
+    "t": "spin",
+    "p": "engines/engine[0]/n2",
+    "a": [
+     0,
+     0,
+     1
+    ],
+    "f": -5,
+    "o": 0,
+    "c": [
+     -2.857,
+     1.012,
+     -2.66
+    ]
+   }
+  },
+  {
+   "name": "^Rprop\\.\\d$",
+   "op": {
+    "t": "spin",
+    "p": "engines/engine[1]/n2",
+    "a": [
+     0,
+     0,
+     1
+    ],
+    "f": -5,
+    "o": 0,
+    "c": [
+     2.857,
+     1.012,
+     -2.66
+    ]
+   }
+  }
+ ]
+}
