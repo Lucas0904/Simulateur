@@ -1,4 +1,5 @@
 // Boucle principale : assemble terrain, avion, cabine, caméras et interface.
+import { charge as circuits } from './circuits.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp, smooth, wrap180, wrap360, between, offset, scaleAt, latToY, lonToX, yToLat, xToLon } from './geo.js';
 import { PLANES } from './planes.js';
@@ -75,7 +76,7 @@ class App {
     this.terrCv = document.createElement('canvas'); this.terrCv.width = this.terrCv.height = 96;
   }
   async init() {
-    this.prog('Chargement des aérodromes…', 20); const rows = await (await fetch('data/airports.json')).json(); this.aps = parseAirports(rows); this.byId = new Map(this.aps.map(a => [a.id, a])); try { this.nav = new Nav(await (await fetch('data/nav.json')).json()); } catch (e) { console.warn('Balises indisponibles', e); } this.radio = new Radionav(this);
+    this.prog('Chargement des aérodromes…', 20); const rows = await (await fetch('data/airports.json')).json(); await circuits(); this.aps = parseAirports(rows); this.byId = new Map(this.aps.map(a => [a.id, a])); try { this.nav = new Nav(await (await fetch('data/nav.json')).json()); } catch (e) { console.warn('Balises indisponibles', e); } this.radio = new Radionav(this);
     this.flat = new Flattener(this.aps, this.terrain); this.terrain.flat = this.flat; this.bld.flat = this.flat; this.terrain.onHeight = t => this.flat.resolve(t); this.apv = new AirportView(this.world, this.aps, this.terrain, this.flat); this.trafic = new Trafic(this); this.hub = new Hub(this); this.escale = new Escale(this); this.cars = new Voitures(this); this.bateaux = new Bateaux(this); this.monuments = new Monuments(this); this.villes = new Villes(this); this.reperes = new Reperes(this); this.img.mode(); this.resize(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 400); }); for (const ms of [600, 1500, 4000]) setTimeout(() => this.resize(), ms); this.ui = new UI(this); this.pdv = new PlanUI(this); this.online = this.ui.mv.online = new Online(this); if (this.online.link) this.ui.tab = 'ami'; this.bind();
     this.atc = new Atc(this); this.atc.ui = new RadioUI(this.atc);
     const L = store.get('last', {}); this.plan = Object.assign({ plane: 'a320', from: 'LFPG', rw: null, to: 'LFMN', start: 'rwy', wx: 'beau', hour: 11, day: Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5) }, L); if (this.plan.to !== this.plan.from) this.plan.to = null; if (!PLANES[this.plan.plane] || !this.byId.has(this.plan.from)) Object.assign(this.plan, { plane: 'a320', from: 'LFPG' });
@@ -135,13 +136,13 @@ class App {
   async wait(ms) { const t0 = performance.now(); while (this.pending && performance.now() - t0 < ms + 4000) { this.prog('Chargement du relief…', 30 + Math.min(65, (performance.now() - t0) / ms * 65)); await new Promise(r => setTimeout(r, 120)); }
     const t1 = performance.now(); while (!this.pending && !this.terrain.sharp() && performance.now() - t1 < 6000) { this.prog('Mise au point du paysage…', 95 + Math.min(4, (performance.now() - t1) / 1500)); await new Promise(r => setTimeout(r, 120)); } }
   suitSol() { // le relief précis arrive alors que l'avion est déjà posé (connexion lente) : l'avion suit le sol au lieu d'être enterré ou éjecté
-    const q = this.sol, f = this.f; if (!q || q[0] !== f || !f.onGround || f.crashed) return; const e = this.terrain.height(q[1], q[2]) - q[3]; if (Math.abs(e) < .12) return;
+    const q = this.sol, f = this.f; if (!q || q[0] !== f || !f.onGround && !(f.settle > 1.4) || f.crashed) return; const e = this.terrain.height(q[1], q[2]) - q[3]; if (Math.abs(e) < .12) return;
     f.pos.y += e; f.settle = Math.max(f.settle || 0, 1.5); f.derive();
   }
   settle() { // attend le relief réel avant de poser l'avion
     const p = this.pending, f = this.f; if (!p) return; this.pt0 = this.pt0 || performance.now(); const rw = this.cur.q.r, late = performance.now() - this.pt0 > 11000; if (!(this.terrain.ready(f.x, f.y) && (rw.ok || p.air)) && !late) return;
     if (late && !rw.ok) { rw.ok = true; this.flat.changed = rw; if (!this.terrain.ready(f.x, f.y)) this.ui.toast('Relief non chargé : vérifie la connexion Internet', 1); }
-    if (p.air) { f.freeze = false; const h = this.terrain.height(f.x, f.y); if (f.pos.y < h + 250) f.pos.y = h + 250; } else { f.placeOnGround(p.x, p.y, p.hdg); f.freeze = false; } this.trace.add(f, 1); if (this.arr) { const e = threshold(this.arr.t.rw, this.arr.t.end); if (this.ap.ils) this.ap.ils.elev = e.elev; } this.pending = null; this.pt0 = 0; this.last = performance.now(); f.derive();
+    if (p.air) { f.freeze = false; const h = this.terrain.height(f.x, f.y); if (f.pos.y < h + 250) f.pos.y = h + 250; } else { f.placeOnGround(p.x, p.y, p.hdg); f.freeze = false; this.sol = [f, f.x, f.y, this.terrain.height(f.x, f.y)]; } this.trace.add(f, 1); if (this.arr) { const e = threshold(this.arr.t.rw, this.arr.t.end); if (this.ap.ils) this.ap.ils.elev = e.elev; } this.pending = null; this.pt0 = 0; this.last = performance.now(); f.derive();
   }
   async fly(p, mission) {
     this.snd.start(); this.mission = mission || null; if (this.set.ctl === 'tilt') { const e = await this.ctl.enableTilt(); if (e) { this.ui.toast(e, 1); this.ctl.mode = 'stick'; } } else this.ctl.mode = 'stick'; if (!mission) { store.set('last', { ...this.plan, pn: null }); }

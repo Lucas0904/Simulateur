@@ -2,6 +2,7 @@
 // INTER=1 : chaque minute, un avion est sorti de la finale par le contrôle.
 // Compte les apparitions, les disparitions, les changements d'identité et les sauts de position des autres avions. Il doit y en avoir zéro.
 import fs from 'fs'; import * as THREE from '../vendor/three.module.min.js';
+import { pose as circuits } from '../js/circuits.js'; import { readFileSync as lit } from 'node:fs'; circuits(JSON.parse(lit(new URL('../data/circuits.json', import.meta.url))));
 import { parseAirports, Flattener } from '../js/airports.js'; import { Trafic, D } from '../js/trafic.js'; import { Atc } from '../js/atc.js'; import { scaleAt, NM, between, wrap180, clamp } from '../js/geo.js';
 globalThis.fetch = async u => { const p = new URL('../' + u, import.meta.url); return fs.existsSync(p) ? { ok: true, json: async () => JSON.parse(fs.readFileSync(p)) } : { ok: false }; };
 const [de = 'LFPO', vers = 'LFMN', ts = 1, avance] = process.argv.slice(2), aps = parseAirports(JSON.parse(fs.readFileSync(new URL('../data/airports.json', import.meta.url)))), byId = new Map(aps.map(a => [a.id, a])), A = byId.get(de), B = byId.get(vers), dist = between(A.x, A.y, B.x, B.y).d;

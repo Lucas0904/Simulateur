@@ -7,7 +7,7 @@ APP.push('js/plafonnier.js', 'js/fms.js', 'js/fms-ui.js', 'js/systemes.js', 'js/
 APP.push('js/alarmes.js', 'js/ecoute.js'); // sons
 APP.push('js/flotte.js', 'js/ami-modele.js', 'js/relais.js', 'js/trafic-ami.js', 'vendor/schnorr.min.js'); // tous les avions du trafic
 APP.push('acces.css', 'admin.html', 'js/acces.js', 'js/acces-api.js', 'js/acces-config.js', 'js/admin.js'); // codes d'accès
-APP.push('data/degagements.json', 'js/aide.js', 'atc.css', 'data/frequences.json', 'js/atc.js', 'js/atc-donnees.js', 'js/atc-phrases.js', 'js/atc-ui.js');
+APP.push('data/degagements.json', 'js/aide.js', 'atc.css', 'data/frequences.json', 'data/circuits.json', 'js/circuits.js', 'js/atc.js', 'js/atc-donnees.js', 'js/atc-phrases.js', 'js/atc-ui.js');
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(APP.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== V && n !== T).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 let n = 0;

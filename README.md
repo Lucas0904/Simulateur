@@ -12,7 +12,7 @@ Simulateur de vol pour iPad : la France en relief réel, avec photos aériennes 
 Une connexion est nécessaire pour charger de nouvelles zones. Les zones déjà survolées restent disponibles hors ligne, dans la limite du cache.
 
 ## Avions
-DR400, TBM 930, DHC-6 Twin Otter, ATR 72-600, A320neo, A350-900, Falcon 8X et Rafale C. Sources et parts estimées : [docs/AVIONS.md](docs/AVIONS.md).
+DR400/120, DR500, TBM 930, DHC-6 Twin Otter, ATR 72-600, A320neo, A350-900, Falcon 8X et Rafale C. Sources et parts estimées : [docs/AVIONS.md](docs/AVIONS.md).
 
 ## Voler entre amis
 Onglet « Entre amis » : un joueur crée une partie et envoie le lien ou le code, jusqu'à huit joueurs. Pas de compte, pas de partie publique, pas de messagerie.
@@ -28,7 +28,8 @@ Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports.
 Navigation : `tools/nav.py` crée `data/nav.json`. Sources, licences et limites dans `docs/NAVIGATION.md`.
 
 ## Modèles 3D et licences
-- `assets/dr400/` : DR400 Dauphin de FlightGear, sous licence GPL-2.0 (texte dans `assets/dr400/COPYING`). Auteurs : Bertrand Augras (3D), Clément de l'Hamaide (3D, systèmes), Christian Thiriot (textures), Daniel Dubreuil, Julio Santa Cruz et la PAF team. Source : https://github.com/bartacruz/dr400-dauphin. Converti sans autre retouche par `tools/fgmodel.py` avec `tools/avions/dr400.json`.
+- `assets/dr400/` : DR400 Dauphin de FlightGear, sous licence GPL-2.0 (texte dans `assets/dr400/COPYING`). Auteurs : Bertrand Augras (3D), Clément de l'Hamaide (3D, systèmes), Christian Thiriot (textures), Daniel Dubreuil, Julio Santa Cruz et la PAF team. Source : https://github.com/bartacruz/dr400-dauphin. Converti par `tools/fgmodel.py` avec `tools/avions/dr400.json`, puis modifié en décembre 2026 : livrée de F-GSRK, cadrans et plaques (`tools/robin/`).
+- `assets/dr500/` : DR500 tiré du même modèle en décembre 2026 (forme, livrée, cadrans), par `tools/robin/`. Même licence GPL-2.0, texte dans `assets/dr500/COPYING`. Il partage les autres images de `assets/dr400/`.
 - `assets/a320/` : A320-family de FlightGear, sous licence GPL-2.0 (texte dans `assets/a320/COPYING`). Auteurs : Josh Davidson, Jonathan Redpath, merspieler, Matthew Maring, Thorsten Herrmann, Semir Gebran et contributeurs. Source : https://github.com/legoboyvdlp/A320-family. Modifié en décembre 2026 : converti par `tools/fgmodel.py` avec `tools/avions/a320.json`, commandes non simulées figées, fuselage repeint par `tools/avions/a320_peinture.py` dans une livrée inventée.
 - `assets/a350/` : A350XWB de FlightGear, sous licence GPL-2.0 ou ultérieure (texte dans `assets/a350/COPYING`). Auteurs : Juuso Tapaninen, Brendan O'Gara (Sbyx), Chris Leung, Chris Andrews, Joshua Davidson, Jon Ortuondo, vezza et contributeurs. Source : https://github.com/FGMEMBERS/A350XWB. Modifié en décembre 2026 : converti par `tools/fgmodel.py` avec `tools/avions/a350.json`, livrée remplacée par une livrée inventée (`tools/avions/a350_peinture.py`), images des écrans remplacées par des dessins vivants.
 - `assets/dhc6/` : DHC-6 Twin Otter de FlightGear, sous licence GPL-2.0 ou ultérieure (texte dans `assets/dhc6/COPYING`). Auteurs : Syd Adams, Christian Thiriot, Bo Lan et Jonathan Schellhase. Modifié en décembre 2026 : converti par `tools/fgmodel.py` avec `tools/avions/dhc6.json`, livrée repeinte.
@@ -39,5 +40,5 @@ Navigation : `tools/nav.py` crée `data/nav.json`. Sources, licences et limites 
 - `data/nav.json` : points, voies aériennes et ILS tirés des fichiers de navigation de FlightGear (Robin Peel), sous licence GPL, cycle 2013.10, convertis par `tools/nav.py`. Balises : OurAirports.
 
 ## Données
-Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme (BD TOPO et BD ORTHO, licence ouverte Etalab 2.0), d'où viennent aussi `data/villes`, `data/reperes` et `data/ouvrages.json`. Pistes et fréquences radio : OurAirports, et information aéronautique publiée pour Roissy et Orly (voir `docs/ATC.md`). Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
+Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme (BD TOPO et BD ORTHO, licence ouverte Etalab 2.0), d'où viennent aussi `data/villes`, `data/reperes` et `data/ouvrages.json`. Pistes et fréquences radio : OurAirports, et information aéronautique publiée pour Roissy et Orly (voir `docs/ATC.md`). Tours de piste : cartes VAC du SIA (voir `docs/TRAFIC.md`). Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
 Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.

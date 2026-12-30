@@ -2,7 +2,7 @@
 // Images réduites de moitié et partagées entre amis du même type ; pièces réunies par matière, chacune gardant son mouvement (une matrice par pièce).
 // Un A350 passe ainsi d'environ 90 dessins et 170 Mo de carte graphique à une poignée de dessins et moins de 30 Mo.
 import * as THREE from '../vendor/three.module.min.js';
-import { FG, FGAircraft } from './fgmodel.js';
+import { FG, FGAircraft, image as adresse } from './fgmodel.js';
 
 const L = {}, TMAX = 1024, NB = 120; // pièces mobiles au plus par matière
 const garde = p => !p.in && !/^(interior|instruments)-(?!interior$)/.test(p.tex || ''); // les instruments de bord ne se voient pas de dehors
@@ -13,7 +13,7 @@ function charge(id, D0) { // D0 : mon propre avion, déjà chargé ; ses images 
   if (D0) return { n: 0, moi: true, p: Promise.resolve({ j: { ...D0.j, parts: D0.j.parts.filter(garde), screens: [], texts: [] }, bin: D0.bin, tex: D0.tex, ami: true }) };
   return L[id] || (L[id] = { n: 0, p: (async () => {
     const d = FG[id], j = await (await fetch(d.url + 'model.json')).json(), r = await fetch(d.url + (j.gz ? 'model.bin.gz' : 'model.bin')); if (!r.ok) throw new Error('modèle absent'); const bin = await (j.gz ? unzip(r) : r.arrayBuffer());
-    const parts = j.parts.filter(garde), tex = {}; for (const k of new Set(parts.map(p => p.tex).filter(Boolean))) { const t = await image(d.url + k + '.webp', /^interior/.test(k) ? TMAX / 2 : TMAX); if (t) tex[k] = t; } // l'une après l'autre : pas de pointe de mémoire
+    const parts = j.parts.filter(garde), tex = {}; for (const k of new Set(parts.map(p => p.tex).filter(Boolean))) { const t = await image(adresse(d, k), /^interior/.test(k) ? TMAX / 2 : TMAX); if (t) tex[k] = t; } // l'une après l'autre : pas de pointe de mémoire
     return { j: { ...j, parts, screens: [], texts: [] }, bin, tex, ami: true };
   })().catch(e => { delete L[id]; throw e; }) });
 }
