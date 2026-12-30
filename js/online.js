@@ -24,7 +24,7 @@ const valid = a => Array.isArray(a) && a.length === N && a.every((v, i) => Numbe
 class Friend {
   constructor(id, col) { this.id = id; this.col = col; this.name = 'Ami'; this.plane = null; this.L = []; this.at = 0; this.near = false; }
   hello(o) {
-    if (!o || typeof o !== 'object') return; this.old = o.v !== PROTO; if (this.old) return; this.name = pseudo(o.n) || 'Ami'; this.lead = !!o.l; this.fly = !!o.f; if (!this.fly) this.stop();
+    if (!o || typeof o !== 'object') return; this.old = o.v !== PROTO; if (this.old) return; this.name = pseudo(o.n) || 'Ami'; this.lead = !!o.l; this.tr = o.t !== 0; this.fly = !!o.f; if (!this.fly) this.stop();
     const p = o.p; this.plan = p && typeof p === 'object' && typeof p.from === 'string' && (p.wx === 'reelle' || p.wx === 'perso' && clean(p.wxp) || Object.hasOwn(WX, p.wx)) && p.hour >= 0 && p.hour < 25 && p.day >= 0 && p.day <= 366 ? { from: p.from, wx: p.wx, ...(p.wx === 'perso' ? { wxp: clean(p.wxp) } : {}), hour: +p.hour, day: +p.day } : null;
     if (Object.hasOwn(PLANES, o.a) && o.a !== this.plane) { this.free(); this.plane = o.a; }
   }
@@ -102,7 +102,7 @@ function prepare(root, app) {
 export class Online {
   constructor(app) {
     this.app = app; this.F = new Map(); this.code = null; this.st = 'off'; this.me = pseudo(app.store.get('pseudo', '')); this.link = readCode(/ami=/.test(location.hash) ? location.hash : ''); this.sent = 0; this.note = '';
-    this.net = new Net({ join: id => this.join(id), leave: id => this.leave(id), hello: (id, o) => this.hello(id, o), state: (id, a, rel) => { const f = this.F.get(id); if (f && f.fly) f.state(a, performance.now(), rel); }, error: c => this.error(c) });
+    this.net = new Net({ join: id => this.join(id), leave: id => this.leave(id), hello: (id, o) => this.hello(id, o), state: (id, a, rel) => { const f = this.F.get(id); if (f && f.fly) f.state(a, performance.now(), rel); }, trafic: (id, o) => this.app.trafic && this.app.trafic.partage.recu(id, o), error: c => this.error(c) });
     $('home').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) this.act(b.dataset.o, b.dataset.id); }); $('bami').addEventListener('click', () => this.panel());
     addEventListener('hashchange', () => { const c = readCode(/ami=/.test(location.hash) ? location.hash : ''); if (c && c !== this.code && app.phase !== 'fly') { this.link = c; app.ui.tab = 'ami'; app.ui.home(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.hid = Date.now(); else if (this.code && this.hid && Date.now() - this.hid > 15000) this.open(this.code, this.lead); }); // iPadOS coupe les liaisons en arrière-plan
@@ -132,7 +132,7 @@ export class Online {
     else if (c === 'peer-connect-failed') { if (!this.F.size) { this.note = 'Un ami est là. Liaison par un serveur de relais en cours…'; this.redraw(); } } // le relais prend la suite, rien à faire pour les joueurs
     else if (c === 'relay-failed' && !this.F.size) { this.note = 'Les relais de mise en relation ne répondent pas. Vérifie Internet, puis réessaie.'; this.redraw(); }
   }
-  card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', ...(P.wx === 'perso' ? { wxp: P.wxp } : {}), hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; return o; }
+  card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead, t: a.set.trafic === false ? 0 : 1 }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', ...(P.wx === 'perso' ? { wxp: P.wxp } : {}), hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; return o; }
   tick() { if (!this.on) return; const c = this.card(), k = JSON.stringify(c); if (k !== this.last && this.st === 'ok') { this.last = k; this.net.hello(c); } if (this.app.phase !== 'fly') this.redraw(); else { this.pill(); if (this.app.ui.pk === 'ami') this.list(); } }
   act(o, id) {
     const a = this.app, name = () => { const i = $('o-n'); if (i) { this.me = pseudo(i.value); a.store.set('pseudo', this.me); } if (!this.me) { this.note = 'Choisis d’abord un pseudo.'; this.redraw(1); $('o-n').focus(); return false; } return true; };

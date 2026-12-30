@@ -36,7 +36,7 @@ export class Hub {
     }
     return { nom: q.nom, x, y, hdg: q.h, p: q, A };
   }
-  raz() { this.push = null; this.but = null; this.r = null; this.dit = null; this.ruban.visible = false; this.auto = 0; }
+  raz() { this.vol = 0; /* nouveau vol : on ne vient pas d'atterrir */ this.push = null; this.but = null; this.r = null; this.dit = null; this.ruban.visible = false; this.auto = 0; }
 
   // --- où en est l'avion
   auPoste() { const a = this.a, f = a.f, P = a.poste; if (!P || !f.onGround || f.d.gs > .4 || this.push) return null; const g = this.geo(), h = f.d.hdg * RAD, sc = scaleAt(f.y); return Math.hypot((f.x - P.x) * sc + Math.sin(h) * g.nez, (f.y - P.y) * sc + Math.cos(h) * g.nez) < 6 ? P : null; }

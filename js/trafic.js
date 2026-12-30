@@ -1,6 +1,7 @@
 // Trafic : avions au parking, repoussage, roulage sur les vraies voies, décollages et arrivées, sur chaque terrain animé autour du joueur.
 // La flotte (flotte.js) garde tous les avions du départ à l'arrivée ; un terrain animé (Champ) ne fait que les prendre en charge près du sol.
 // Positions locales en mètres depuis le point de référence de l'aérodrome : X vers l'est, Z vers le sud.
+import { Partage } from './trafic-ami.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { PLANES } from './planes.js';
 import { brumer } from './brume.js';
@@ -291,7 +292,7 @@ export class Champ {
   update(dt, run) { // passe : avion déjà avancé par la flotte à cette image ; dt : temps simulé ; un terrain lointain avance par pas plus longs
     const f = this.a.f; this.dist = f ? Math.hypot(f.x - this.R.A.x, f.y - this.R.A.y) * scaleAt(this.R.A.y) : 0; this.pres = this.dist < 13000; if (run) { const vol = q => /arrivee|finale|depart|decollage|atterrissage/.test(q.phase), lot = this.pres ? null : new Set(this.avions.filter(q => !vol(q))); if (lot) for (const q of [...this.avions]) if (!lot.has(q) && !q.fixe && q.champ === this && q.passe !== this.T.fr) this.etape(q, dt); // terrain lointain : les avions en vol, parfois proches du joueur, avancent à chaque image
       this.reste += dt; if (this.reste >= (this.pres ? 0 : .1)) { const n = Math.max(1, Math.ceil(this.reste / .1)), h = this.reste / n; this.reste = 0; for (let i = 0; i < n; i++) for (const q of [...this.avions]) if (!q.fixe && !(lot && !lot.has(q)) && q.champ === this && q.passe !== this.T.fr) this.etape(q, h); this.cadence(n * h); } }
-    const fr = this.T.fr, hr = this.a.hub && this.a.hub.r, NJ = hr && hr.R === this.R && hr.N || null; if (NJ !== (this.NJ || null)) { if (this.NJ) this.occupe(this.NJ, -1); this.NJ = NJ; this.oJ = null; if (NJ) { this.occupe(NJ, 1); this.oJ = new Set(NJ.slice(1).map((n, i) => NJ[i] + '-' + n)); for (const a of this.avions) if (a.phase !== 'parking') this.detourne(a); } } if (this.pres && fr % 60 === 0 && this.amis().length) this.cede(); for (const q of this.avions) if (q.phase !== 'parking' || (fr + q.num) % 30 === 0) this.pose(q);
+    const fr = this.T.fr, hr = this.a.hub && this.a.hub.r, NJ = hr && hr.R === this.R && hr.N || null; if (NJ !== (this.NJ || null)) { if (this.NJ) this.occupe(this.NJ, -1); this.NJ = NJ; this.oJ = null; if (NJ) { this.occupe(NJ, 1); this.oJ = new Set(NJ.slice(1).map((n, i) => NJ[i] + '-' + n)); for (const a of this.avions) if (a.phase !== 'parking') this.detourne(a); } } if (fr % 60 === 0 && this.amis().length) this.cede(); for (const q of this.avions) if (q.phase !== 'parking' || (fr + q.num) % 30 === 0) this.pose(q);
   }
   cadence(dt) { // rythme des départs ; les arrivées viennent de la flotte
     const R = this.R; if ((this.ca = (this.ca || 0) - dt) > 0) return; const pas = 2; this.ca = pas; const g = !!ROLES[R.A.id], c = R.d.c, X = R.prox; for (const r of this.enService().dep) { X.dep[r] = (X.dep[r] ?? 40 + Math.random() * 60) - pas; if (X.dep[r] < 0) { X.dep[r] = (g ? 72 : c ? 80 : 110) * (.8 + Math.random() * .5); const Q = this.avions.filter(a => a.rwy === r && /repouss|roul|attente|aligne/.test(a.phase)).length; if (Q < (g ? 7 : c ? 5 : 3)) { const L = this.prets().filter(a => (a.dest || this.fl.jour()) && a.poste.sec !== r); const a = L.length ? alea(L) : c ? this.promeut(0, 1, r) : this.fl.jour() ? this.promeut(4, 4, r) : null; if (a) { a.rwy = r; a.go = 1; } } } }
@@ -326,9 +327,12 @@ export class Champ {
 const moitie = t => { const i = t.image, c = document.createElement('canvas'); c.width = i.width >> 1; c.height = i.height >> 1; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }; // livrées en demi-taille, sauf en qualité haute : 17 Mo de moins chacune
 export class Trafic {
   constructor(app) {
-    this.a = app; this.avions = []; this.proches = []; this.champs = new Map(); this.C = null; this.cache = new Map(); this.enCours = new Map(); this.crea = null; this.g = new THREE.Group(); app.world.add(this.g); this.meshes = new Map(); this.n = 0; this.t = 0; this.fr = 0; this.on = app.set.trafic !== false; this.sun = app.terrain.uni; this.flotte = new Flotte(this, D); this.neuve = true;
+    this.a = app; this.avions = []; this.proches = []; this.champs = new Map(); this.C = null; this.cache = new Map(); this.enCours = new Map(); this.crea = null; this.g = new THREE.Group(); app.world.add(this.g); this.meshes = new Map(); this.n = 0; this.t = 0; this.fr = 0; this.on = app.set.trafic !== false; this.sun = app.terrain.uni; this.flotte = new Flotte(this, D); this.neuve = true; this.partage = new Partage(this, { TAILLE, D, LIV, nom: id => PLANES[id].short });
     this.shade = new THREE.ShaderMaterial({ uniforms: app.terrain.uni, side: THREE.DoubleSide, ...SHADE, vertexShader: `uniform float uCurve; uniform vec3 uSun; varying float vD; void main(){ vec4 o = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); float h = max(w.y - (o.y - BAS), 0.); w.xz -= uSun.xz / max(uSun.y, .16) * h; w.y = o.y - BAS + .1; vec2 d = w.xz - cameraPosition.xz; vD = length(d); w.y -= dot(d,d) * uCurve; vec4 v = viewMatrix * w; v.xyz *= .994; gl_Position = vD > 3200. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; }`, fragmentShader: SHADEF });
   }
+  get suivi() { return this.partage.role === 'suit'; } // les avions viennent de l'appareil d'un ami
+  foyers() { // points autour desquels le trafic doit être fin : moi, et mes amis si c'est moi qui simule pour eux
+    const f = this.a.f, L = f ? [f] : []; if (this.partage.role === 'chef') for (const q of this.partage.volent()) if (q.pos) L.push(q.pos); return L; }
   get R() { return this.C && this.C.R; } // terrain principal, celui du joueur
   degagements() { return this.dg = this.dg || fetch('data/degagements.json').then(r => r.ok ? r.json() : {}).catch(() => { this.dg = null; return {}; }); }
   donnees(A) { // réseau d'un terrain, préparé par étapes ; ceux qui le demandent en même temps attendent le même
@@ -359,20 +363,21 @@ export class Trafic {
   }
   champ(id) { const c = this.champs.get(id); return c && c.actif ? c : null; }
   interrompt(a, cap) { // le contrôleur sort un avion de la finale, faute d'espacement : montée en virant vers le cap donné
+    if (this.suivi) return this.partage.remise(a, cap);
     const c = a.champ; if (!c || !c.avions.includes(a) || !/arrivee|finale/.test(a.phase)) return false; c.lache(a); a.phase = 'depart'; a.remise = 1; a.vire = cap; a.vz = 0; a.eta = null; return true;
   }
   accueille(a) { // la flotte présente un avion en finale au terrain animé
     const c = this.champ(a.vers); if (!c || a.s < a.fin || a.r.L - a.s < 2600 || !a.gli || Math.abs(a.ec) > .6 || a.touche) return; if (c.prend(a)) return; if (!a.dest && a.vers === a.base) { a.touche = 1; return; } // terrain plein : déroutement, visible comme un vrai
     const F = this.flotte, L = (a.dest || LIGNES).filter(id => id !== a.vers), B = F.ap(a.base !== a.vers && !this.champ(a.base) ? a.base : alea(L)); a.phase = 'route'; a.rwy = null; a.niv2 = Math.max(a.alt, F.niveau(a, F.ap(a.vers), B)); a.tour = null; F.reprend(a, B, F.ap(a.vers).elev, true);
   }
-  gareVu(a) { const c = this.champ(a.lieu), f = this.a.f; if (c && Math.hypot(f.x - a.x, f.y - a.y) * scaleAt(f.y) > 9000) c.gare(a); return !!c; }
+  gareVu(a) { const c = this.champ(a.lieu); if (c && this.foyers().every(f => Math.hypot(f.x - a.x, f.y - a.y) * scaleAt(f.y) > 9000)) c.gare(a); return !!c; }
 
   // --- terrains animés
   terrain() {
     const f = this.a.f, L = this.a.apv.near || []; let b = null, d = 1e12; for (const A of L) { const q = ((A.x - f.x) ** 2 + (A.y - f.y) ** 2) * scaleAt(f.y) ** 2 / (A.size === 2 ? 5 : A.size === 1 ? 1.6 : 1); if (q < d && (A.rw.some(r => r.surf === 'H') || q < 9e6 && this.champ(A.id))) { d = q; b = A; } } // piste en herbe : seulement tout près, si la carte connaît ses parkings
     return b && Math.sqrt(d) < 14000 && f.d.agl < 4500 ? b : null;
   }
-  vide() { this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.crea = null; this.neuve = true; }
+  vide() { this.vp = null; this.avions = []; this.proches = []; this.champs.clear(); for (const R of this.cache.values()) if (R) { R.res = {}; R.use.clear(); for (const p of R.postes) p.av = p.res = null; } this.C = null; this.flotte.L = []; this.crea = null; this.neuve = true; }
   debut() { this.neuve = false; this.noms = new Set(); this.vieux = 99; const g = this.flotte.cree(); if (typeof requestAnimationFrame === 'undefined') { while (!g.next().done); return; } // la flotte entre en scène d'un coup, une fois prête
     const c = this.crea = {}; c.p = etale(g, () => this.crea === c).then(() => { if (this.crea === c) this.crea = null; });
   }
@@ -380,18 +385,22 @@ export class Trafic {
     if (this.neuve) this.debut(); if (this.crea) return; let c = this.champs.get(A.id); if (c && (c.actif || c.att)) return; const F = this.flotte.L; if (!c) { this.champs.set(A.id, { att: 1 }); const R = await this.donnees(A); if (this.flotte.L !== F) return; if (!R) { if (R === null) this.champs.delete(A.id); else this.champs.set(A.id, { att: 1, sans: 1 }); return; } this.champs.set(A.id, c = new Champ(this, R)); } c.ouvre(); if (!this.C) this.C = c; this.liste();
   }
   veille(dt) { // réveille les terrains avant qu'ils soient en vue, les endort bien après
-    const f = this.a.f, s = scaleAt(f.y), P = this.terrain(), dist = A => Math.hypot(A.x - f.x, A.y - f.y) * s; const veut = new Set(P ? [P] : []); if (!this.gros) this.gros = LIGNES.map(id => this.flotte.par(id)).filter(Boolean); for (const A of this.gros) if (dist(A) < 36000) veut.add(A);
-    if (f.d.agl < 4500) for (const A of this.a.apv.near || []) if (dist(A) < (A.rw.some(r => r.surf === 'H') ? 10500 : 6000)) veut.add(A); for (const A of veut) this.ouvre(A);
+    const f = this.a.f, s = scaleAt(f.y), P = this.terrain(), G = this.foyers(), dist = A => { let d = 1e12; for (const q of G) d = Math.min(d, Math.hypot(A.x - q.x, A.y - q.y) * s); return d; }; const veut = new Set(P ? [P] : []); if (!this.gros) this.gros = LIGNES.map(id => this.flotte.par(id)).filter(Boolean); for (const A of this.gros) if (dist(A) < 36000) veut.add(A);
+    if (f.d.agl < 4500) for (const A of this.a.apv.near || []) if (dist(A) < (A.rw.some(r => r.surf === 'H') ? 10500 : 6000)) veut.add(A); for (const q of G.slice(1)) if (q.h - q.gnd < 4500) for (const A of this.a.aps) { if (Math.abs(A.x - q.x) > 2e4 || Math.abs(A.y - q.y) > 2e4) continue; const d = Math.hypot(A.x - q.x, A.y - q.y) * s; if (d < (A.rw.some(r => r.surf === 'H') ? 10500 : 6000)) veut.add(A); } for (const A of veut) this.ouvre(A);
     for (const c of this.champs.values()) { if (!c.actif) continue; const A = c.R.A, g = this.gros.includes(A); if (veut.has(A) || dist(A) < (g ? 46000 : 16000)) c.loin = 0; else if ((c.loin += dt) > 330) { c.ferme(); if (this.C === c) this.C = null; } } // 330 s : rien ne change si le joueur rembobine cinq minutes
     const c = P && this.champ(P.id); if (c) this.C = c; else if (!P && this.C && (dist(this.C.R.A) > 19000 || f.d.agl > 5500)) this.C = null;
   }
   liste() { this.vieux = 0; const f = this.a.f, L = this.avions = [], Q = this.proches = []; for (const a of this.flotte.L) if (!a.cache) { L.push(a); if (a.champ || !f || Math.abs(a.x - f.x) + Math.abs(a.y - f.y) < 1.6e5) Q.push(a); } for (const c of this.champs.values()) if (c.actif) for (const a of c.fixes) { L.push(a); Q.push(a); } const q = new Set(Q); for (const a of this.avant || []) if (!q.has(a)) a.dc = 1e9; this.avant = Q; for (const a of Q) if (a.vueM !== 1) { a.vueM = 1; this.modele(a.type); } }
   update(dt, run) {
     const a = this.a, ts = a.ts || 1; this.on = a.set.trafic !== false; this.fr++; if (a.flat && a.fr % 40 === 7) { const A = this.terrain(); if (A && (!a.flat.aire || a.flat.aire.R.A !== A) && this.aa !== A) { this.aa = A; this.donnees(A).then(R => { if (this.aa === A) { this.aa = null; if (R) a.flat.poseAire(R); else if (R === false) this.aa = A; } }); } }
+    const sv = this.partage.tour(); if (sv && this.on) { this.t += dt * ts; if (this.fr % 40 === 1) this.principal(); this.partage.avance(dt); this.dessine(); return; } if (sv === null && this.on) { this.dessine(); return; } if (this.partage.role === 'chef') run = true; // la pause du chef n'arrête pas les avions des autres
     if (!this.on) { if (!this.neuve || this.C) { this.vide(); this.dessine(); } return; } if (this.neuve) { this.debut(); this.fr = 0; } if (this.crea) { this.fr = 0; this.dessine(); return; } if (this.fr % 40 === 1 || !this.fr) this.veille(run ? 40 * dt * ts : 0);
-    if (run) { const h = dt * ts; this.t += h; this.flotte.update(h); } for (const c of this.champs.values()) if (c.actif) c.update(dt * ts, run); if (++this.vieux > 7 || ts > 2) this.liste(); this.dessine();
+    if (run) { const h = dt * ts; this.t += h; this.flotte.update(h); } for (const c of this.champs.values()) if (c.actif) c.update(dt * ts, run); if (++this.vieux > 7 || ts > 2) this.liste(); this.partage.envoie(); this.dessine();
   }
-  saute(t) { if (!this.on || this.neuve || this.crea) return; for (const c of this.champs.values()) if (c.actif) c.ferme(); this.C = null; this.flotte.saute(t); this.liste(); } // avance dans la croisière d'un vol de ligne
+  principal() { // chez un invité : le réseau de voies du terrain où il se trouve, sans avion à lui
+    const A = this.terrain(); if (!A) { this.C = null; return; } if (this.C && this.C.R.A === A || this.vp === A.id) return; const p = this.partage; this.vp = A.id; this.donnees(A).then(R => { this.vp = null; if (!R || !this.suivi) return; for (const q of R.postes) q.res = q.av = null; R.res = {}; R.use.clear(); const c = new Champ(this, R); c.actif = true; c.fixes = []; this.champs.set(A.id, c); this.C = c; });
+  }
+  saute(t) { if (this.suivi) return; if (!this.on || this.neuve || this.crea) return; for (const c of this.champs.values()) if (c.actif) c.ferme(); this.C = null; this.flotte.saute(t); this.liste(); } // avance dans la croisière d'un vol de ligne
 
   // --- affichage
   leger() { // de 1 à 0,55 : l'appareil peine, les avions passent plus tôt au modèle simple et les avions garés au loin ne sont plus dessinés ; ceux en vol le sont toujours
@@ -414,17 +423,18 @@ export class Trafic {
 
   // --- demandes du contrôle ou du joueur, au terrain principal
   evince(c, a) { // retire un avion garé et le confie à la flotte, ou à un autre poste
+    if (this.suivi) return this.partage.chasse(a);
     c.lache(a); a.poste.av = null; c.avions.splice(c.avions.indexOf(a), 1); const i = c.fixes.indexOf(a); if (i >= 0) return c.fixes.splice(i, 1); a.champ = null; a.sol = undefined; a.lieu = c.R.A.id; this.flotte.gare(a, 1800);
   }
   reserve(P) { // le joueur s'installe à ce poste : l'avion qui s'y trouvait déjà s'en va, comme ceux qui gêneraient la sortie
-    const c = P && this.champ(P.A.id); if (!c) return; c.libres = c.couloir(P.x, P.y, { rwy: this.a.hub.pisteDepart() }, P.p); for (const a of c.avions.filter(a => a.phase === 'parking' && (a.poste === P.p || c.libres.has(a.poste)))) this.evince(c, a); c.ecarte(); this.liste();
+    const c = P && this.champ(P.A.id); if (!c) return; c.libres = c.couloir(P.x, P.y, { rwy: this.a.hub.pisteDepart() }, P.p); for (const a of c.avions.filter(a => a.phase === 'parking' && (a.poste === P.p || c.libres.has(a.poste)))) this.evince(c, a); if (this.suivi) return; c.ecarte(); this.liste();
   }
   passage(P) { // arrivée : les avions garés trop près du trajet libèrent la voie, sauf ceux que le joueur voit de près
-    const c = this.champ(P.A.id), f = this.a.f; if (!c) return; c.libres = c.couloir(f.x, f.y, { poste: P }, P.p); for (const a of c.avions.filter(a => a.phase === 'parking' && c.libres.has(a.poste) && Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y) > 130)) this.evince(c, a); c.ecarte(); this.liste();
+    const c = this.champ(P.A.id), f = this.a.f; if (!c) return; c.libres = c.couloir(f.x, f.y, { poste: P }, P.p); for (const a of c.avions.filter(a => a.phase === 'parking' && c.libres.has(a.poste) && Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y) > 130)) this.evince(c, a); if (this.suivi) return; c.ecarte(); this.liste();
   }
   posteJoueur(A, id) { // place d'arrivée du joueur : si tout est pris, l'avion garé le plus loin de lui libère la sienne
     const c = this.champ(A.id), q = this.posteLibre(A, id); if (q || !c) return q; const f = this.a.f, k = Math.max(0, TAILLE.indexOf(id === 'rafale' ? 'tbm930' : id)), d = a => Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y), a = c.avions.filter(a => a.phase === 'parking' && a.poste && a.poste.nd >= 0 && !a.poste.etroit && !a.poste.perdu && a.poste.k <= k && !a.poste.non.includes(id) && !a.poste.non.includes(id + ':>') && d(a) > 250).sort((a, b) => b.poste.k - a.poste.k || d(b) - d(a))[0]; if (!a) return null;
-    const p = a.poste, [x, y] = c.R.merc(p.X, p.Z); this.evince(c, a); this.liste(); return { nom: p.nom, x, y, hdg: p.h, p, A };
+    const p = a.poste, [x, y] = c.R.merc(p.X, p.Z); this.evince(c, a); if (!this.suivi) this.liste(); return { nom: p.nom, x, y, hdg: p.h, p, A };
   }
   posteLibre(ap, type) { const c = ap ? this.champ(ap.id || ap) : this.C; return c ? c.posteLibre(null, type) : null; }
   route(ap, x, y, but) { const c = this.champ(ap.id || ap); return c ? c.route(ap, x, y, but) : null; }

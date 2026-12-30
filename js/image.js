@@ -14,9 +14,9 @@ void main(){ vec2 p = v * s, c = floor(p - .5) + .5, f = p - c, f2 = f * f, f3 =
   vec3 z = texture2D(m, a).rgb, n = texture2D(m, vec2(a.x, b.y)).rgb, o = texture2D(m, vec2(b.x, a.y)).rgb, e = texture2D(m, vec2(d.x, a.y)).rgb, r = texture2D(m, vec2(a.x, d.y)).rgb; float A = w.x * w.y, N = w.x * w0.y, O = w0.x * w.y, E = w3.x * w.y, R = w.x * w3.y;
   vec3 x = (z * A + n * N + o * O + e * E + r * R) / (A + N + O + E + R), lo = min(z, min(min(n, o), min(e, r))), hi = max(z, max(max(n, o), max(e, r))); gl_FragColor = vec4(clamp(x, lo, hi), 1.); }` })); q.frustumCulled = false; this.sc.add(q);
   }
-  get finesse() { const i = this.a.set.image, t = this.a.tel; return Math.min(devicePixelRatio || 1, i === -2 ? 1.25 : i === -1 ? (t ? 1.75 : 1.5) : t ? 2.25 : 2); } // pixels par point, cabine et écrans compris
-  get max() { if (this.a.set.image < 0) return this.a.set.image < -1 ? .7 : .65; return (this.a.tel ? [.55, .7, .9] : [.62, .8, 1])[this.a.set.quality]; } // part de la définition native laissée au paysage
-  get min() { return Math.min(this.max, this.a.set.image < -1 ? .5 : this.a.tel ? .36 : .42); }
+  get finesse() { const i = this.a.set.image; return Math.min(devicePixelRatio || 1, i === -2 ? 1.25 : i === -1 ? 1.5 : 2); } // pixels par point, cabine et écrans compris
+  get max() { if (this.a.set.image < 0) return this.a.set.image < -1 ? .7 : .65; return [.62, .8, 1][this.a.set.quality]; } // part de la définition native laissée au paysage
+  get min() { return Math.min(this.max, this.a.set.image < -1 ? .5 : .42); }
   taille(w, h) { this.w = Math.round(w * this.natif); this.h = Math.round(h * this.natif); }
   get pw() { return Math.round(this.w * this.k); }
   get ph() { return Math.round(this.h * this.k); }
