@@ -1,5 +1,6 @@
 // Trafic dirigé par le contrôle aérien, sans affichage : node tests/atc-trafic.mjs [OACI] [minutes] [vent]
 import fs from 'fs'; import * as THREE from '../vendor/three.module.min.js';
+import { pose as circuits } from '../js/circuits.js'; import { readFileSync as lit } from 'node:fs'; circuits(JSON.parse(lit(new URL('../data/circuits.json', import.meta.url))));
 import { parseAirports } from '../js/airports.js'; import { Trafic } from '../js/trafic.js'; import { scaleAt } from '../js/geo.js';
 globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(new URL('../' + u, import.meta.url))) });
 const id = process.argv[2] || 'LFPG', T = +(process.argv[3] || 30) * 60, vent = +(process.argv[4] || 250), aps = parseAirports(JSON.parse(fs.readFileSync(new URL('../data/airports.json', import.meta.url)))), A = aps.find(a => a.id === id);

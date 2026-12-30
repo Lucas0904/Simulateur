@@ -1,4 +1,5 @@
 // Boucle principale : assemble terrain, avion, cabine, caméras et interface.
+import { charge as circuits } from './circuits.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp, smooth, wrap180, wrap360, between, offset, scaleAt, latToY, lonToX, yToLat, xToLon } from './geo.js';
 import { PLANES } from './planes.js';
@@ -75,7 +76,7 @@ class App {
     this.terrCv = document.createElement('canvas'); this.terrCv.width = this.terrCv.height = 96;
   }
   async init() {
-    this.prog('Chargement des aérodromes…', 20); const rows = await (await fetch('data/airports.json')).json(); this.aps = parseAirports(rows); this.byId = new Map(this.aps.map(a => [a.id, a])); try { this.nav = new Nav(await (await fetch('data/nav.json')).json()); } catch (e) { console.warn('Balises indisponibles', e); } this.radio = new Radionav(this);
+    this.prog('Chargement des aérodromes…', 20); const rows = await (await fetch('data/airports.json')).json(); await circuits(); this.aps = parseAirports(rows); this.byId = new Map(this.aps.map(a => [a.id, a])); try { this.nav = new Nav(await (await fetch('data/nav.json')).json()); } catch (e) { console.warn('Balises indisponibles', e); } this.radio = new Radionav(this);
     this.flat = new Flattener(this.aps, this.terrain); this.terrain.flat = this.flat; this.bld.flat = this.flat; this.terrain.onHeight = t => this.flat.resolve(t); this.apv = new AirportView(this.world, this.aps, this.terrain, this.flat); this.trafic = new Trafic(this); this.hub = new Hub(this); this.escale = new Escale(this); this.cars = new Voitures(this); this.bateaux = new Bateaux(this); this.monuments = new Monuments(this); this.villes = new Villes(this); this.reperes = new Reperes(this); this.img.mode(); this.resize(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { this.resize(); setTimeout(() => this.resize(), 400); }); for (const ms of [600, 1500, 4000]) setTimeout(() => this.resize(), ms); this.ui = new UI(this); this.pdv = new PlanUI(this); this.online = this.ui.mv.online = new Online(this); if (this.online.link) this.ui.tab = 'ami'; this.bind();
     this.atc = new Atc(this); this.atc.ui = new RadioUI(this.atc);
     const L = store.get('last', {}); this.plan = Object.assign({ plane: 'a320', from: 'LFPG', rw: null, to: 'LFMN', start: 'rwy', wx: 'beau', hour: 11, day: Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5) }, L); if (this.plan.to !== this.plan.from) this.plan.to = null; if (!PLANES[this.plan.plane] || !this.byId.has(this.plan.from)) Object.assign(this.plan, { plane: 'a320', from: 'LFPG' });
