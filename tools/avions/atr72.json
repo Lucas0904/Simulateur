@@ -1,0 +1,71 @@
+{
+ "alias": {
+  "Aircraft/ATR72": "ATR72"
+ },
+ "skip": [
+  "Lights/",
+  "Lighting/",
+  "Effects/",
+  "Instruments/(?!Engine)",
+  "Engine/"
+ ],
+ "skipobj": [
+  "^pilots$",
+  "^stbyai",
+  "^stby-ai",
+  "^nav[01]$",
+  "propblur$"
+ ],
+ "vide": [
+  {
+   "src": "FlightDeck|Instruments",
+   "min": [
+    -0.95,
+    0.29,
+    -11.45
+   ],
+   "max": [
+    0.95,
+    0.76,
+    -11.205
+   ]
+  },
+  {
+   "src": "FlightDeck|Instruments",
+   "min": [
+    -0.29,
+    0.13,
+    -11.25
+   ],
+   "max": [
+    0.29,
+    0.36,
+    -10.955
+   ]
+  }
+ ],
+ "inside": "FlightDeck|Instruments",
+ "maxtex": 1024,
+ "knob": 1,
+ "heirs": 1,
+ "gz": 1,
+ "tex": {
+  "atr72-pax": 2048
+ },
+ "live": [
+  "^gear/gear",
+  "^engines/engine.*prop_rpm",
+  "^surface-positions/",
+  "^controls/(flight|gear)/",
+  "throttle",
+  "reverse-pitch"
+ ],
+ "const": {
+  "engines/engine[0]/thruster/prop_pitch": 0,
+  "engines/engine[1]/thruster/prop_pitch": 0,
+  "engines/engine/thruster/prop_pitch": 0
+ },
+ "replace": {
+  "atr72-pax": "tools/avions/atr72-peinture.png"
+ }
+}

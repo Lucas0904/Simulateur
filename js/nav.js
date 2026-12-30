@@ -33,7 +33,7 @@ export const etape = (p, via) => ({ id: p.id, x: p.x, y: p.y, k: p.k || 'P', ...
 // ---------- plan de vol complet ----------
 const local = (t, a, xt) => { const s = scaleAt(t.y), S = Math.sin(t.hdg * RAD), C = Math.cos(t.hdg * RAD); return { x: t.x + (-a * S + xt * C) * NM / s, y: t.y + (-a * C - xt * S) * NM / s }; }; // a : milles avant le seuil, xt : milles à droite de l'axe
 const rel = (t, x, y) => { const s = scaleAt(t.y), dx = (x - t.x) * s, dy = (y - t.y) * s, S = Math.sin(t.hdg * RAD), C = Math.cos(t.hdg * RAD); return { a: -(dx * S + dy * C) / NM, xt: (dx * C - dy * S) / NM }; };
-export const gabarit = s => s.fam === 'dr400' ? { ci: 5, ff: 2.5, l: 2, tour: [.9, 1.6] } : s.fam === 'tbm930' ? { ci: 10, ff: 5, l: 4, tour: [1.6, 3.2] } : { ci: 18, ff: 9, l: 7, tour: [4.5, 8] };
+export const gabarit = s => s.fam === 'dr400' ? { ci: 5, ff: 2.5, l: 2, tour: [.9, 1.6] } : s.fam === 'tbm930' ? { ci: 10, ff: 5, l: 4, tour: [1.6, 3.2] } : s.fam === 'dhc6' ? { ci: 7, ff: 3.5, l: 2.5, tour: [1.1, 2] } : s.fam === 'atr72' ? { ci: 13, ff: 6.5, l: 5, tour: [2.4, 4.5] } : { ci: 18, ff: 9, l: 7, tour: [4.5, 8] };
 // Fin de route : vent arrière et base si l'on arrive du mauvais côté, puis interception de l'axe (CI), début de finale (FF) et seuil.
 export function arrivee(E, t, s, id, court) {
   const g = gabarit(s), R = rel(t, E.x, E.y), P = [], pt = (n, a, xt) => P.push({ id: n + t.name, k: 'A', ...local(t, a, xt) }), D = Math.hypot(R.a, R.xt), piste = { id, k: 'A', x: t.x, y: t.y };
@@ -41,7 +41,7 @@ export function arrivee(E, t, s, id, court) {
   const c = between(E.x, E.y, ...Object.values(local(t, g.ci, 0))).brg, e = Math.abs(wrap180(c - t.hdg)), sg = Math.sign(R.xt) || 1; if (e > 100) { if (R.a < g.ci * .55) pt('VA', Math.max(0, g.ci * .15), sg * g.l); pt('BA', g.ci, sg * g.l); if (P.length > 1 && Math.abs(wrap180(between(E.x, E.y, P[0].x, P[0].y).brg - between(P[0].x, P[0].y, P[1].x, P[1].y).brg)) > 125) P.shift(); } if (D > g.ff || e > 100) pt('CI', g.ci, 0); pt('FF', g.ff, 0); return [...P, piste];
 }
 // Tour de piste : montée dans l'axe, vent arrière à gauche, base, finale.
-const tour = (t, s, id) => { const [l, f] = gabarit(s).tour, m = -(t.len / NM + (s.fam === 'dr400' ? .7 : s.fam === 'tbm930' ? 1.2 : 3)); return [['VT', m, -l], ['VA', 0, -l], ['BA', f, -l], ['FF', f, 0]].map(([n, a, xt]) => ({ id: n + t.name, k: 'A', ...local(t, a, xt) })).concat({ id, k: 'A', x: t.x, y: t.y }); };
+const tour = (t, s, id) => { const [l, f] = gabarit(s).tour, m = -(t.len / NM + (s.fam === 'dr400' ? .7 : s.fam === 'tbm930' ? 1.2 : s.fam === 'dhc6' ? .8 : s.fam === 'atr72' ? 1.8 : 3)); return [['VT', m, -l], ['VA', 0, -l], ['BA', f, -l], ['FF', f, 0]].map(([n, a, xt]) => ({ id: n + t.name, k: 'A', ...local(t, a, xt) })).concat({ id, k: 'A', x: t.x, y: t.y }); };
 
 // Calcule tout le plan de l'avion. o.nav : voyage (sinon vol local ou finale), o.sid et o.iaf : points donnés par le contrôle, o.rdg : nouveau circuit après une remise de gaz.
 export function planifie(app, o = {}) {

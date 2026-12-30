@@ -1,4 +1,5 @@
 // Cabines 3D : planche, casquette, montants, commandes animées et écrans vivants.
+import { proche } from './planes.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, clamp, lerp } from './geo.js';
 import * as I from './instruments.js';
@@ -10,7 +11,7 @@ const quad = (a, b, c, d, m) => { const g = new THREE.BufferGeometry(); g.setAtt
 
 export class Cockpit {
   constructor(spec) {
-    this.s = spec; this.g = new THREE.Group(); this.screens = []; this.k = 0; this.lev = {}; const id = spec.fam;
+    this.s = spec; this.g = new THREE.Group(); this.screens = []; this.k = 0; this.lev = {}; const id = proche(spec.id) === 'tbm930' ? 'dr400' : proche(spec.id);
     // œil du pilote dans le repère avion
     this.eye = new THREE.Vector3(...{ dr400: [-.27, .74, .12], tbm930: [-.3, .74, -.42], a320: [-.53, 1.42, -13.35], a350: [-.62, 1.95, -26.4], falcon8x: [-.5, .98, -10.05], rafale: [0, .98, -3.75] }[id]); this.pitch0 = { dr400: -8, tbm930: -8, a320: -9, a350: -9, falcon8x: -8, rafale: -5 }[id] * RAD;
     this.g.position.copy(this.eye); this.lamp = new THREE.PointLight(0xffe2b8, 0, 3, 1.5); this.lamp.position.set(0, .35, -.1); this.g.add(this.lamp); this[id === 'a320' || id === 'a350' || id === 'falcon8x' ? 'jet' : id]();

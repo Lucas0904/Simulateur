@@ -7,18 +7,22 @@ const $ = i => document.getElementById(i), nf = n => Math.round(n).toLocaleStrin
 export const VILLE = { LFPG: 'Paris Roissy', LFPO: 'Paris Orly', LFPB: 'Paris Le Bourget', LFMN: 'Nice', LFBO: 'Toulouse', LFML: 'Marseille', LFLL: 'Lyon', LFRS: 'Nantes', LFBD: 'Bordeaux', LFKJ: 'Ajaccio', LFKB: 'Bastia', LFRB: 'Brest', LFSB: 'Bâle-Mulhouse', LFST: 'Strasbourg', LFBZ: 'Biarritz', LFMT: 'Montpellier', LFBP: 'Pau', LFKF: 'Figari', LFKC: 'Calvi', LFQQ: 'Lille', LFMD: 'Cannes', LFLB: 'Chambéry', LFLP: 'Annecy', LFLY: 'Lyon Bron', LFTH: 'Toulon-Hyères', LFLC: 'Clermont-Ferrand', LFRN: 'Rennes', LFRG: 'Deauville', LFBH: 'La Rochelle', LFLS: 'Grenoble Isère', LFMV: 'Avignon', LFPN: 'Toussus-le-Noble', LFOT: 'Tours', LFRK: 'Caen', LFLG: 'Grenoble Le Versoud' };
 const ROUTES = {
   a320: 'LFPG LFMN,LFPG LFBO,LFPG LFML,LFPG LFLL,LFPG LFRS,LFPG LFBD,LFPG LFRB,LFPG LFMT,LFPG LFLC,LFPO LFMN,LFPO LFBO,LFPO LFML,LFPO LFKJ,LFPO LFKB,LFPO LFBP,LFPO LFKF,LFLL LFRS,LFLL LFBO,LFLL LFBD,LFLL LFKJ,LFMN LFKJ,LFMN LFBD,LFML LFKB,LFQQ LFMN,LFQQ LFBO,LFST LFMN,LFSB LFKJ,LFRS LFMN',
+  dhc6: 'LFKC LFMN,LFKF LFKC,LFKJ LFKF,LFKC LFKB,LFMN LFKJ,LFML LFKC,LFRB LFRS',
+  atr72: 'LFMN LFKC,LFMN LFKB,LFMN LFKJ,LFMN LFKF,LFML LFKC,LFML LFKJ,LFML LFKB,LFLL LFRN,LFLL LFBP,LFLL LFBZ,LFLL LFST,LFLL LFMN,LFPO LFLC,LFPO LFRN,LFBO LFLL,LFBO LFRS,LFBD LFLL,LFRB LFRS',
   a350: 'LFPG LFMN,LFPG LFBO,LFPG LFML,LFPO LFMN,LFPO LFBO,LFBO LFML', falcon8x: 'LFPB LFMN,LFPB LFMD,LFPB LFBZ,LFPB LFLB,LFPB LFBD,LFPB LFKF,LFPB LFTH,LFMN LFLB,LFBD LFMN,LFLY LFPB',
   tbm930: 'LFPB LFRK,LFPN LFBH,LFPN LFLP,LFPB LFLB,LFLY LFMD,LFLP LFMN,LFBD LFBH,LFMD LFKC,LFLB LFMV,LFRN LFPN', dr400: 'LFLP LFLB,LFLB LFLG,LFLP LFLG,LFRK LFOT,LFPN LFOT',
   dr500: 'LFPN LFRK,LFPN LFOT,LFPN LFRN,LFPN LFLC,LFOT LFBH,LFLP LFLY,LFLY LFMV,LFBH LFBD',
 };
 // sièges, passagers et bagages (kg), équipage et divers compris dans la charge, masses maximales, consommation (kg/NM, kg/h en attente, roulage), vitesse moyenne, tapis d'embarquement (passagers par minute)
 const DATA = {
+  dhc6: { places: 19, pax: 84, bag: 13, div: 0, mtow: 5670, k: 1.9, h: 310, sol: 25, v: 150, taxi: 9, plein: 1150 },
+  atr72: { places: 72, pax: 84, bag: 13, div: 0, mtow: 23000, k: 3.1, h: 620, sol: 40, v: 235, taxi: 14, plein: 5000 },
   a320: { places: 180, pax: 84, bag: 13, div: 0, mtow: 79000, k: 6.6, h: 2100, sol: 200, v: 430, taxi: 20, plein: 18600 }, a350: { places: 324, pax: 84, bag: 18, div: 1500, mtow: 280000, k: 14.4, h: 5600, sol: 450, v: 450, taxi: 22, plein: 110523 },
   falcon8x: { places: 14, pax: 84, bag: 15, div: 0, mtow: 33100, k: 3.1, h: 1170, sol: 120, v: 440, taxi: 14, plein: 15940 }, tbm930: { places: 5, pax: 80, bag: 12, div: 85, mtow: 3354, k: .72, h: 200, sol: 15, v: 280, taxi: 10, plein: 887 }, dr400: { places: 3, pax: 72, bag: 5, div: 77, mtow: 900, k: .175, h: 18, sol: 2, v: 98, taxi: 8, plein: 79 },
   dr500: { places: 3, pax: 77, bag: 10, div: 77, mtow: 1150, k: .25, h: 33, sol: 3, v: 130, taxi: 8, plein: 133 },
 };
 const hache = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }, L = id => (ROUTES[id] || '').split(',').filter(Boolean).map(r => r.split(' '));
-const GROS = id => id === 'a320' || id === 'a350', nomVol = v => GROS(v.plane) ? 'SF ' + v.num : 'Vol privé ' + v.num;
+const GROS = id => id !== 'rafale' && !!PLANES[id].ligne, nomVol = v => GROS(v.plane) ? 'SF ' + v.num : 'Vol privé ' + v.num;
 
 export class Ligne {
   constructor(app) { this.a = app; this.on = false; this.sel = null; this.base = {}; }
@@ -37,7 +41,7 @@ export class Ligne {
     v.fuel = Math.min(d.plein, Math.ceil((v.etape + v.reserve + v.marge + v.sol) / (d.plein > 1000 ? 100 : 1)) * (d.plein > 1000 ? 100 : 1) + v.extra); v.masse = s.empty + v.charge + v.fuel; v.mtow = d.mtow; v.trop = v.masse > d.mtow + v.sol; v.court = v.fuel < v.etape + v.reserve + v.sol; v.duree = (v.nm / d.v * 60 + (d.v > 200 ? 13 : 4) + d.taxi) / 60; v.sta = v.std + v.duree; return v;
   }
   html() {
-    const P = this.a.plan, id = P.plane, S = this.hist(), v = this.sel && this.sel.plane === id ? this.sel : (this.sel = null), chips = `<div class="pl">${Object.keys(ROUTES).map(k => `<button data-k="plane" data-v="${k}" class="${id === k ? 'on' : ''}">${PLANES[k].short}<small>${{ a320: 'Lignes intérieures', a350: 'Gros-porteur', falcon8x: 'Aviation d\'affaires', tbm930: 'Voyages privés', dr400: 'Balades', dr500: 'Voyages en famille' }[k]}</small></button>`).join('')}</div>`;
+    const P = this.a.plan, id = P.plane, S = this.hist(), v = this.sel && this.sel.plane === id ? this.sel : (this.sel = null), chips = `<div class="pl">${Object.keys(ROUTES).map(k => `<button data-k="plane" data-v="${k}" class="${id === k ? 'on' : ''}">${PLANES[k].short}<small>${{ a320: 'Lignes intérieures', a350: 'Gros-porteur', atr72: 'Lignes régionales', dhc6: 'Îles et pistes courtes', b737: 'Moyen-courrier', b777: 'Long-courrier', a380: 'Très gros-porteur', falcon8x: 'Aviation d\'affaires', tbm930: 'Voyages privés', dr400: 'Balades', dr500: 'Voyages en famille' }[k]}</small></button>`).join('')}</div>`;
     if (!ROUTES[id]) return `<h2>Avion</h2>${chips}<p>Le Rafale ne transporte pas de passagers. Choisis un autre avion.</p>`;
     if (v) { const d = DATA[id], l = (t, q) => `<dt>${t}</dt><dd>${q}</dd>`; return `<button data-lg="retour">Retour aux vols</button><h2>${nomVol(v)}, ${VILLE[v.de]} vers ${VILLE[v.vers]}</h2><p>Départ du poste à ${hh(v.std)} UTC, arrivée à ${hh(v.sta)}. ${nf(v.nm)} NM, environ ${hh(v.duree).replace(/^0 h /, '')}${v.duree < 1 ? ' minutes' : ''}.</p>
       <h2>Passagers : <span id="lgp">${v.pax} sur ${d.places}</span></h2><input type="range" id="lgpx" min="1" max="${d.places}" value="${v.pax}" aria-label="Nombre de passagers"><h2>Carburant en plus : <span id="lge">${nf(v.extra)} kg</span></h2><input type="range" id="lgex" min="0" max="${Math.round(d.plein * .25)}" step="${d.plein > 1000 ? 100 : 5}" value="${v.extra}" aria-label="Carburant supplémentaire"><dl class="lg" id="lgd">${this.devis(v)}</dl>

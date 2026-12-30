@@ -3,7 +3,7 @@
 // Positions locales en mètres depuis le point de référence de l'aérodrome : X vers l'est, Z vers le sud.
 import { Partage } from './trafic-ami.js';
 import * as THREE from '../vendor/three.module.min.js';
-import { PLANES, famille } from './planes.js';
+import { PLANES, proche } from './planes.js';
 import { brumer } from './brume.js';
 import { dedans } from './champ.js';
 import { souffle } from './buildings.js';
@@ -17,7 +17,7 @@ const ROLES = { // configurations habituelles des grands terrains parisiens, ven
   LFPG: [{ arr: ['26L', '27R'], dep: ['26R', '27L'] }, { arr: ['08R', '09L'], dep: ['08L', '09R'] }], LFPO: [{ arr: ['25'], dep: ['24'] }, { arr: ['06'], dep: ['07'] }],
 };
 const nz = id => -PLANES[id].gear.find(g => g.steer).p[2], mg = id => Math.max(...PLANES[id].gear.map(g => g.p[2])), bas = id => -Math.min(...PLANES[id].gear.map(g => g.p[1]));
-export const D = Object.fromEntries(TAILLE.map(id => [id, { nez: nz(id), roues: mg(id), bas: bas(id), wb: nz(id) + mg(id), L: PLANES[id].L, b: PLANES[id].b, vr: PLANES[id].vr * KT, vref: PLANES[id].vref * KT, jet: id !== 'dr400' && id !== 'tbm930' }]));
+export const D = Object.fromEntries([...TAILLE, ...Object.keys(PLANES).filter(k => !TAILLE.includes(k))].map(id => [id, { nez: nz(id), roues: mg(id), bas: bas(id), wb: nz(id) + mg(id), L: PLANES[id].L, b: PLANES[id].b, vr: PLANES[id].vr * KT, vref: PLANES[id].vref * KT, jet: !['dr400', 'dr500', 'tbm930', 'atr72', 'dhc6'].includes(id) }]));
 const alea = L => L[Math.floor(Math.random() * L.length)];
 
 // Modèle simplifié : les points voisins sont réunis sur une grille de pas c, les triangles aplatis disparaissent
@@ -162,7 +162,7 @@ export class Champ {
   }
   prets(tous) { return this.avions.filter(a => !a.fixe && a.phase === 'parking' && !a.rwy && (tous || this.t >= a.pret)); }
   quitte(a) { a.champ = null; a.sol = undefined; this.rend(a); const i = this.avions.indexOf(a); if (i >= 0) this.avions.splice(i, 1); }
-  moi() { const f = this.a.f; if (!f || this.a.phase !== 'fly') return null; const [X, Z] = this.R.loc(f.x, f.y); return { X, Z, hdg: f.d.hdg, gs: f.d.gs, sol: f.onGround, agl: f.d.agl, k: Math.max(0, ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400', 'rafale'].indexOf(f.s.fam)), L: f.s.L, b: f.s.b, moi: true, type: f.s.id }; }
+  moi() { const f = this.a.f; if (!f || this.a.phase !== 'fly') return null; const [X, Z] = this.R.loc(f.x, f.y); return { X, Z, hdg: f.d.hdg, gs: f.d.gs, sol: f.onGround, agl: f.d.agl, k: Math.max(0, ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400', 'rafale'].indexOf(proche(f.s.id))), L: f.s.L, b: f.s.b, moi: true, type: f.s.id }; }
 
   amis() { const O = this.a.online; if (!O || !O.on || this.a.phase !== 'fly') return []; if (this.am && this.t - this.am.t < .3) return this.am.L; const L = O.sol().map(q => { const [X, Z] = this.R.loc(q.x, q.y), v = this.v3.set(0, 0, -1).applyQuaternion(q.q); return { X, Z, hdg: wrap360(Math.atan2(v.x, -v.z) * DEG), gs: Math.hypot(q.v.x, q.v.z), sol: q.sol, agl: q.agl, L: q.s.L, b: q.s.b, moi: true, ami: true, type: q.s.id }; }).filter(q => Math.hypot(q.X, q.Z) < 15000); for (const q of L) q.gare = q.sol && q.gs < .4 && this.R.postes.some(p => Math.hypot(p.cx - q.X, p.cz - q.Z) < 15); this.am = { t: this.t, L }; return L; } // avions des amis en ligne près de ce terrain
   pris(p) { return this.amis().some(q => q.sol && Math.hypot(p.cx - q.X, p.cz - q.Z) < (D[TAILLE[p.k]].b + Math.max(q.b, q.L)) / 2); }
@@ -220,7 +220,7 @@ export class Champ {
     const g = D[me.id] || D.tbm930, V = q.v, pr = this.R.postes.filter(p => p !== sauf && !p.etroit && p.nd >= 0 && !L.has(p)); let [mx, mz] = V.en(0), ok = false; for (let s = 6; s <= V.L; s += 6) { const [nx, nz] = V.en(s), dx = nx - mx, dz = nz - mz, l = Math.hypot(dx, dz) || 1, e = g.nez + g.roues; if (l >= e) ok = true; if (!ok) continue; mx = nx - dx / l * e; mz = nz - dz / l * e; const h = Math.atan2(dx, -dz) * DEG, cx = nx - dx / l * g.nez, cz = nz - dz / l * g.nez; let J = null; for (const p of pr) { const d = D[TAILLE[p.k]]; if (L.has(p) || Math.hypot(p.cx - cx, p.cz - cz) > (me.b + d.b) / 2 + 12) continue; J = J || forme(cx, cz, h, me.L, me.b); if (ecart(J, forme(p.cx, p.cz, p.h, d.L, d.b)) < 3.6) L.add(p); } }
     return L;
   }
-  posteLibre(ap, type) { const R = this.R, sur = type || '', k = Math.max(0, TAILLE.indexOf(type === 'rafale' ? 'tbm930' : famille(type))), V = R.postes.filter(p => !p.av && !p.res && !p.perdu && p.nd >= 0 && !p.etroit && p.k <= k && !(sur && (p.non.includes(sur) || p.non.includes(sur + ':>'))) && !this.pris(p) && !(this.libres && this.libres.has(p)) && !(this.a.poste && this.a.poste.p === p)), L = V.filter(p => p.k === k), p = L.length ? alea(L) : V[0]; if (!p) return null; const [x, y] = R.merc(p.X, p.Z); return { nom: p.nom, x, y, hdg: p.h, p }; }
+  posteLibre(ap, type) { const R = this.R, sur = type || '', k = Math.max(0, TAILLE.indexOf(type === 'rafale' ? 'tbm930' : proche(type))), V = R.postes.filter(p => !p.av && !p.res && !p.perdu && p.nd >= 0 && !p.etroit && p.k <= k && !(sur && (p.non.includes(sur) || p.non.includes(sur + ':>'))) && !this.pris(p) && !(this.libres && this.libres.has(p)) && !(this.a.poste && this.a.poste.p === p)), L = V.filter(p => p.k === k), p = L.length ? alea(L) : V[0]; if (!p) return null; const [x, y] = R.merc(p.X, p.Z); return { nom: p.nom, x, y, hdg: p.h, p }; }
   prend(a) { // avion de la flotte établi en finale : poste et sortie de piste réservés ; rend faux si le terrain est plein
     const R = this.R, P = this.piste(a.rwy2), id = a.type; if (!P) return false; const lib = R.acces.filter(x => x.rw === P.i).map(x => ({ x, u: P.e ? P.len - x.u : x.u })), need = P.dec + (id === 'dr400' ? 350 : id === 'tbm930' ? 600 : 1450), choix = [...lib.filter(x => x.u > need).sort((a, b) => a.u - b.u).slice(0, 5), ...lib.filter(x => x.u > need * .6 && x.u <= need).sort((a, b) => b.u - a.u).slice(0, 2)], reste = lib.filter(x => x.u > need * .6 && !choix.includes(x)).sort((a, b) => a.u - b.u); let N = null, ex = null, q = null;
     for (let k = 0; k < 6 && !N; k++) { q = this.posteLibre(null, id) || this.degage(id); if (!q) return false; for (const x of choix) { N = R.chemin(x.x.nd, q.p.nd, P.h, P.i, false, D[id].b / 2); if (N) { ex = x; break; } } if (!N) for (const x of [...choix, ...reste]) { N = R.chemin(x.x.nd, q.p.nd, undefined, P.i, false, D[id].b / 2); if (N) { ex = x; break; } } if (!N) q.p.perdu = 1; } if (!N) return false;
@@ -337,7 +337,7 @@ export class Champ {
   route(ap, x, y, but) { // but : { rwy } ou { poste } ; rend les points Mercator, les noms des voies et les arrêts
     const R = this.R; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap), e = f && f.s ? f.s.b / 2 : 0; let N = null, fin = [], debut = [];
     if (but.rwy) {
-      const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.fbw, T = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).sort((p, q) => p.u - q.u), pres = o => o.u < (k ? 900 : P.len * .5), entre = o => { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); };
+      const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.ligne, T = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).sort((p, q) => p.u - q.u), pres = o => o.u < (k ? 900 : P.len * .5), entre = o => { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); };
       for (const o of T.filter(pres).slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i, false, e) || R.chemin(a, o.q.nd, undefined, P.i, false, e); if (N) { entre(o); break; } }
       if (!N) for (const o of T.slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i, true, e); if (N) { if (pres(o)) entre(o); else fin = this.remonte(P, o.u); break; } }
     }
@@ -458,7 +458,7 @@ export class Trafic {
     const c = this.champ(P.A.id), f = this.a.f; if (!c) return; c.libres = c.couloir(f.x, f.y, { poste: P }, P.p); for (const a of c.avions.filter(a => a.phase === 'parking' && c.libres.has(a.poste) && Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y) > 130)) this.evince(c, a); if (this.suivi) return; c.ecarte(); this.liste();
   }
   posteJoueur(A, id) { // place d'arrivée du joueur : si tout est pris, l'avion garé le plus loin de lui libère la sienne
-    const c = this.champ(A.id), q = this.posteLibre(A, id); if (q || !c) return q; const f = this.a.f, k = Math.max(0, TAILLE.indexOf(id === 'rafale' ? 'tbm930' : famille(id))), d = a => Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y), a = c.avions.filter(a => a.phase === 'parking' && a.poste && a.poste.nd >= 0 && !a.poste.etroit && !a.poste.perdu && a.poste.k <= k && !a.poste.non.includes(id) && !a.poste.non.includes(id + ':>') && d(a) > 250).sort((a, b) => b.poste.k - a.poste.k || d(b) - d(a))[0]; if (!a) return null;
+    const c = this.champ(A.id), q = this.posteLibre(A, id); if (q || !c) return q; const f = this.a.f, k = Math.max(0, TAILLE.indexOf(id === 'rafale' ? 'tbm930' : proche(id))), d = a => Math.hypot(a.x - f.x, a.y - f.y) * scaleAt(f.y), a = c.avions.filter(a => a.phase === 'parking' && a.poste && a.poste.nd >= 0 && !a.poste.etroit && !a.poste.perdu && a.poste.k <= k && !a.poste.non.includes(id) && !a.poste.non.includes(id + ':>') && d(a) > 250).sort((a, b) => b.poste.k - a.poste.k || d(b) - d(a))[0]; if (!a) return null;
     const p = a.poste, [x, y] = c.R.merc(p.X, p.Z); this.evince(c, a); if (!this.suivi) this.liste(); return { nom: p.nom, x, y, hdg: p.h, p, A };
   }
   posteLibre(ap, type) { const c = ap ? this.champ(ap.id || ap) : this.C; return c ? c.posteLibre(null, type) : null; }
