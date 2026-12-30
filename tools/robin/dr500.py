@@ -16,7 +16,7 @@ for i, p in enumerate(j['parts']):
         if len(o.get('c') or []) == 3: o['c'] = [round(float(k), 6) for k in f(o['c'], leg)[0]]
     p.pop('sans', None)
 for s in j['screens']: s['o'] = [round(float(k), 6) for k in f(s['o'])[0]]
-j['parts'][214]['sans'] = 1 # plaque « moteur de 118 cv »
+j['parts'][212]['sans'] = 1 # plaque « moteur de 118 cv »
 h = j['parts'][28]; h['m'][:3] = [.16, .34, .95] # bouton bleu : commande d'hélice
 open(B + 'model.bin', 'wb').write(b); json.dump(j, open(B + 'model.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 P = [np.array(p['lo']) for p in j['parts']]; Q = [np.array(p['lo']) + p['sz'] for p in j['parts']]; print('taille', (np.max(Q, 0) - np.min(P, 0)).round(2))
