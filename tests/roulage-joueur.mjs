@@ -1,6 +1,7 @@
 // Le joueur roule parmi le trafic, sans affichage : compte les collisions et les blocages. node tests/roulage-joueur.mjs [OACI] [avion] [roulages] [-v]
 // Le pilote simulé ne freine que pour un avion arrêté sur sa ligne ou plus lent devant lui : pour les croisements, c'est au trafic de céder.
 import fs from 'fs'; import * as THREE from '../vendor/three.module.min.js';
+import { pose as circuits } from '../js/circuits.js'; import { readFileSync as lit } from 'node:fs'; circuits(JSON.parse(lit(new URL('../data/circuits.json', import.meta.url))));
 import { parseAirports } from '../js/airports.js'; import { Trafic, D } from '../js/trafic.js'; import { Atc } from '../js/atc.js'; import { PLANES } from '../js/planes.js'; import { RAD, DEG, wrap180, clamp } from '../js/geo.js';
 let graine = +(process.env.GRAINE || 7); Math.random = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
 const lis = u => JSON.parse(fs.readFileSync(new URL('../' + u, import.meta.url))); globalThis.fetch = async u => ({ ok: true, json: async () => lis(u) });
