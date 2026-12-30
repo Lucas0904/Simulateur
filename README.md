@@ -40,5 +40,7 @@ Navigation : `tools/nav.py` crée `data/nav.json`. Sources, licences et limites 
 - `data/nav.json` : points, voies aériennes et ILS tirés des fichiers de navigation de FlightGear (Robin Peel), sous licence GPL, cycle 2013.10, convertis par `tools/nav.py`. Balises : OurAirports.
 
 ## Données
+Antilles : Guadeloupe et Martinique viennent de l'IGN comme la métropole ; pour les îles voisines, `tools/antilles` fabrique `data/antilles` (images Sentinel-2 et relief Copernicus, données Copernicus modifiées 2022 à 2026, ESA ; bâtiments et routes Overture Maps, OpenStreetMap, Google et Microsoft ; végétation ESA WorldCover).
+
 Relief : Terrain Tiles (Mapzen et partenaires). Photos, plan, bâtiments et végétation : IGN Géoplateforme (BD TOPO et BD ORTHO, licence ouverte Etalab 2.0), d'où viennent aussi `data/villes`, `data/reperes` et `data/ouvrages.json`. Pistes et fréquences radio : OurAirports, et information aéronautique publiée pour Roissy et Orly (voir `docs/ATC.md`). Tours de piste : cartes VAC du SIA (voir `docs/TRAFIC.md`). Postes de stationnement, voies de circulation et points d'arrêt : © les contributeurs d'OpenStreetMap, via Overture Maps (licence ODbL). Météo réelle : Open-Meteo. Moteur 3D : three.js (licence MIT). Liaison entre joueurs : Trystero (licence MIT).
 Projet amateur, sans lien avec Airbus, Daher, Dassault ou Robin.

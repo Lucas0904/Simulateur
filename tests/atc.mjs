@@ -58,6 +58,8 @@ const L = {
   'Nice vers Roissy, A350, vent d’est': { p: { plane: 'a350', from: 'LFMN', to: 'LFPG', start: 'rwy' }, wind: [80, 12], org: ['de Gaulle Approche', 'de Gaulle Tour'] },
   'Toulouse vers Orly, A320': { p: { plane: 'a320', from: 'LFBO', to: 'LFPO', start: 'rwy' }, org: ['Orly Approche', 'Orly Tour'] },
   'Brest vers Roissy, A320 en anglais': { p: { plane: 'a320', from: 'LFRB', to: 'LFPG', start: 'rwy' }, reg: { niveau: 'assiste', langue: 'en', copilote: true }, org: ['Brest', 'de Gaulle'] },
+  'Pointe-à-Pitre vers Fort-de-France, A320': { p: { plane: 'a320', from: 'TFFR', to: 'TFFF', start: 'rwy' }, wind: [80, 12], org: ['Raizet Tour', 'Raizet Approche', 'Martinique Tour'] },
+  'Barbade vers Antigua, A320': { p: { plane: 'a320', from: 'TBPB', to: 'TAPA', start: 'rwy' }, wind: [80, 12], org: ['Adams Tour', 'Bird Tour'] },
   'Orly vers Lyon, A320': { p: { plane: 'a320', from: 'LFPO', to: 'LFLL', start: 'rwy' }, org: ['Orly Tour', 'Orly Départ', 'Lyon Tour'] },
   'Roissy, tour local, A320': { p: { plane: 'a320', from: 'LFPG', to: 'LFPG', start: 'rwy' }, agir: (a, t) => { if (a.atc.ph === 'local' && a.f.d.alt > 1450 && a.atc.calme()) a.atc.demande('guid'); }, org: ['de Gaulle Tour'] },
   'Lyon vers Chambéry, A320, montagne': { p: { plane: 'a320', from: 'LFLL', to: 'LFLB', start: 'rwy', rwTo: '18' }, sol: (x, y) => { const B = byId.get('LFLB'), d = (x - B.x) * .7; return Math.abs(d) > 3500 && Math.abs(d) < 30000 && Math.abs(y - B.y) < 60000 ? 1400 : 0; }, attendu: r => r.fin === 'posé' && r.minM > 700 },

@@ -8,10 +8,12 @@ u16 classe, u16 nombre de sommets, et u16 x, u16 y par sommet. Coordonnées : pa
 import json, math, os, re, struct, subprocess, sys, urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-D = sys.argv[1] if len(sys.argv) > 1 else '/tmp/rep'; os.makedirs(D, exist_ok=True)
+ANT = '--antilles' in sys.argv; A = [a for a in sys.argv[1:] if a[0] != '-']  # --antilles : ajoute la Guadeloupe et la Martinique aux tuiles déjà écrites
+D = A[0] if A else '/tmp/rep'; os.makedirs(D, exist_ok=True)
 WFS = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&SRSNAME=EPSG:4326&TYPENAMES=BDTOPO_V3:'
 
 def couche(nom, table, filtre, champs):
+    if ANT: nom = 'ant-' + nom; filtre = "BBOX(geometrie,-62,14.2,-60.5,16.7,'EPSG:4326')" + (' AND ' + filtre if filtre else '')
     f = f'{D}/{nom}.geo.json'
     if not os.path.exists(f):
         u = WFS + table + ('&CQL_FILTER=' + urllib.parse.quote(filtre) if filtre else ''); lit = lambda a: subprocess.run(['curl', '-sS', '-m', '100', u + a], capture_output=True, text=True).stdout
@@ -45,10 +47,12 @@ for c, p in couche('lignes', 'ligne_electrique', '', 'voltage,etat_de_l_objet'):
         if t != t0: lig[t].append((k, [(q(a[0], t[0]), q(a[1], t[1]))])); t0 = t
         lig[t][-1][1].append((q(b[0], t[0]), q(b[1], t[1])))
 os.makedirs('data/reperes', exist_ok=True)
-for f in os.listdir('data/reperes'): os.remove('data/reperes/' + f)
+deja = json.load(open('data/reperes/index.json')) if ANT else []
+if not ANT:
+    for f in os.listdir('data/reperes'): os.remove('data/reperes/' + f)
 T = sorted(set(pts) | set(lig)); total = 0
 for t in T:
     b = struct.pack('<I', len(pts[t])) + b''.join(struct.pack('<HHBB', *p) for p in pts[t]) ; b += b'\0' * (len(b) % 4) + struct.pack('<I', len(lig[t])) + b''.join(struct.pack('<HH', k, len(L)) + b''.join(struct.pack('<HH', *p) for p in L) for k, L in lig[t])
     open(f'data/reperes/{t[0]}-{t[1]}.bin', 'wb').write(b); total += len(b)
-json.dump([f'{x}-{y}' for x, y in T], open('data/reperes/index.json', 'w'))
+json.dump(sorted({f'{x}-{y}' for x, y in T} | set(deja)), open('data/reperes/index.json', 'w'))
 print(len(T), 'tuiles', total, 'octets')

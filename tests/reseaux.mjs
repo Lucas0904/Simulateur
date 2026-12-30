@@ -2,7 +2,7 @@
 import fs from 'fs'; import * as THREE from '../vendor/three.module.min.js';
 import { parseAirports } from '../js/airports.js'; import { Trafic } from '../js/trafic.js'; import { PLANES } from '../js/planes.js';
 const lis = u => JSON.parse(fs.readFileSync(new URL('../' + u, import.meta.url))); globalThis.fetch = async u => ({ ok: true, json: async () => lis(u) });
-const V = process.argv.includes('-v'), seul = process.argv[2] && process.argv[2][0] === 'L' ? process.argv[2] : null, aps = parseAirports(lis('data/airports.json')), T3 = ['a350', 'a320', 'falcon8x', 'dr400']; let n = 0, ko = 0, serre = 0; const champs = new Map(); const par = {};
+const V = process.argv.includes('-v'), seul = process.argv[2] && /^[LT]/.test(process.argv[2]) ? process.argv[2] : null, aps = parseAirports(lis('data/airports.json')), T3 = ['a350', 'a320', 'falcon8x', 'dr400']; let n = 0, ko = 0, serre = 0; const champs = new Map(); const par = {};
 for (const A of aps) {
   if (seul && A.id !== seul || !fs.existsSync(new URL(`../data/aero/${A.id}.json`, import.meta.url))) continue;
   const f = { x: A.x, y: A.y, d: { agl: 0, gs: 0, hdg: 0 }, s: PLANES.dr400 }, app = { set: {}, world: new THREE.Group(), terrain: { uni: { uCurve: { value: 0 } }, height: () => A.elev }, aps, apv: { near: [A] }, wx: { w: [250, 10] }, f, phase: 'home', ts: 1 };

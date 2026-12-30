@@ -2,7 +2,8 @@
 // d'aérodrome (vert), eau douce (bleu). Dessinée une fois à partir de la BD TOPO de l'IGN.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, scaleAt } from './geo.js';
-import { PHOTO, MIL } from './terrain.js';
+import { vue, MIL } from './terrain.js';
+import { seule } from './antilles.js';
 import { tablier } from './monuments.js';
 
 const LARG = { 'Type autoroutier': 14, 'Route à 2 chaussées': 8, 'Bretelle': 5.5, 'Rond-point': 8, 'Route à 1 chaussée': 5.5 };
@@ -51,8 +52,9 @@ export class Sol {
   // Teinte propre des aires et des voies : la photo aérienne y porte des ombres et des avions figés. On garde, par carreau d'environ
   // 9 m, la couleur médiane du revêtement dans un rayon de 28 m ; le terrain s'en sert à la place des taches.
   async teinte(t, tx, key) {
+    if (seule(t.z, t.x, t.y)) return; // photo trop grossière pour y lire un revêtement
     try {
-      const b = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => fetch(PHOTO(t.z, t.x + i % 3 - 1, t.y + (i / 3 | 0) - 1)).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b)).catch(e => { if (i === 4) throw e; }))), B = 6, N = 256 + 2 * B, M = 128, R = 6, lit = f => { const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d', { willReadFrequently: true }); f(c); const d = c.getImageData(0, 0, N, N).data; cv.width = cv.height = 1; return d; };
+      const b = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => vue(t.z, t.x + i % 3 - 1, t.y + (i / 3 | 0) - 1).catch(e => { if (i === 4) throw e; }))), B = 6, N = 256 + 2 * B, M = 128, R = 6, lit = f => { const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d', { willReadFrequently: true }); f(c); const d = c.getImageData(0, 0, N, N).data; cv.width = cv.height = 1; return d; };
       const I = lit(c => b.forEach((q, i) => q && c.drawImage(q, B + 256 * (i % 3 - 1), B + 256 * ((i / 3 | 0) - 1), 256, 256))), K = lit(c => { c.translate(B, B); c.fillStyle = '#fff'; for (const f of tx) { this.path(c, f.G, 256, 1); c.fill('evenodd'); } }); for (const q of b) q && q.close && q.close();
       const O = new Uint8Array(M * M * 4), vu = [], H = new Uint32Array(64), lum = i => (I[i] * 77 + I[i + 1] * 150 + I[i + 2] * 29) >> 10;
       // éclairage des parkings : une aire large (plus de 33 m jusqu'au bord le plus proche) et ses abords, jamais une piste ni une voie

@@ -8,6 +8,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.strtree import STRtree
 from shapely.ops import unary_union
 from shapely import affinity
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), 'antilles')); import local # tuiles des Antilles
 R = 6378137; W = 2 * math.pi * R; MX = lambda lo: math.radians(lo) * R; MY = lambda la: R * math.log(math.tan(math.pi / 4 + math.radians(la) / 2)); SC = lambda y: 1 / math.cosh(y / R)
 src, cache, only = sys.argv[1], sys.argv[2], sys.argv[3:]; os.makedirs(cache, exist_ok=True); os.makedirs('data/aero', exist_ok=True)
 APS = [r for r in json.load(open('data/airports.json'))]; F = pq.read_table(src, columns=['geometry', 'class', 'names', 'source_tags', 'bbox', 'surface']).to_pylist()
@@ -16,6 +17,8 @@ for f in F:
     b = f['bbox']; f['tags'] = dict(f['source_tags'] or []); f['c'] = (MX((b['xmin'] + b['xmax']) / 2), MY((b['ymin'] + b['ymax']) / 2)); cells[(int(f['c'][0] // C), int(f['c'][1] // C))].append(f)
 
 def tile(x, y):
+    d = local.topo(x, y)
+    if d is not None: return d
     p = f'{cache}/{x}_{y}.pbf'
     if not os.path.exists(p):
         for t in range(4):
