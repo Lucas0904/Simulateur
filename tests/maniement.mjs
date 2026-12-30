@@ -19,7 +19,8 @@ const T = {
   tbm930() {
     const q = decolle('tbm930', 3354, 1, 85); ok('décollage, passage des 15 m', q.d, 640, 830, 'm'); console.log('     roulage', q.r.toFixed(0), 'm'); console.log('     freinage maximal depuis 75 kt', freine('tbm930', 3200, 75, 2).toFixed(0), 'm');
   },
-  dr400() { const q = decolle('dr400', 1100, 1, 54); console.log('     roulage', q.r.toFixed(0), 'm, passage des 15 m', q.d.toFixed(0), 'm'); console.log('     freinage maximal depuis 57 kt', freine('dr400', 1045, 57, 2).toFixed(0), 'm'); },
+  dr400() { { const f = air('dr400', 1000, 2000, 115); f.in.roll = 1; let m = 0; for (let t = 0; t < 1.5; t += dt) { f.step(dt); m = Math.abs(f.om.z) * 57.3; } ok('roulis à 115 kt', m, 40, 50, '°/s'); } { const f = air('dr400', 1000, 2000, 115); f.in.pitch = 1; let g = 0; for (let t = 0; t < 1; t += dt) { f.step(dt); g = Math.max(g, f.gLoad); } ok('manche au ventre à 115 kt', g, 2.8, 4.2, 'g'); }
+    const q = decolle('dr400', 1100, 1, 54); console.log('     roulage', q.r.toFixed(0), 'm, passage des 15 m', q.d.toFixed(0), 'm'); console.log('     freinage maximal depuis 57 kt', freine('dr400', 1045, 57, 2).toFixed(0), 'm'); },
 };
 const helice = id => { // palonnier à fond, plein gaz contre ralenti, à 15 kt : le souffle doit rendre la dérive bien plus efficace
   const C = [0, 1].map(g => { const f = sol(id, PLANES[id].empty + 300, 1); f.in.thr = g; for (let t = 0; t < 1; t += dt) f.step(dt); f.vel.set(0, 0, 0); f.vel.x = 15 * KT; f.gearPos = 0; const fix = f.s.fixedGear; f.s = { ...f.s, fixedGear: false }; f.pos.y += 5; const y = s => { f.om.set(0, 0, 0); f.sf.r = s; f.in.yaw = s; f.sub(1 / 240); return f.om.y * 240; }; f.assist = false; const p0 = y(1), m0 = y(-1); return Math.abs(p0 - m0) / 2; }); console.log('     lacet au palonnier à 15 kt : ralenti', C[0].toFixed(3), 'plein gaz', C[1].toFixed(3), 'rad/s²'); ok('gain dû au souffle', C[1] / C[0], 3, 40);
