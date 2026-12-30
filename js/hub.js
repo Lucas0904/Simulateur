@@ -3,9 +3,9 @@ import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, clamp, lerp, wrap180, wrap360, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
 import { Voie } from './trafic.js';
-import { PLANES } from './planes.js';
+import { PLANES, proche } from './planes.js';
 
-const TYPE = { a320: 'A320', a350: 'A350', falcon8x: 'Falcon', tbm930: 'TBM', rafale: 'Rafale', dr400: 'DR400' }, TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
+const TYPE = { a320: 'A320', a350: 'A350', falcon8x: 'Falcon', tbm930: 'TBM', rafale: 'Rafale', dr400: 'DR400', dr500: 'DR500', atr72: 'ATR', dhc6: 'Twin Otter', b737: '737', b777: '777', a380: 'A380' }, TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
 const VENTS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
 export const versCap = h => VENTS[Math.round(wrap360(h) / 45) % 8];
 export const nomPoste = n => /^(Poste|Aviation)/.test(n) ? n : 'Poste ' + n;
@@ -17,7 +17,7 @@ export class Hub {
     m.onBeforeCompile = (s, r) => { old && old(s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz *= .994; gl_Position = projectionMatrix * mvPosition;'); };
     this.ruban = new THREE.Mesh(new THREE.BufferGeometry(), m); this.ruban.frustumCulled = false; this.ruban.visible = false; this.ruban.renderOrder = 4; app.world.add(this.ruban);
   }
-  taille(id) { return id === 'rafale' ? 3 : TYPES.indexOf(id); }
+  taille(id) { return id === 'rafale' ? 3 : TYPES.indexOf(proche(id)); }
   geo() { const g = this.a.f.s.gear, nez = -g.find(q => q.steer).p[2], roues = Math.max(...g.map(q => q.p[2])); return { nez, roues, wb: nez + roues }; }
 
   // --- choix du poste

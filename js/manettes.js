@@ -2,9 +2,10 @@
 // Ces pièces sont fondues dans de grands blocs fixes. On retrouve leurs sommets autour d'un point connu, puis on les tourne
 // sur place, seulement quand la commande change : aucun objet de plus à dessiner, rien à calculer le reste du temps.
 import { RAD } from './geo.js';
+import { PLANES } from './planes.js';
 
 const PIED = [0, .976, .22], PLAF = [0, -.936, .352], FCU = [0, .28, .96], FCU5 = [0, .208, .978], ON2 = e => e.on || e.dem, mol = (k, c, o, x) => ({ c, o, x, a: (f, S) => -11.25 * ((S.ap.crans || {})[k] || 0) });
-export const ECHELLES = id => id === 'a320' || id === 'a350' ? [10, 20, 40, 80, 160, 320] : [5, 10, 20, 40, 80];
+export const ECHELLES = id => PLANES[id] && PLANES[id].ligne && id !== 'rafale' ? [10, 20, 40, 80, 160, 320] : [5, 10, 20, 40, 80];
 const rang = v => { const L = ECHELLES('a320'), i = L.findIndex(x => x >= v); return i < 0 ? 5 : i; };
 // c : centres des pièces (mètres, repère du modèle) ; z : milieu de la zone fouillée, sinon le premier centre ; o : un point de l'axe ; x : axe vers le pilote ; a : angle en degrés, positif vers la gauche
 const M = {

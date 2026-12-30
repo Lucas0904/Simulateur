@@ -3,8 +3,8 @@
 import { RAD, DEG, KT, FT, NM, G, clamp, lerp, wrap180, wrap360, between, scaleAt, atmosphere, tasFromCas } from './geo.js';
 
 const cap = (x0, y0, x1, y1) => Math.atan2(x1 - x0, y1 - y0) * DEG;
-const KG = { a320: 4.9, a350: 14, falcon8x: 2.6, tbm930: .6, dr400: .2, rafale: 2.9 }; // kg par mille nautique en croisière
-const Z1 = 10000 * FT, PALIER = s => s.cruise > 250 ? (s.id === 'a350' ? 12 : 9) * NM : 0;
+const KG = { a320: 4.9, a350: 14, falcon8x: 2.6, tbm930: .6, dr400: .17, dr500: .22, atr72: 2.9, dhc6: 1.9, b737: 4.9, b777: 16, a380: 25, rafale: 2.9 }; // kg par mille nautique en croisière
+const Z1 = 10000 * FT, PALIER = s => s.cruise > 250 ? (s.piste > 2000 ? 12 : 9) * NM : 0;
 const PENTE = s => Math.tan((s.cruise > 250 ? 2.6 : 3) * RAD); // pente de descente, tenable moteurs réduits
 export const rayon = (v, phi = 21) => v * v / (G * Math.tan(phi * RAD)); // rayon de virage (m) à la vitesse sol v (m/s)
 
@@ -67,8 +67,8 @@ export class Trajet {
   get reste() { return Math.max(0, this.L - this.s); } // mètres jusqu'au seuil, virages compris
   // altitude (ft) et vitesse sol (m/s) prévues, a : mètres depuis le départ, b : mètres avant l'arrivée
   prevu(a, b, sol) {
-    const f = this.ap.f, s = f.s, lent = s.id === 'dr400', C = this.ap.rfl || s.cruiseAlt, h0 = sol ? f.d.alt / FT : Math.max(f.d.alt / FT, 0), hb = (this.ap.ils ? this.ap.ils.elev : 0) / FT, pm = lent ? 260 : s.fbw ? 330 : 420;
-    const h = Math.max(0, Math.min(C, h0 + a / NM * pm, Math.max(hb + Math.min(b / NM, lent ? 1e3 : 9) * 318, lent ? 0 : this.profil(b) / FT))); let v = Math.min(s.cruise, h < 10000 && !s.supersonic ? 250 : 1e3); if (b < 32 * NM) v = Math.min(v, Math.max(s.vref + 12, lerp(s.vref + 25, s.fbw || s.mmo ? 230 : s.cruise, clamp((b / NM - 9) / 20, 0, 1)))); if (sol && a < 6 * NM) v = Math.min(v, Math.max(s.vy, s.vr + 20));
+    const f = this.ap.f, s = f.s, lent = s.fam === 'dr400', C = this.ap.rfl || s.cruiseAlt, h0 = sol ? f.d.alt / FT : Math.max(f.d.alt / FT, 0), hb = (this.ap.ils ? this.ap.ils.elev : 0) / FT, pm = lent ? 260 : s.ligne ? 330 : 420;
+    const h = Math.max(0, Math.min(C, h0 + a / NM * pm, Math.max(hb + Math.min(b / NM, lent ? 1e3 : 9) * 318, lent ? 0 : this.profil(b) / FT))); let v = Math.min(s.cruise, h < 10000 && !s.supersonic ? 250 : 1e3); if (b < 32 * NM) v = Math.min(v, Math.max(s.vref + 12, lerp(s.vref + 25, s.ligne || s.mmo ? 230 : s.cruise, clamp((b / NM - 9) / 20, 0, 1)))); if (sol && a < 6 * NM) v = Math.min(v, Math.max(s.vy, s.vr + 20));
     const m = atmosphere(h * FT); return { h, v: Math.min(tasFromCas(v * KT, m), s.mCruise ? s.mCruise * m.a : 1e4) };
   }
   // repart de la position de l'avion, ou de la piste de départ tant qu'il n'a pas décollé
@@ -82,7 +82,7 @@ export class Trajet {
     const h = this.hold, P = this.P, w0 = this.w0, i = h ? P.indexOf(h.p) : -1; if (h && (i < w0 || i >= P.length - 1)) this.hold = null;
     if (!this.hold) this.T = construire(this.o, P.slice(w0), this.V.slice(w0), w0);
     else { // jusqu'au point, entrée et un tour, puis la suite de la route
-      const s = this.ap.f.s, S = h.tour ? [] : construire(this.o, P.slice(w0, i + 1), this.V.slice(w0), w0).S, f = S[S.length - 1], z = f && sur(f, f.len), v = h.tour ? Math.max(35, this.ap.f.d.gs) * 1.05 : Math.max(35, Math.min(this.V[i], 240 * KT * 1.35)); h.R = rayon(v, s.id === 'dr400' ? 18 : 23); h.l = v * (this.ap.f.d.alt > 14000 * FT ? 90 : 60);
+      const s = this.ap.f.s, S = h.tour ? [] : construire(this.o, P.slice(w0, i + 1), this.V.slice(w0), w0).S, f = S[S.length - 1], z = f && sur(f, f.len), v = h.tour ? Math.max(35, this.ap.f.d.gs) * 1.05 : Math.max(35, Math.min(this.V[i], 240 * KT * 1.35)); h.R = rayon(v, s.fam === 'dr400' ? 18 : 23); h.l = v * (this.ap.f.d.alt > 14000 * FT ? 90 : 60);
       S.push(...hippodrome(h.p, h.crs, h.sg, h.R, h.l, h.tour ? h.crs : z ? z.c : h.crs, i)); S.push(...construire({ x: h.p.x, y: h.p.y, hdg: h.crs, v }, P.slice(i + 1), this.V.slice(i + 1), i + 1).S); let L = 0; for (const g of S) { g.s = L; L += g.len; } this.T = { S, L };
     }
     this.id = (this.id || 0) + 1; }
@@ -100,7 +100,7 @@ export class Trajet {
   step(dt) {
     const ap = this.ap, f = ap.f, P = ap.plan; if (!P.length) { this.T = null; this.P = P; this.crs = null; return; } if (P !== this.P || P.length !== this.n || ap.wp !== this.w) this.part(); if (f.onGround && !f.touch && this.dep) return; if (!this.T) { if (!f.onGround) this.part(); return; }
     this.cherche(); this.t += dt; if (this.t < 1) return; this.t = 0; const nav = ap.latOn && ap.lat === 'NAV', e = Math.abs(wrap180(f.d.trk - this.crs)), X = Math.abs(this.xt); if (f.onGround || this.fini && ap.wp === P.length - 1) return;
-    if (nav ? X > 2.5 * NM || e > 120 && X > .5 * NM : X > (f.s.id === 'dr400' ? .25 : .5) * NM || e > 50) { // écarté : la route repart de l'avion
+    if (nav ? X > 2.5 * NM || e > 120 && X > .5 * NM : X > (f.s.fam === 'dr400' ? .25 : .5) * NM || e > 50) { // écarté : la route repart de l'avion
       if (!nav) while (ap.wp < P.length - 1) { const p = P[ap.wp], q = P[ap.wp + 1]; if (between(f.x, f.y, p.x, p.y).d < 30 * NM && between(f.x, f.y, q.x, q.y).d < between(p.x, p.y, q.x, q.y).d) ap.wp++; else break; } return this.part();
     }
     const S = this.T.S, g = S[this.k], n = S[this.k + 1], w = ap.wp; if (g.tour || n && n.tour || g.arc || g.w !== w || !n || !n.arc) return; const d = g.len - (this.s - g.s); if (d < f.d.gs * 8) return; // rayon ajusté à la vitesse réelle, avant le virage
@@ -125,7 +125,7 @@ export class Trajet {
   // profil de descente : pente constante, avec un palier de 9 à 12 NM à 10 000 ft pour passer à 250 kt et 8 NM en bas pour sortir train et volets
   profil(r = this.reste) { const e = this.ap.ils ? this.ap.ils.elev : 0, q = PENTE(this.ap.f.s), p = PALIER(this.ap.f.s), r1 = 8 * NM + (Z1 - e) / q; return r < r1 ? e + Math.max(0, r - 8 * NM) * q : Z1 + Math.max(0, r - r1 - p) * q; } // altitude (m) à r mètres de l'arrivée
   debut() { // mètres d'ici au début de descente (T/D), ou null
-    const ap = this.ap, f = ap.f; if (!this.T || !ap.ils || f.onGround || f.s.id === 'dr400') return null; const h = f.d.alt - ap.ils.elev; if (h < 6000 * FT) return null; return this.reste - h / PENTE(f.s) - 8 * NM - (f.d.alt > Z1 ? PALIER(f.s) : 0);
+    const ap = this.ap, f = ap.f; if (!this.T || !ap.ils || f.onGround || f.s.fam === 'dr400') return null; const h = f.d.alt - ap.ils.elev; if (h < 6000 * FT) return null; return this.reste - h / PENTE(f.s) - 8 * NM - (f.d.alt > Z1 ? PALIER(f.s) : 0);
   }
   descente() { const d = this.debut(); return d > 0 ? this.a(this.s + d) : null; }
 }

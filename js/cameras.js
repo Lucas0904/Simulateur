@@ -5,7 +5,7 @@ import { clamp, lerp, RAD, DEG, scaleAt, offset, between } from './geo.js';
 
 export const VIEWS = { cockpit: 'Cabine', poursuite: 'Arrière', libre: 'Libre', aile: 'Passager', derive: 'Dérive', train: 'Train', tour: 'Tour', passage: 'Passage', cine: 'Cinéma' };
 export const PLAF = { a320: { x: .47, y: -.2, e: 1.42, z: .82 }, a350: { x: .533, y: -.2, e: 1.24, z: .85 } }, PLAFT = { a320: { x: .47, y: -.2, e: 1.41, z: .95 }, a350: { x: .533, y: -.2, e: 1.24, z: .93 } };
-export const PYL = { a320: { x: .47, e: -.95, z: 1.05 }, a350: { x: .533, e: -.95, z: 1.05 } }; // leviers moteurs, freins, volets : au-dessus du pylône central
+export const PYL = { atr72: { x: .54, e: -.95, z: .75 }, a320: { x: .47, e: -.95, z: 1.05 }, a350: { x: .533, e: -.95, z: 1.05 } }; // leviers moteurs, freins, volets : au-dessus du pylône central
 export const POSES = { face: 'Face', planche: 'Instruments', plafonnier: 'Plafonnier', pylone: 'Pylône central', gauche: 'Gauche', droite: 'Droite', copilote: 'Copilote', piste: 'Suivre la piste' };
 const ZERO = { a: 0, e: 0, z: 1, x: 0, y: 0 };               // angles, zoom, décalages
 const LIM = { cockpit: [2.7, 1.2, .6, 4], poursuite: [1e9, 1.5, .4, 8], libre: [1e9, 1.5, .4, 8], aile: [2.6, 1.1, .7, 5], derive: [2.8, 1.2, .6, 5], train: [2.8, 1.2, .6, 5], tour: [0, 0, .3, 6], passage: [0, 0, .3, 6], cine: [1e9, 1.5, .4, 8] };
@@ -105,7 +105,7 @@ export class Cameras {
   }
   fixed(v, c, o) {
     const f = this.app.f, s = this.c, L = f.s.L, B = f.s.b, S = this.size(); let e, a = 0, p = -.09, fov = 62;
-    if (v === 'aile') { e = new THREE.Vector3(-B * .16 - 1.2, L * .05 + 1, L * .16); if (f.s.fbw) e.multiplyScalar(1.05); a = .72; p = -.2; }
+    if (v === 'aile') { e = new THREE.Vector3(-B * .16 - 1.2, L * .05 + 1, L * .16); if (f.s.ligne) e.multiplyScalar(1.05); a = .72; p = -.2; }
     else if (v === 'derive') { e = new THREE.Vector3(0, S.top.y + L * .035 + .25, S.top.z + L * .03); p = -.2; fov = 66; }
     else { e = new THREE.Vector3(0, Math.min(...f.s.gear.map(g => g.p[1])) * .72, L * .3); p = -.03; fov = 70; }
     c.position.copy(e.applyQuaternion(f.q)).add(o); c.quaternion.copy(f.q).multiply(quat(clamp(p + s.e, -1.5, 1.5), a + s.a)); return clamp(fov / s.z, 8, 95);
