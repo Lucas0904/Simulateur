@@ -41,7 +41,8 @@ const VAL = { spd: a => nf(a.ap.spd) + ' kt' + (a.ap.gere ? ', gérée' : ''), h
 
 // Commandes des modèles FlightGear : commande, point dans le repère du modèle (mètres), rayon.
 export const ZONES = {
-  dr400: [['gaz', -.459, .23, -1.871, .02], ['gaz', .031, .229, -1.872, .02], ['volets', .008, -.116, -1.364, .03], ['parc', -.004, .016, -1.895, .014], ['trim', 0, -.11, -1.65, .03], ['mot:0', -.297, .062, -1.905, .018], ['coupe:0', .013, .004, -1.867, .014], ['radio', .06, .3, -1.899, .03]],
+  dr400: [['gaz', -.459, .23, -1.871, .02], ['gaz', .031, .229, -1.872, .02], ['volets', .008, -.116, -1.364, .03], ['parc', -.004, .016, -1.895, .014], ['trim', 0, -.11, -1.65, .03], ['mot:0', -.297, .062, -1.905, .018], ['sys:bat', -.353, .068, -1.91, .009], ['sys:gen', -.335, .068, -1.91, .009], ['sys:pompe', .021, .068, -1.905, .012], ['sys:ess', 0, -.105, -1.79, .03], ['sys:rech', -.028, .117, -1.892, .013], ['coupe:0', .013, .004, -1.867, .014], ['radio', .06, .3, -1.899, .03]],
+  dr500: [['gaz', -.464, .23, -1.871, .02], ['gaz', .031, .229, -1.872, .02], ['volets', .008, -.116, -1.364, .03], ['parc', -.004, .016, -1.895, .014], ['trim', 0, -.11, -1.65, .03], ['mot:0', -.297, .062, -1.905, .018], ['sys:bat', -.353, .068, -1.91, .009], ['sys:gen', -.335, .068, -1.91, .009], ['sys:pompe', .021, .068, -1.905, .012], ['sys:ess', 0, -.105, -1.79, .03], ['sys:pas', -.028, .117, -1.892, .013], ['coupe:0', .013, .004, -1.867, .014], ['radio', .06, .3, -1.899, .03]],
   a320: [['train', .148, .889, -16.953, .02], ['volets', .068, .646, -16.425, .02], ['aerof', -.093, .646, -16.423, .02], ['parc', .012, .624, -16.252, .02], ['gaz', -.02, .725, -16.54, .02], ['gaz', .02, .725, -16.54, .02], ['mot:0', -.028, .609, -16.496, .015], ['mot:1', .022, .604, -16.497, .015],
     ['mol:spd', -.096, 1.208, -16.839], ['mol:hdg', -.054, 1.21, -16.836], ['mol:alt', .04, 1.208, -16.838], ['mol:vs', .091, 1.208, -16.838], ['pa', -.011, 1.206, -16.838, .008], ['pa', .009, 1.206, -16.838, .008], ['ap:spd', -.002, 1.185, -16.832, .008], ['nav', -.051, 1.183, -16.831, .008], ['app', .093, 1.183, -16.831, .008], ['qnh', -.258, 1.211, -16.812], ['ech', -.16, 1.211, -16.833], ['frein:1', .149, .997, -17.04, .009], ['frein:2', .171, .997, -17.04, .009], ['frein:3', .193, .997, -17.04, .009],
     ['echt', -.35, .96, -17.03, .06], ['fms', -.18, .79, -16.98, .07], ['fms', .18, .79, -16.98, .07], ['radio', -.18, .67, -16.89, .05], ['radio', .18, .67, -16.89, .05]],
@@ -54,7 +55,7 @@ export class Toucher {
   constructor(app) { this.app = app; this.z = null; const b = this.b = document.createElement('div'); b.id = 'bulle'; b.setAttribute('role', 'status'); document.getElementById('fly').append(b); }
   liste() { // zones de l'avion en cours : [objet ou modèle, point, rayon, commande]
     const a = this.app, id = a.f.s.id, m = a.model; if (a.cock.K) return a.cock.K.zones; if (!m.fg) return []; if (m.zones) return m.zones;
-    return m.zones = (ZONES[famille(id)] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a })).concat(m.plaf ? m.plaf.zones.map(z => ({ ...z, o: m.body })) : []);
+    return m.zones = (ZONES[id] || ZONES[famille(id)] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a })).concat(m.plaf ? m.plaf.zones.map(z => ({ ...z, o: m.body })) : []);
   }
   pixel(z) { // place et rayon à l'écran, null si derrière la caméra
     const c = this.app.cam2; _v.copy(z.p).applyMatrix4(z.o.matrixWorld); const d = _q.copy(_v).sub(c.position).length(), H = innerHeight; _v.project(c); if (_v.z > 1 || _v.z < -1) return null; return [(_v.x + 1) / 2 * innerWidth, (1 - _v.y) / 2 * H, z.r / d / Math.tan(c.fov * RAD / 2) * H / 2, d];

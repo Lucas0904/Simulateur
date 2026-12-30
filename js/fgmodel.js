@@ -38,13 +38,15 @@ export const FG = {
   rafale: { url: 'assets/rafale/', ext: true, masque: i => i < 14 && i !== 11 || i > 14 && i < 32 || i === 55 || i === 57, creux: (x, y, z) => Math.abs(x) < .385 && y > .2 && y < 1.46 && z > -6.1 && z < -2.62, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
     lights: { nav: [[-5.2, .2, 3, 'r'], [5.2, .2, 3, 'g'], [0, 3.1, 6.2, 'w']], land: [[0, -.7, -3.9]], k: 1.2 } },
 };
-FG.dr500 = { ...FG.dr400 };
+// DR500 : modèle du DR400 élargi et allongé (tools/robin/dr500.py) ; seules les images qui changent sont dans son dossier
+FG.dr500 = { ...FG.dr400, url: 'assets/dr500/', commun: 'assets/dr400/', propre: /^(fuselage|wings|interior-interior|interior-instruments-(asi-asi|rpm-rpm|carb-temp-carb-temp|fuel-fuel[cl])|interior-parts-fuel-valve.*)$/ };
+export const image = (d, k) => (d.propre && !d.propre.test(k) ? d.commun : d.url) + k + '.webp';
 const cache = {};
 export const loadFG = (id, tick) => cache[id] || (cache[id] = new Promise(async (ok, ko) => {
   try {
     const d = FG[id], j = await (await fetch(d.url + 'model.json')).json(), names = Object.keys(j.tex); let n = 0; const step = () => tick && tick(++n / (names.length + 1));
     const bin = fetch(d.url + (j.gz ? 'model.bin.gz' : 'model.bin')).then(r => { if (!r.ok) throw new Error('modèle absent'); return j.gz ? unzip(r) : r.arrayBuffer(); }).then(b => (step(), b));
-    const tex = {}; await Promise.all(names.map(k => new Promise(r => { const i = new Image(); i.onload = () => { let im = i; if (Math.min(screen.width, screen.height) < 500 && i.width > 1024) { im = document.createElement('canvas'); im.width = i.width >> 1; im.height = i.height >> 1; const x = im.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, im.width, im.height); i.onload = null; i.src = ''; } /* téléphone : quatre fois moins de mémoire */ const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (d.uni && d.uni.test(k)) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; tex[k] = t; step(); r(); }; i.onerror = () => r(); i.src = d.url + k + '.webp'; })));
+    const tex = {}; await Promise.all(names.map(k => new Promise(r => { const i = new Image(); i.onload = () => { let im = i; if (Math.min(screen.width, screen.height) < 500 && i.width > 1024) { im = document.createElement('canvas'); im.width = i.width >> 1; im.height = i.height >> 1; const x = im.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, im.width, im.height); i.onload = null; i.src = ''; } /* téléphone : quatre fois moins de mémoire */ const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (d.uni && d.uni.test(k)) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; tex[k] = t; step(); r(); }; i.onerror = () => r(); i.src = image(d, k); })));
     if (d.font) try { const f = new FontFace('Segments', `url(${d.font})`); document.fonts.add(await f.load()); } catch (e) { }
     ok({ j, bin: await bin, tex });
   } catch (e) { delete cache[id]; ko(e); }
@@ -114,7 +116,7 @@ export class FGAircraft {
     }
     for (const { m, e } of this.em) { const k = e.q && !test(e.q, P) ? 0 : +(P[e.p] ?? 0); m.emissive.setRGB(...e.e).multiplyScalar(Math.min(1.2, k)); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } }
     if (this.uRE) this.uRE.value.w = night;
-    if (this.props) { const r = P['engines/engine[0]/rpm'] || 0; for (const m of this.props) if (/running/.test(m.name)) { m.material.opacity = this.isIn ? .13 : .42; m.material.depthWrite = false; } else m.visible = r < 500; }
+    if (this.props) { const r = P['engines/engine[0]/rpm'] || 0; for (const m of this.props) if (/running/.test(m.name)) { m.material.opacity = this.isIn ? .13 : .42; m.material.depthWrite = false; } else if (!/cone/.test(m.name)) m.visible = r < 500; } // le cône tourne avec l'hélice et reste visible
     for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 && !(f.sys && (!f.sys.sw.balise || !f.sys.niv)) ? 1 : 0;
     for (const g of this.ab) { const k = f.eng.some(e => e.on) ? f.ab || 0 : 0; g.visible = k > .02; g.scale.set(1, 1, k * (.92 + .12 * Math.sin(t * 61) + .06 * Math.sin(t * 97))); }
     if (this.isIn && this.d.texts) this.texts(S);
