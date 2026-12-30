@@ -34,9 +34,9 @@ export const PLANES = {
   atr72: {
     ...base, ...liner, id: 'atr72', name: 'ATR 72-600', short: 'ATR 72', cat: 'Avion de ligne régional', from: 'Biturbopropulseur de 72 places, assemblé à Toulouse. Il dessert les îles et les petites pistes.',
     empty: 13450, payload: 6500, fuel: 5000, fuel0: 0.4, Imass: 20000, I: inertia(20000, 27.05, 27.17, 0.27),
-    S: 61, b: 27.05, c: 2.3, L: 27.17, CL0: 0.32, CLa: 5.7, CLmax: 1.68, CD0: 0.0285, k: 0.0335, Cm0: 0.05, Clda: 0.032, Cma: -1.7, Cmq: -36, Cmde: 1.35, Mcr: 0.56, gearCD: 0.021, gearT: [8, 8], vlo: [170, 160], vle: 185, clb: 0.88, flapT: 6, servo: 3,
+    S: 61, b: 27.05, c: 2.3, L: 27.17, CL0: 0.32, CLa: 5.7, CLmax: 1.68, CD0: 0.0285, k: 0.0335, Cm0: 0.05, Clda: 0.032, Cma: -3, Cmq: -100, Cmde: 1.9, Mcr: 0.56, gearCD: 0.021, gearT: [8, 8], vlo: [170, 160], vle: 185, clb: 0.88, flapT: 6, servo: 3,
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 250 }, { n: '15', CL: 0.42, CLm: 0.62, CD: 0.02, Cm: -0.05, v: 185 }, { n: '30', CL: 0.78, CLm: 0.98, CD: 0.062, Cm: -0.09, v: 150 }],
-    engines: [-4.05, 4.05].map(x => ({ type: 'turboprop', P: 1846e3, Ts: 47000, eta: 0.85, flat: 1.32, rpm: 1200, sfc: 0.0000775, windmill: 0.5, windN: 3, drag: 0.09, disc: 12.13, queue: 0.12, p: [x, 1.11, -2.9] })), cgY: -0.1,
+    engines: [-4.05, 4.05].map(x => ({ type: 'turboprop', P: 1846e3, Ts: 47000, eta: 0.85, flat: 1.32, rpm: 1200, sfc: 0.0000775, windmill: 0.35, windN: 3, drag: 0.09, disc: 12.13, queue: 0.12, p: [x, 1.11, -2.9] })), cgY: -0.1,
     gear: gearSet(0, -2.12, -10.25, 2.05, -2.12, 0.95, 6.5, 5, 60), maxSink: 4.6, gBreak: 4.5,
     hull: [[-13.4, 1.9, 0.6, 'w'], [13.4, 1.9, 0.6, 'w'], [0, -0.55, 10.5, 't'], [0, -1.15, -10], [0, 5, 14], [0, -1.35, 0]],
     vr: 110, v2: 116, vref: 111, vy: 160, cruise: 210, vmo: 250, mmo: 0.55, vs0: 84, vs1: 106, ceil: 25000, toFlap: 1, cruiseAlt: 21000, glass: 'atr', ils: true, autobrake: false, callouts: true, ligne: true, piste: 1100, rate: 1200,
@@ -96,7 +96,7 @@ export const PLANES = {
   },
 };
 // ligne : avion de ligne (habitudes de vol, alarmes, terrains) ; piste : longueur demandée pour un terrain proposé (m)
-for (const k in PLANES) { const s = PLANES[k]; s.ligne = s.ligne ?? !!s.fbw; s.piste = s.piste ?? (s.ligne ? k === 'a350' ? 2200 : 1700 : 600); }
+for (const k in PLANES) { const s = PLANES[k]; s.ligne = s.ligne ?? !!s.fbw; s.af = !['dr400', 'tbm930', 'atr72', 'dhc6'].includes(s.fam || k) && k !== 'dr500'; s.piste = s.piste ?? (s.ligne ? k === 'a350' ? 2200 : 1700 : 600); }
 // fam : famille dont l'avion partage les circuits, les sons et les habitudes de pilotage (le DR500 est un DR400)
 for (const k in PLANES) PLANES[k].fam = PLANES[k].fam || k;
 export const famille = id => PLANES[id] ? PLANES[id].fam : id;

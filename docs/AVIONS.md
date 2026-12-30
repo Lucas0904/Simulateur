@@ -44,6 +44,13 @@ Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de Flig
 - **Cabine** (`js/cabine-rafale.js`, `js/ecrans-rafale.js`) : liste et rôle des écrans et des commandes d'après la [documentation AzurPoly](https://docs.azurpoly.com/rafale/general-description/) et l'[essai en vol de Flight International](https://flightglobal.com/flight-test-dassault-rafale-rampant-rafale/90047.article) (tête haute de 30 × 20°, siège incliné de près de 30°, train limité à 230 kt). Tête haute dessinée d'après la [symbologie française enseignée à l'ISAE](https://www.fun-mooc.fr/c4x/isaesupaero/25001S02/asset/SymbologieTeteHaute.pdf) : maquette, vecteur vitesse, chevrons de pente totale, crochets d'incidence. Cotes, place exacte des panneaux, libellés et pages des écrans : reconstitués. Vus de la cabine, le nez, la perche, les canards et la voilure sont ceux du modèle extérieur ; l'image des rétroviseurs est peinte.
 - Pas d'armement ni de radar de combat.
 
+## ATR 72-600
+- **[Fiche ATR](https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf)** : 27,17 × 27,05 m, 61 m² ; deux PW127M de 2 475 ch au décollage ; 23 000 kg au décollage, 22 350 kg à l'atterrissage, 21 000 kg sans carburant ; 13 450 kg à vide ; 5 000 kg de carburant ; décollage 1 304 m, atterrissage 915 m, 1 355 ft/min, croisière 275 kt.
+- **[Fiches de limites d'un pilote](https://www.brainscape.com/flashcards/atr72-600-limitations-4622991/packs/6835170)**, non officielles : VMO 250 kt, volets 185 et 150 kt, train 170, 160 et 185 kt, 25 000 ft, 35 kt de vent de travers.
+- **Estimé** : aérodynamique, efficacité des gouvernes, traînée des hélices, régimes et températures des écrans. Durée d'un lancement : environ 45 s.
+- **Modèle 3D** : ATR 72 de FlightGear, série 500. Livrée France Sim peinte par nous. La planche de la série 600 est dessinée pour le simulateur (`js/cabine-atr.js`, `js/ecrans-atr.js`) : cinq dalles verticales, horizon de secours, train, claviers du calculateur. Casquette, pylône et plafonnier restent ceux de la série 500.
+- **Particularités** : pas de groupe auxiliaire, le moteur 2 tourne hélice freinée au parking (« Hotel mode ») ; leviers CL pour les hélices et le carburant ; aucun aérofrein.
+
 ## Maniement
 
 Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux essais publiés.
@@ -61,6 +68,7 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 `js/systemes.js` (logique), `js/systemes-ui.js` (page « Systèmes »). Essai : `node tests/systemes.mjs [avion]`.
 
 - **Trois états de départ** : avion en marche, avion préparé (vols de ligne : courant et air déjà là, il reste à lancer les moteurs), avion froid (réglage « Moteurs coupés »). La page montre l'étape suivante, la fait à la demande, ou fait tout.
+- **ATR** : batterie, groupe de parc ou Hotel mode, pompes, leviers CL sur FTR, ENG START, moteur 2 puis moteur 1, leviers CL sur AUTO. Circuits BLUE (volets) et GREEN (train) à pompes électriques, simplifiés.
 - **Airbus** : ordre des étapes d'après la [documentation FlyByWire](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/starting-the-aircraft/) et la [fiche A350 d'Aerofly](https://www.aerofly.com/aircraft-tutorials/a350/), qui décrivent des simulateurs. Lancement du LEAP-1A avec ventilation, puis allumage, d'après [Aviation Hunt](https://www.aviationhunt.com/?p=8653). [Hydraulique de l'A320](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/hyd/) : trois circuits, PTU, pompes électriques, éolienne. Écrans en essai pendant 25 s (40 s au plus sur l'avion).
 - **TBM 930** : carburant ouvert après 13 % de NG, démarreur limité à 30 s, déséquilibre maximal de 15 USG, d'après le [manuel du TBM 850](https://tbm.aero/documents/file/128). Ouvrir trop tôt donne un démarrage trop chaud.
 - **DR400** : réservoirs, magnétos, mélange et alternateur d'après le [manuel Just Flight](https://downloads.justflight.com/products/JFF004095/Robin_DR400_XP12_manual.pdf). Un réservoir vide arrête le moteur, sauf si l'aide au pilotage change de réservoir.
@@ -96,6 +104,9 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 | Falcon 8X, 21 t | montée à 41 000 ft | environ 17 min | environ 17 min |
 | | croisière à 41 000 ft, Mach 0,80 | 1 030 kg/h | 1 036 kg/h |
 | | poussée maximale continue à 41 000 ft | Mach 0,878, 1 306 kg/h | Mach 0,878, 1 280 kg/h |
+| ATR 72-600, 21 850 kg | croisière à 17 000 ft | 275 kt, 762 kg/h | 284 kt, 801 kg/h |
+| | montée à 17 000 ft | 17,5 min | 11,5 min, à pleine puissance |
+| | montée à 160 kt | 1 355 ft/min à masse maximale | 1 690 ft/min |
 
 Sources : manuel de vol du DR400/180 (tables pour hélice à pas fixe), [essai du TBM 930 par l'AOPA](https://www.aopa.org/news-and-media/all-news/2016/june/pilot/tbms-930-joins-the-flock), essai du Falcon 8X par Business & Commercial Aviation (code7700, 2022).
 

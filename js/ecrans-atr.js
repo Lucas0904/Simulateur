@@ -64,7 +64,7 @@ export function alarmesAtr(S) { // titres tirés du système d'alertes de l'ATR
 ewdAtr.ms = 110;
 export function ewdAtr(c, w, h, S) {
   cadre(c, w, h, () => {
-    const f = S.f, M = [moteurAtr(S, 0), moteurAtr(S, 1)], X = [152, 448]; F(c, 20, 700, AR); T(c, f.in.thr > .95 ? 'RTO' : f.flap && f.in.thr > .8 ? 'TO' : f.in.thr > .75 ? 'CLB' : 'CRZ', 300, 20, CY); T(c, 'ENG 1', X[0], 20, WH); T(c, 'ENG 2', X[1], 20, WH);
+    const f = S.f, M = [moteurAtr(S, 0), moteurAtr(S, 1)], X = [152, 448]; F(c, 20, 700, AR); T(c, f.in.thr > .95 ? 'RTO' : f.flap && (f.in.thr > .8 || f.onGround) ? 'TO' : f.in.thr > .75 ? 'CLB' : 'CRZ', 300, 20, CY); T(c, 'ENG 1', X[0], 20, WH); T(c, 'ENG 2', X[1], 20, WH);
     M.forEach((m, i) => { const x = X[i]; cadran(c, x, 112, 66, m.tq, 125, 100.5, 106, m.tq.toFixed(1), S.onG || f.flap ? 90 : 84); cadran(c, x, 262, 58, m.itt, 950, m.on ? 765 : 900, m.on ? 800 : 940, Math.round(m.itt)); F(c, 24, 700, AR); for (const [v, y] of [[m.np.toFixed(1), 196], [m.nh.toFixed(1), 340], [m.nl.toFixed(1), 370], [Math.round(m.ff / 10) * 10, 400]]) { Bx(c, x - 40, y - 14, 80, 27, '#000', TR, 1); T(c, v, x + 34, y, G, 'right'); } if (m.frein) { F(c, 17, 700, AR); T(c, 'PROP BRK', x, 98, G); } if (f.reverse && m.on) { F(c, 19, 800, AR); T(c, 'REV', x, 98, G); } });
     F(c, 18, 700, AR); for (const [t, u, y] of [['TQ', '%', 112], ['NP', '%', 196], ['ITT', '°C', 262], ['NH', '%', 340], ['NL', '%', 370], ['FF', 'KG/H', 400]]) { T(c, t, 300 - (y === 112 || y === 262 ? 0 : 22), y - (y === 112 || y === 262 ? 9 : 0), WH); T(c, u, 300 + (y === 112 || y === 262 ? 0 : 22), y + (y === 112 || y === 262 ? 11 : 0), CY); }
     Ln(c, [8, 424, 592, 424], TR, 2); const t = f.sys && f.sys.t || [f.fuel / 2, f.fuel / 2]; F(c, 17, 700, AR); T(c, 'FUEL', 300, 444, WH); T(c, 'KG', 300, 464, CY); F(c, 25, 700, AR); T(c, Math.round(t[0] / 10) * 10, 152, 454, t[0] < 160 ? AM : G); T(c, Math.round(t[1] / 10) * 10, 448, 454, t[1] < 160 ? AM : G);
@@ -101,4 +101,12 @@ export function mcduAtr(c, w, h, S) { // page active : plan de vol
   const k = w / 400; c.fillStyle = '#030506'; c.fillRect(0, 0, w, h); c.save(); c.scale(k, k); const a = S.ap, M = '"SF Mono", Menlo, Consolas, monospace', L = a.plan.slice(a.wp, a.wp + 5); F(c, 20, 700, M); T(c, 'ACT FPLN', 200, 20, WH); T(c, 'WPT   DTK   DIST', 200, 48, CY); let p = S.f; L.forEach((q, i) => { const b = between(p.x, p.y, q.x, q.y), y = 80 + i * 38; T(c, q.id, 14, y, i ? G : MG, 'left'); T(c, p3(b.brg) + '°', 226, y, WH, 'right'); T(c, (b.d / NM).toFixed(0) + ' NM', 386, y, WH, 'right'); p = q; }); if (!L.length) T(c, 'NO FPLN', 200, 130, WH); T(c, Math.round(S.f.fuel / 10) * 10 + ' KG', 14, 284, G, 'left'); T(c, p3(S.hdg) + '°', 386, 284, G, 'right'); c.restore();
 }
 mcduAtr.ms = 900;
+// Fenêtres du poste de commande (FGCP) : route, vitesse, cap, altitude et modes actifs
+export function fgcpAtr(c, w, h, S) {
+  const a = S.ap, on = S.on !== 0, m = [['SPD', a && a.athr || a && a.spd ? Math.round(a.spd) : '---'], ['HDG', a ? String(Math.round(a.hdg) % 360 || 360).padStart(3, '0') : '---'], ['ALT', a ? Math.round(a.alt) : '---']];
+  c.fillStyle = '#050708'; c.fillRect(0, 0, w, h); if (!on || !a) return; c.textAlign = 'center'; c.textBaseline = 'middle';
+  m.forEach(([t, v], i) => { const x = w * (i + .5) / 3; c.fillStyle = '#cfd6d8'; c.font = `600 ${h * .12}px Arial`; c.fillText(t, x, h * .14); c.fillStyle = '#54f27a'; c.font = `700 ${h * .24}px Arial`; c.fillText(v, x, h * .38); });
+  c.fillStyle = '#4fe3ff'; c.font = `600 ${h * .15}px Arial`; c.fillText([a.on ? 'AP' : '', a.latOn ? a.lat : '', a.vsOn ? 'VS' : a.altOn ? a.ver : ''].filter(Boolean).join('   ') || 'FD', w / 2, h * .74);
+}
+fgcpAtr.ms = 300; fgcpAtr.cle = S => S.ap && [S.on, S.ap.spd, S.ap.hdg, S.ap.alt, S.ap.on, S.ap.lat, S.ap.latOn, S.ap.vsOn, S.ap.altOn, S.ap.ver].join();
 horsBord('atr72', [[0, 315, pfdAtr], [325, 315, mfdAtr], [650, 315, ewdAtr]]);

@@ -57,9 +57,9 @@ export class Autopilot {
   // remise de gaz : pleine poussée, montée à la vitesse d'approche dans l'axe, puis accélération
   remise(mini = 0) {
     const f = this.f, d = f.d, s = f.s, e = (this.ils ? this.ils.elev : d.gnd) / FT, l = s.fam === 'dr400'; if (f.onGround || d.ra < 1) return 'La remise de gaz se fait avant de toucher la piste'; if (f.crashed) return null;
-    this.app = this.gsCap = this.gere = false; this.land = null; this.set = {}; this.latOn = this.altOn = this.athr = true; this.vsOn = false; this.vs = 0; this.lat = 'GA'; this.ver = 'TOGA'; this.hdg = Math.round(this.ils ? this.ils.hdg : d.hdg) % 360; this.alt = Math.ceil(Math.max(e + (l ? 1000 : s.fam === 'tbm930' ? 2000 : 3000), mini, d.alt / FT + 300) / 100) * 100; this.spd = l ? s.vy : s.vref + 10; this.acc = e + (l ? 500 : 1500); f.spoil = 0; f.armed = false; return null;
+    this.app = this.gsCap = this.gere = false; this.land = null; this.set = {}; this.latOn = this.altOn = this.athr = true; this.vsOn = false; this.vs = 0; this.lat = 'GA'; this.ver = 'TOGA'; this.hdg = Math.round(this.ils ? this.ils.hdg : d.hdg) % 360; this.alt = Math.ceil(Math.max(e + (l ? 1000 : s.fam === 'tbm930' || s.fam === 'dhc6' ? 2000 : 3000), mini, d.alt / FT + 300) / 100) * 100; this.spd = l ? s.vy : s.vref + 10; this.acc = e + (l ? 500 : 1500); f.spoil = 0; f.armed = false; return null;
   }
-  palierFinal() { return Math.ceil(((this.ils ? this.ils.elev : 0) / FT + (this.f.s.fam === 'dr400' ? 1000 : this.f.s.fam === 'tbm930' ? 1800 : 3000)) / 100) * 100; }
+  palierFinal() { return Math.ceil(((this.ils ? this.ils.elev : 0) / FT + (this.f.s.fam === 'dr400' ? 1000 : this.f.s.fam === 'tbm930' || this.f.s.fam === 'dhc6' ? 1800 : 3000)) / 100) * 100; }
   approche() {
     if (!this.ils) return "Pas d'approche aux instruments sur ce terrain"; this.app = !this.app; if (this.app && !this.full) { const L = this.lat; if (this.engage()) { this.app = false; return 'Pilote auto disponible au-dessus de 100 ft'; } if (L === 'NAV') this.lat = L; }
     if (!this.app) { this.gsCap = false; if (this.lat === 'LOC') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } } return null;
