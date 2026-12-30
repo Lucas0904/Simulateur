@@ -3,14 +3,24 @@
 Règle suivie : quand un manuel, un certificat de type ou une page du constructeur donne un chiffre, le simulateur le reprend.
 Le reste est estimé, puis réglé pour retrouver des performances plausibles (`node tests/flight.mjs`).
 
-**Estimé pour les six avions** : coefficients aérodynamiques, inerties, réponse des gouvernes, loi de poussée avec l'altitude, dessin 3D et disposition détaillée des cabines.
+**Estimé pour tous les avions** : coefficients aérodynamiques, inerties, réponse des gouvernes, loi de poussée avec l'altitude, dessin 3D et disposition détaillée des cabines.
 Aucun constructeur ne publie ces données. Certaines plages de contrôle des essais sont elles aussi des estimations.
 
-## Robin DR400/180
+## Robin DR400/120 Dauphin 2+2, F-GSRK
 
-Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de FlightGear (PAF team), textures d'origine comprises (décoration F-GNNE, plaque HB-KFQ). Les aiguilles, voyants, commandes et gouvernes suivent la simulation. Les fréquences radio affichées sont fixes, et le GPS est un dessin simplifié d'un GPSMAP 196.
-- **Manuel de vol** : VNE 308 km/h, VNO 260, VFE 170 ; décrochage 105, 99 et 95 km/h (volets 0°, 15° et 60°) ; masse maximale 1 100 kg ; surface 14,2 m² ; 8,72 × 6,96 m ; moteur O-360-A3A de 180 ch à 2 700 tr/min ; 190 L ; roulage au décollage 315 m ; montée 4,2 m/s ; rotation 100 km/h, approche 125 km/h ; finesse 9,5 à 150 km/h.
-- **Finesse** : 9,5 à 150 km/h, au ralenti comme moteur coupé. Le manuel la donne moteur arrêté ; la traînée de l'hélice est réglée pour la retrouver.
+Remplace le DR400/180 depuis le 30 décembre 2026. Extérieur, cabine et instruments : modèle 3D libre « DR400 Dauphin » de FlightGear (PAF team), repeint par `tools/robin/gsrk.py` d'après une photo de l'avion et adapté par `tools/robin/cabine.py` (plaque, arc jaune de l'anémomètre, réservoir unique). Les aiguilles, voyants, commandes et gouvernes suivent la simulation. Le GPS est un dessin simplifié d'un GPSMAP 196.
+- **Aide-mémoire de l'avion** : rotation 100 km/h, envol 110, montée initiale 130, montée lisse 150, finale 120, terrain court 110 ; décrochage 94 km/h lisse et 83 pleins volets ; finesse 10 à 135 km/h ; croisière 190 km/h à 2 000 ft et 2 500 tr/min pour 25 L/h ; réservoir de 109 L ; masse maximale 900 kg ; essai des magnétos à 1 700 tr/min.
+- **Manuel de vol public du DR400/120** : roulage au décollage 235 à 255 m, passage des 15 m en 535 m, plafond 11 800 ft, VNE 308 km/h, VNO 260, VFE 170.
+- **Pilote automatique** : montée habituelle de 350 ft/min, réduite quand la vitesse baisse, car 120 ch ne permettent pas mieux en altitude.
+- **Estimé** : coefficients aérodynamiques, masse à vide (541 kg), disposition des instruments (celle du modèle libre), graduations intermédiaires de la jauge.
+
+## Robin DR500 Président, F-HLMD
+
+Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux cotes du manuel (7,22 × 8,82 m, cabine large de 1,20 m). Seules les images propres à l'avion sont dans `assets/dr500/`.
+- **Manuel de vol** : IO-360 à injection de 200 ch à 2 700 tr/min, hélice à pas variable de 1,88 m ; surface 14,2 m² ; masse maximale 1 150 kg ; VNE 308 km/h, VNO 260, VFE 170 ; décrochage 110, 105 et 100 km/h ; admission verte de 15 à 25 pouces ; réservoirs de 105, 40 et 40 L.
+- **Aide-mémoire de l'avion** : rotation 110 km/h, envol 120, montée initiale 155, montée 170, finale 130.
+- **Commande d'hélice** : page « Systèmes » ou bouton bleu de la planche. L'aide choisit 2 700 tr/min au décollage et en finale, 2 500 en montée, 2 450 en croisière. L'indicateur de pression d'admission remplace le thermomètre de carburateur.
+- **Estimé** : dessin des filets blancs et de la dérive de F-HLMD, teinte exacte du rouge, forme des vitres arrière, emplacement du bouton d'hélice (sur l'avion, à côté de la manette des gaz) et des cadrans, masse à vide (650 kg, exemple du manuel).
 
 ## Daher TBM 930
 - **Manuel d'information du pilote** : VMO 266 kt ; volets 178 puis 122 kt ; train 178 kt ; 850 shp ; masse maximale 7 394 lb ; 292 USG ; plafond 31 000 ft.
@@ -67,7 +77,7 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 - **Trois états de départ** : avion en marche, avion préparé (vols de ligne : courant et air déjà là, il reste à lancer les moteurs), avion froid (réglage « Moteurs coupés »). La page montre l'étape suivante, la fait à la demande, ou fait tout.
 - **Airbus** : ordre des étapes d'après la [documentation FlyByWire](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/starting-the-aircraft/) et la [fiche A350 d'Aerofly](https://www.aerofly.com/aircraft-tutorials/a350/), qui décrivent des simulateurs. Lancement du LEAP-1A avec ventilation, puis allumage, d'après [Aviation Hunt](https://www.aviationhunt.com/?p=8653). [Hydraulique de l'A320](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/hyd/) : trois circuits, PTU, pompes électriques, éolienne. Écrans en essai pendant 25 s (40 s au plus sur l'avion).
 - **TBM 930** : carburant ouvert après 13 % de NG, démarreur limité à 30 s, déséquilibre maximal de 15 USG, d'après le [manuel du TBM 850](https://tbm.aero/documents/file/128). Ouvrir trop tôt donne un démarrage trop chaud.
-- **DR400** : réservoirs, magnétos, mélange et alternateur d'après le [manuel Just Flight](https://downloads.justflight.com/products/JFF004095/Robin_DR400_XP12_manual.pdf). Un réservoir vide arrête le moteur, sauf si l'aide au pilotage change de réservoir.
+- **DR400 et DR500** : démarrage, essais moteur et réservoirs d'après les aide-mémoire des deux avions et le manuel de vol du DR500 ; alternateur d'après le [manuel Just Flight](https://downloads.justflight.com/products/JFF004095/Robin_DR400_XP12_manual.pdf). Sur le DR500, un réservoir vide arrête le moteur, sauf si l'aide au pilotage change de réservoir.
 - **Falcon 8X** : [électricité](https://www.smartcockpit.com/docs/Falcon_7X-Electrical_Power.pdf) et [carburant](https://www.smartcockpit.com/docs/Falcon_7X-Fuel_System.pdf) du Falcon 7X.
 - **Rafale** : sélecteur 5K, groupe auxiliaire et manettes auxiliaires d'après [AzurPoly](https://docs.azurpoly.com/rafale/procedures), un simulateur.
 - **Estimés ou simplifiés** : durées de lancement (sauf LEAP-1A), durée de batterie (30 min), alignement des centrales ramené à 1 min, contenance des réservoirs des Airbus, répartition par moitiés ou par tiers sur le TBM, le Rafale et le Falcon, hydraulique de l'A350, du Falcon et du Rafale, effet du mélange et des magnétos sur la puissance.
@@ -90,25 +100,30 @@ Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux es
 
 | Avion | Mesure | Publié | Simulateur |
 |---|---|---|---|
-| DR400, 1 100 kg | roulage au décollage | 315 m | 326 m |
-| | montée au niveau de la mer | 827 ft/min | 880 ft/min |
-| | vitesse plein gaz, niveau de la mer | 150 kt | 150 kt |
-| | croisière à 8 000 ft, 75 % | 144 kt | 142 kt |
-| | finesse | 9,5 | 9,2 à 9,8 |
+| DR400/120, 900 kg | roulage au décollage | 235 à 255 m | 257 à 275 m |
+| | passage des 15 m | 535 m | 555 à 585 m |
+| | croisière à 2 000 ft, 25 L/h | 103 kt | 109 kt |
+| | finesse à 135 km/h | 9 à 10 | 9,3 |
+| DR500, 1 150 kg | roulage au décollage | 240 m | 214 à 230 m |
+| | passage des 15 m | 460 m | 460 à 475 m |
+| | montée au niveau de la mer, lisse | 984 ft/min | 1 018 ft/min |
+| | croisière à 75 %, niveau de la mer | 135 kt | 135 kt |
+| | croisière à 75 %, 5 500 ft | 139 kt, 45,4 L/h | 141 kt, 45,6 L/h |
+| | finesse à 170 km/h | 9,3 | 9,4 |
 | TBM 930, 3 354 kg | croisière maximale à 28 000 ft | 330 kt | 328 kt |
 | | montée à 31 000 ft | 18 min 45 s | 17 min 40 s |
 | Falcon 8X, 21 t | montée à 41 000 ft | environ 17 min | environ 17 min |
 | | croisière à 41 000 ft, Mach 0,80 | 1 030 kg/h | 1 036 kg/h |
 | | poussée maximale continue à 41 000 ft | Mach 0,878, 1 306 kg/h | Mach 0,878, 1 280 kg/h |
 
-Sources : manuel de vol du DR400/180 (tables pour hélice à pas fixe), [essai du TBM 930 par l'AOPA](https://www.aopa.org/news-and-media/all-news/2016/june/pilot/tbms-930-joins-the-flock), essai du Falcon 8X par Business & Commercial Aviation (code7700, 2022).
+Sources : aide-mémoire et manuel de vol du DR400/120, manuel de vol du DR500, [essai du TBM 930 par l'AOPA](https://www.aopa.org/news-and-media/all-news/2016/june/pilot/tbms-930-joins-the-flock), essai du Falcon 8X par Business & Commercial Aviation (code7700, 2022).
 
 **Estimé, faute de chiffre publié trouvé** : temps de montée et consommation de l'A320neo et de l'A350 (environ 18 min et 1,3 t pour monter à 35 000 ft à 70 t en A320), poussée de montée réduite en bas (75 % des gaz pour l'A320, 80 % pour l'A350, complète vers 33 000 ft, automanette seulement), débit au ralenti des réacteurs, durée du ralenti à la pleine poussée (de 3 s sur le Rafale à 6 s sur l'A350), taux de roulis du DR400 et du TBM, toutes les performances du Rafale.
 
 ## Pannes et procédures d'urgence
 Fichiers : `js/pannes.js` (logique et procédures), `js/pannes-ui.js`. Contrôle : `node tests/pannes.mjs [avion]`. Aucune panne sans demande : vol libre (« Pannes »), pause (« Choisir une panne »), missions prévues pour et examen de l'A320.
 
-- **DR400** : manuel de vol. Feu moteur en vol, givrage du carburateur, atterrissage de fortune, plané à 150 km/h, limites des essais moteur.
+- **DR400 et DR500** : manuels de vol et aide-mémoire. Feu moteur en vol, givrage du carburateur (DR400 seulement, le DR500 est à injection), atterrissage de fortune, plané à 135 km/h (DR400) ou 170 km/h (DR500), limites des essais moteur.
 - **TBM 930** : [manuel d'information du TBM 850](https://tbm.aero/documents/file/128), section 3, faute d'avoir pu lire celle du 930. Plané à 120 kt, finale moteur coupé à 80 ou 85 kt selon la masse (seuil 6 250 lb), volets bloqués à 95 à 105 kt, descente rapide à 266 kt. La sortie de secours du train n'y a pas été lue : étape simplifiée.
 - **A320neo et A350** : notes de pilotes et fiches d'étude publiques, pas le manuel de la compagnie. Vitesse douteuse (15° et TOGA, 10°, 5°) et délais des extincteurs (10 et 30 secondes) écrits de mémoire. L'A350 reprend l'A320.
 - **Falcon 8X** : [protection incendie du Falcon 7X](https://www.smartcockpit.com/docs/Falcon_7X-Fire_Protection.pdf), deux extincteurs par moteur. Le reste est générique.
@@ -126,7 +141,7 @@ Fichiers : `js/sound.js`, `js/alarmes.js`, `tools/sons.py`. Contrôle : `node te
 - **Air** : souffle du train sorti, des aérofreins et des volets en cabine, plus fort avec la vitesse. Volumes estimés.
 - **TBM 930, alarmes** : « airspeed, airspeed » puis « stall, stall » à l'approche du décrochage ([document Daher](https://www.tbm.aero/documents/file/61)). Signal d'altitude à 200 ft : habitude Garmin, écrite de mémoire.
 - **A320 et A350, alarmes** : accord d'altitude à 750 ft de l'altitude affichée sans pilote automatique et à plus de 250 ft d'écart, « speed, speed, speed », « hundred above » et « minimum » vers 300 et 200 ft en approche ILS à la main. Seuils écrits de mémoire ou simplifiés.
-- **Alarmes de sol** (sauf DR400 et Rafale) : relief, perte de hauteur après le décollage, sol trop proche, sous le plan de l'ILS. Courbes simplifiées par rapport aux systèmes réels.
+- **Alarmes de sol** (sauf Robin et Rafale) : relief, perte de hauteur après le décollage, sol trop proche, sous le plan de l'ILS. Courbes simplifiées par rapport aux systèmes réels.
 - **Trafic** : annonce « traffic » 40 secondes avant un croisement proche. Pas d'ordre d'évitement.
 - **Falcon 8X** : reprend les alarmes communes, faute de liste publiée trouvée.
 - Les voix ne viennent pas des avions réels.

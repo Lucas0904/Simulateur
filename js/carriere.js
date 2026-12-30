@@ -1,5 +1,5 @@
 // Mode carrière : licences à passer en vol, contrats selon la ville et la réputation, primes, grades et carnet de vol.
-import { PLANES } from './planes.js';
+import { PLANES, famille } from './planes.js';
 import { WX } from './content.js';
 import { VILLE } from './ligne.js';
 const nf = n => Math.round(n).toLocaleString('fr-FR'), eur = n => nf(n) + ' €', hh = h => { const m = Math.round(((h % 24 + 24) % 24) * 60) % 1440; return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }, plur = (n, s) => `${nf(n)} ${s}${n > 1 ? 's' : ''}`, alea = (g => () => (g = (g * 16807) % 2147483647) / 2147483647);
@@ -12,7 +12,7 @@ export const LIC = {
   a320: { n: 'Qualification A320', prix: 9000, vols: 15, rep: 55, min: 60, ex: 'Une approche avec un moteur en panne à Toulouse.', p: { from: 'LFBO', to: 'LFBO', start: 'f10', wx: 'nuages', hour: 11, panne: 1 }, d: 'Examen : le moteur 1 est en panne. Pose-toi à Toulouse avec le moteur restant.' },
   a350: { n: 'Qualification A350', prix: 20000, vols: 24, rep: 70, min: 70, ex: 'Une arrivée de nuit, sous la pluie et le vent, à Roissy.', p: { from: 'LFPG', to: 'LFPG', start: 'f10', wx: 'couvert', hour: 21, day: 285 }, d: 'Examen : arrivée de nuit à Roissy, pluie et vent. Finale à 140 kt environ.' },
 };
-const ORDRE = Object.keys(LIC), TAUX = { dr400: 1, tbm930: 2.5, falcon8x: 5, a320: 6, a350: 8 };
+const ORDRE = Object.keys(LIC), TAUX = { dr400: 1, dr500: 1.2, tbm930: 2.5, falcon8x: 5, a320: 6, a350: 8 };
 const GENRE = {
   pax: { n: 'Passagers', d: '', k: 1 }, vip: { n: 'Client exigeant', d: 'Confort de 90 demandé', k: 1.35, ok: q => q.conf >= 90 }, urg: { n: 'Transport médical urgent', d: "Arrivée à l'heure obligatoire", k: 1.5, ok: q => q.ret <= 5 }, fret: { n: 'Colis urgents', d: "Arrivée à l'heure obligatoire", k: 1.2, ok: q => q.ret <= 5 },
 };
@@ -24,8 +24,8 @@ export class Carriere {
   garde() { this.a.store.set('carriere', this.c); }
   grade() { const c = this.c, L = c.lic, n = id => c.log.filter(q => q.plane === id).length; return L.a350 ? n('a350') >= 5 ? 'Commandant de bord gros-porteur' : 'Officier pilote gros-porteur' : L.a320 ? n('a320') >= 6 && c.rep >= 65 ? 'Commandant de bord A320' : 'Officier pilote de ligne' : L.falcon8x ? "Commandant de bord d'affaires" : L.tbm930 ? 'Pilote professionnel' : L.dr400 ? 'Pilote privé' : 'Élève pilote'; }
   contrats() { // offres du jour dans la ville où se trouve le pilote ; les mêmes tant que la journée n'est pas finie
-    const c = this.c, r = alea(c.jour * 7919 + 17), O = [], F = { dr400: ['pax'], tbm930: ['pax', 'vip', 'urg', 'fret'], falcon8x: ['vip', 'pax', 'urg'], a320: ['pax'], a350: ['pax'] }; for (let i = 0; i < 9; i++) r();
-    for (const id of ORDRE) { if (!c.lic[id] || !this.a.ligne.bases(id).includes(c.lieu)) continue; const V = this.a.ligne.programme(id, c.lieu), m = Math.min(3, V.length), vu = new Set(); for (let i = 0; i < m; i++) { const N = V.filter(q => !vu.has(q.vers)); if (!N.length && i > 1) break; const U = N.length ? N : V, v = U[Math.floor(r() * U.length)]; V.splice(V.indexOf(v), 1); vu.add(v.vers); const g = F[id][Math.floor(r() * F[id].length)], W = id === 'dr400' ? ['beau', 'voile', 'nuages', 'beau', 'chaleur'] : ['beau', 'nuages', 'couvert', 'voile', 'nuages', 'bancs', 'neige', 'brouillard', ...(id === 'tbm930' ? [] : ['orage', 'tempete'])], hiver = r() < .5, wx = W[Math.floor(r() * (c.rep > 45 ? W.length : Math.min(5, W.length)))]; if (g === 'fret' || g === 'urg') { v.pax = Math.min(g === 'fret' ? 0 : 2, v.pax); this.a.ligne.plan(v); } O.push({ k: `${c.jour}-${id}-${i}`, v, g, wx, day: wx === 'neige' ? 15 : hiver ? 105 : 172, prix: Math.round((250 + v.nm * TAUX[id]) * GENRE[g].k * PRIME[wx] * (.85 + c.rep / 200) / 10) * 10 }); } }
+    const c = this.c, r = alea(c.jour * 7919 + 17), O = [], F = { dr400: ['pax'], dr500: ['pax'], tbm930: ['pax', 'vip', 'urg', 'fret'], falcon8x: ['vip', 'pax', 'urg'], a320: ['pax'], a350: ['pax'] }; for (let i = 0; i < 9; i++) r();
+    for (const id of [...ORDRE, 'dr500']) { if (!c.lic[famille(id)] || !this.a.ligne.bases(id).includes(c.lieu)) continue; const V = this.a.ligne.programme(id, c.lieu), m = Math.min(3, V.length), vu = new Set(); for (let i = 0; i < m; i++) { const N = V.filter(q => !vu.has(q.vers)); if (!N.length && i > 1) break; const U = N.length ? N : V, v = U[Math.floor(r() * U.length)]; V.splice(V.indexOf(v), 1); vu.add(v.vers); const g = F[id][Math.floor(r() * F[id].length)], W = famille(id) === 'dr400' ? ['beau', 'voile', 'nuages', 'beau', 'chaleur'] : ['beau', 'nuages', 'couvert', 'voile', 'nuages', 'bancs', 'neige', 'brouillard', ...(id === 'tbm930' ? [] : ['orage', 'tempete'])], hiver = r() < .5, wx = W[Math.floor(r() * (c.rep > 45 ? W.length : Math.min(5, W.length)))]; if (g === 'fret' || g === 'urg') { v.pax = Math.min(g === 'fret' ? 0 : 2, v.pax); this.a.ligne.plan(v); } O.push({ k: `${c.jour}-${id}-${i}`, v, g, wx, day: wx === 'neige' ? 15 : hiver ? 105 : 172, prix: Math.round((250 + v.nm * TAUX[id]) * GENRE[g].k * PRIME[wx] * (.85 + c.rep / 200) / 10) * 10 }); } }
     return O.filter(o => !o.v.trop);
   }
   html() {

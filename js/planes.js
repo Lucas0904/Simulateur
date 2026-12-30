@@ -12,14 +12,24 @@ const gearSet = (nx, ny, nz, mx, my, mz, k, c, steer) => {
 
 export const PLANES = {
   dr400: {
-    ...base, ...light, id: 'dr400', name: 'Robin DR400/180', short: 'DR400', cat: 'Aviation légère', from: 'Avion école et voyage, bois et toile, construit à Dijon.',
-    empty: 600, payload: 330, fuel: 137, fuel0: 1, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
-    S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.0202, k: 0.078, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
-    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.36, CD: 0.05, Cm: -0.05, v: 92 }],
-    engines: [{ type: 'piston', P: 134e3, Ts: 2700, eta: 0.77, rpm: 2700, sfc: 0.000078, windmill: 0.32, windN: 6, drag: 0.23, disc: 2.63, queue: 0.5, p: [0, 0, -1.9] }], torque: 0.18, swirl: 0.2, pfactor: 0.2, Clda: 0.0295, Clb: -0.062, Cnda: 0.004,
+    ...base, ...light, id: 'dr400', name: 'Robin DR400/120 Dauphin 2+2', short: 'DR400', cat: '120 ch, F-GSRK', from: "L'avion école F-GSRK, bois et toile, construit à Dijon. 120 ch, hélice à pas fixe.",
+    empty: 541, payload: 280, fuel: 79, fuel0: 1, Imass: 800, I: inertia(800, 8.72, 7.1, 0.28, 0.38, 0.4),
+    S: 13.6, b: 8.72, c: 1.71, L: 7.1, CL0: 0.32, CLa: 4.6, CLmax: 1.43, CD0: 0.0224, k: 0.076, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.006, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.55, CLm: 0.42, CD: 0.05, Cm: -0.05, v: 92 }],
+    engines: [{ type: 'piston', P: 88e3, Ts: 1900, eta: 0.74, rpm: 2800, tours: [1550, 8.6, 2150], sfc: 0.000076, windmill: 0.28, windN: 6, drag: 0.23, disc: 2.63, queue: 0.5, p: [0, 0, -1.9] }], torque: 0.18, swirl: 0.2, pfactor: 0.2, Clda: 0.0295, Clb: -0.062, Cnda: 0.004,
     gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.3], [0, 0.95, 0]],
-    vr: 54, v2: 70, vref: 65, vy: 84, cruise: 135, vmo: 166, vs0: 51, vs1: 57, ceil: 14700, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
+    vr: 55, v2: 70, vref: 65, vy: 78, cruise: 105, vmo: 166, vs0: 45, vs1: 51, ceil: 11800, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
+  },
+  dr500: {
+    ...base, ...light, id: 'dr500', fam: 'dr400', name: 'Robin DR500 Président', short: 'DR500', cat: '200 ch, F-HLMD', from: 'Le grand frère du DR400 : 200 ch à injection, hélice à pas variable, cabine élargie. Construit à Dijon.',
+    empty: 650, payload: 367, fuel: 132.5, fuel0: 1, Imass: 1050, I: inertia(1050, 8.82, 7.22, 0.28, 0.38, 0.4),
+    S: 14.2, b: 8.82, c: 1.71, L: 7.22, CL0: 0.32, CLa: 4.6, CLmax: 1.27, CD0: 0.0232, k: 0.076, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.17, CD: 0.004, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.28, CD: 0.05, Cm: -0.05, v: 92 }],
+    engines: [{ type: 'piston', P: 147e3, Ts: 3400, eta: 0.795, rpm: 2700, cs: 1, sfc: 0.0000822, windmill: 0.26, windN: 6, drag: 0.19, disc: 2.63, queue: 0.5, p: [0, 0, -1.99] }], torque: 0.18, swirl: 0.2, pfactor: 0.2, Clda: 0.0295, Clb: -0.062, Cnda: 0.004,
+    gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
+    hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.4], [0, 1, 0]],
+    vr: 60, v2: 84, vref: 70, vy: 92, cruise: 135, vmo: 166, vs0: 55, vs1: 60, ceil: 14500, toFlap: 1, toTrim: 0.06, cruiseAlt: 5500, glass: false,
   },
   tbm930: {
     ...base, ...light, id: 'tbm930', name: 'Daher TBM 930', short: 'TBM 930', cat: 'Turbopropulseur', from: "Monoturbine d'affaires très rapide, construit à Tarbes.",
@@ -75,3 +85,10 @@ export const PLANES = {
     vr: 140, v2: 147, vref: 138, vy: 270, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true,
   },
 };
+// fam : famille dont l'avion partage les circuits, les sons et les habitudes de pilotage (le DR500 est un DR400)
+for (const k in PLANES) PLANES[k].fam = PLANES[k].fam || k;
+export const famille = id => PLANES[id] ? PLANES[id].fam : id;
+// Régime d'une hélice d'avion léger (tr/min). Pas fixe : il suit les gaz et la vitesse. Pas variable (cs) : le régulateur tient le régime choisi dès qu'il y a assez de puissance.
+export const tours = (E, e, tas, marche, regle = 2700) => { if (!marche) return tas > 28 ? tas * 12 : 0; if (E.cs) return Math.min(regle, 700 + 2100 * Math.sqrt(e.n) + 22 * Math.max(0, tas - 8)); const [a, b, m] = E.tours || [1780, 3.4, 2000]; return 700 + Math.min(m, e.n ** .6 * a + tas * b * (.35 + e.n * .65)); };
+// pression d'admission (pouces de mercure)
+export const admission = (e, alt, marche) => { const p = 29.92 * Math.pow(Math.max(.1, 1 - alt * 2.2558e-5), 5.2559); return marche ? 10 + (p - 10.8) * e.n ** .8 : p; };
