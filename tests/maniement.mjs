@@ -19,7 +19,8 @@ const T = {
   tbm930() {
     const q = decolle('tbm930', 3354, 1, 85); ok('décollage, passage des 15 m', q.d, 640, 830, 'm'); console.log('     roulage', q.r.toFixed(0), 'm'); console.log('     freinage maximal depuis 75 kt', freine('tbm930', 3200, 75, 2).toFixed(0), 'm');
   },
-  dr400() { const q = decolle('dr400', 1100, 1, 54); console.log('     roulage', q.r.toFixed(0), 'm, passage des 15 m', q.d.toFixed(0), 'm'); console.log('     freinage maximal depuis 57 kt', freine('dr400', 1045, 57, 2).toFixed(0), 'm'); },
+  dr400() { const q = decolle('dr400', 900, 1, 55); ok('décollage, roulage (manuel : 235 à 255)', q.r, 215, 290, 'm'); ok('décollage, passage des 15 m (manuel : 535)', q.d, 450, 620, 'm'); console.log('     freinage maximal depuis 50 kt', freine('dr400', 900, 50, 2).toFixed(0), 'm'); },
+  dr500() { const q = decolle('dr500', 1150, 1, 60); ok('décollage, roulage (manuel : 240)', q.r, 205, 270, 'm'); ok('décollage, passage des 15 m (manuel : 460)', q.d, 400, 530, 'm'); ok('roulage à l\'atterrissage depuis 55 kt (manuel : 210)', freine('dr500', 1150, 55, 2), 130, 230, 'm'); },
 };
 const helice = id => { // palonnier à fond, plein gaz contre ralenti, à 15 kt : le souffle doit rendre la dérive bien plus efficace
   const C = [0, 1].map(g => { const f = sol(id, PLANES[id].empty + 300, 1); f.in.thr = g; for (let t = 0; t < 1; t += dt) f.step(dt); f.vel.set(0, 0, 0); f.vel.x = 15 * KT; f.gearPos = 0; const fix = f.s.fixedGear; f.s = { ...f.s, fixedGear: false }; f.pos.y += 5; const y = s => { f.om.set(0, 0, 0); f.sf.r = s; f.in.yaw = s; f.sub(1 / 240); return f.om.y * 240; }; f.assist = false; const p0 = y(1), m0 = y(-1); return Math.abs(p0 - m0) / 2; }); console.log('     lacet au palonnier à 15 kt : ralenti', C[0].toFixed(3), 'plein gaz', C[1].toFixed(3), 'rad/s²'); ok('gain dû au souffle', C[1] / C[0], 3, 40);
@@ -27,5 +28,5 @@ const helice = id => { // palonnier à fond, plein gaz contre ralenti, à 15 kt 
 const airbus = id => { // arrondi : sans toucher au manche depuis 100 ft sur 3°, le nez doit baisser un peu et l'avion se poser durement
   const s = PLANES[id], f = air(id, id === 'a320' ? 62000 : 190000, 200, s.vref + 5, s.flaps.length - 1, 1, -3); let p50 = null, pf = 0; for (let t = 0; t < 40 && !f.wheels; t += dt) { f.in.thr = Math.max(0, Math.min(1, f.in.thr + ((s.vref + 5 - f.d.cas) * .02 - (f.d.dV || 0) * .05) * dt)); f.step(dt); if (p50 === null && f.d.ra < 50 * FT) p50 = f.d.pitch; pf = f.d.pitch; } console.log('     toucher sans arrondi', (f.touch.sink / FT * 60).toFixed(0), 'ft/min, assiette à 50 ft', p50.toFixed(1), 'au toucher', pf.toFixed(1)); ok('baisse du nez sans action', p50 - pf, .3, 1.5, '°');
 };
-for (const id of un ? [un] : Object.keys(PLANES)) { console.log(PLANES[id].name); T[id] && T[id](); if (id === 'dr400' || id === 'tbm930') helice(id); if (id === 'a320' || id === 'a350') airbus(id); }
+for (const id of un ? [un] : Object.keys(PLANES)) { console.log(PLANES[id].name); T[id] && T[id](); if (PLANES[id].fam === 'dr400' || id === 'tbm930') helice(id); if (id === 'a320' || id === 'a350') airbus(id); }
 process.exit(mal ? 1 : 0);

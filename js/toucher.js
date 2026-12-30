@@ -1,6 +1,7 @@
 // Cabine cliquable : trouve la commande sous le doigt, l'actionne et affiche son nom avec sa valeur.
 import * as THREE from '../vendor/three.module.min.js';
 import { DEF } from './systemes.js';
+import { famille } from './planes.js';
 import { ECHELLES } from './manettes.js';
 import { RAD, FT, clamp } from './geo.js';
 
@@ -53,7 +54,7 @@ export class Toucher {
   constructor(app) { this.app = app; this.z = null; const b = this.b = document.createElement('div'); b.id = 'bulle'; b.setAttribute('role', 'status'); document.getElementById('fly').append(b); }
   liste() { // zones de l'avion en cours : [objet ou modèle, point, rayon, commande]
     const a = this.app, id = a.f.s.id, m = a.model; if (a.cock.K) return a.cock.K.zones; if (!m.fg) return []; if (m.zones) return m.zones;
-    return m.zones = (ZONES[id] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a })).concat(m.plaf ? m.plaf.zones.map(z => ({ ...z, o: m.body })) : []);
+    return m.zones = (ZONES[famille(id)] || []).map(([a, x, y, z, r]) => ({ o: m.body, p: new THREE.Vector3(x, y, z), r: r || .012, a })).concat(m.plaf ? m.plaf.zones.map(z => ({ ...z, o: m.body })) : []);
   }
   pixel(z) { // place et rayon à l'écran, null si derrière la caméra
     const c = this.app.cam2; _v.copy(z.p).applyMatrix4(z.o.matrixWorld); const d = _q.copy(_v).sub(c.position).length(), H = innerHeight; _v.project(c); if (_v.z > 1 || _v.z < -1) return null; return [(_v.x + 1) / 2 * innerWidth, (1 - _v.y) / 2 * H, z.r / d / Math.tan(c.fov * RAD / 2) * H / 2, d];

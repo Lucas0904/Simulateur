@@ -10,7 +10,7 @@ const quad = (a, b, c, d, m) => { const g = new THREE.BufferGeometry(); g.setAtt
 
 export class Cockpit {
   constructor(spec) {
-    this.s = spec; this.g = new THREE.Group(); this.screens = []; this.k = 0; this.lev = {}; const id = spec.id;
+    this.s = spec; this.g = new THREE.Group(); this.screens = []; this.k = 0; this.lev = {}; const id = spec.fam;
     // œil du pilote dans le repère avion
     this.eye = new THREE.Vector3(...{ dr400: [-.27, .74, .12], tbm930: [-.3, .74, -.42], a320: [-.53, 1.42, -13.35], a350: [-.62, 1.95, -26.4], falcon8x: [-.5, .98, -10.05], rafale: [0, .98, -3.75] }[id]); this.pitch0 = { dr400: -8, tbm930: -8, a320: -9, a350: -9, falcon8x: -8, rafale: -5 }[id] * RAD;
     this.g.position.copy(this.eye); this.lamp = new THREE.PointLight(0xffe2b8, 0, 3, 1.5); this.lamp.position.set(0, .35, -.1); this.g.add(this.lamp); this[id === 'a320' || id === 'a350' || id === 'falcon8x' ? 'jet' : id]();
@@ -54,7 +54,7 @@ export class Cockpit {
   }
   update(f, S, dt, night) {
     const a = f.in, r = (o, p, q) => { if (o) { o.rotation.x = p; o.rotation.z = q; } }, sp = clamp(f.law ? f.sf.e * .5 : a.pitch, -1, 1), sr = clamp(f.law ? f.sf.a * .5 : a.roll, -1, 1); r(this.stick, sp * .28, -sr * .28); r(this.stick2, sp * (this.s.fbw ? 0 : .28), -sr * (this.s.fbw ? 0 : .28)); for (const y of [this.yoke, this.yoke2]) if (y) { y.rotation.z = -sr * 1.1; y.position.z = -.72 + .16 + sp * .09; }
-    for (const k in this.lev) { const l = this.lev[k]; if (k.startsWith('thr')) { if (this.push) { l.rotation.x = Math.PI / 2; l.position.z = -.64 + (1 - a.thr) * .06; } else l.rotation.x = lerp(.75, -.65, a.thr) + (f.reverse ? .45 : 0); } else if (k === 'mix') { l.rotation.x = Math.PI / 2; l.position.z = -.64; } else if (k === 'flap') l.rotation.x = this.s.id === 'dr400' ? lerp(1.35, .55, f.flap / 2) : lerp(-.6, .7, f.flap / Math.max(1, this.s.flaps.length - 1)); else if (k === 'spoil') l.rotation.x = lerp(-.5, .7, f.spoil); else if (k === 'gear') l.rotation.x = f.gear ? 1.9 : 1.2; }
+    for (const k in this.lev) { const l = this.lev[k]; if (k.startsWith('thr')) { if (this.push) { l.rotation.x = Math.PI / 2; l.position.z = -.64 + (1 - a.thr) * .06; } else l.rotation.x = lerp(.75, -.65, a.thr) + (f.reverse ? .45 : 0); } else if (k === 'mix') { l.rotation.x = Math.PI / 2; l.position.z = -.64; } else if (k === 'flap') l.rotation.x = this.s.fam === 'dr400' ? lerp(1.35, .55, f.flap / 2) : lerp(-.6, .7, f.flap / Math.max(1, this.s.flaps.length - 1)); else if (k === 'spoil') l.rotation.x = lerp(-.5, .7, f.spoil); else if (k === 'gear') l.rotation.x = f.gear ? 1.9 : 1.2; }
     this.lamp.intensity = night * .55; const dim = lerp(1, .72, night); let n = 0; const L = this.screens; for (const s of L) if (s.fast) { s.draw(s.c, s.cv.width, s.cv.height, S); s.t.needsUpdate = true; } while (n++ < (L.length > 4 ? 2 : 1)) { this.k = (this.k + 1) % L.length; const s = L[this.k]; if (s.fast) continue; s.c.save(); s.draw(s.c, s.cv.width, s.cv.height, S); s.c.restore(); s.m.material.color.setScalar(dim); s.t.needsUpdate = true; }
   }
 }

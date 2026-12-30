@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, NM, clamp, lerp } from './geo.js';
 import * as I from './instruments.js';
+import { tours, admission } from './planes.js';
 import { dalle } from './cabine-kit.js';
 import { decoupe } from './champ.js';
 import { cadence } from './cadence.js';
@@ -37,6 +38,7 @@ export const FG = {
   rafale: { url: 'assets/rafale/', ext: true, masque: i => i < 14 && i !== 11 || i > 14 && i < 32 || i === 55 || i === 57, creux: (x, y, z) => Math.abs(x) < .385 && y > .2 && y < 1.46 && z > -6.1 && z < -2.62, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
     lights: { nav: [[-5.2, .2, 3, 'r'], [5.2, .2, 3, 'g'], [0, 3.1, 6.2, 'w']], land: [[0, -.7, -3.9]], k: 1.2 } },
 };
+FG.dr500 = { ...FG.dr400 };
 const cache = {};
 export const loadFG = (id, tick) => cache[id] || (cache[id] = new Promise(async (ok, ko) => {
   try {
@@ -141,11 +143,11 @@ const glow = () => { const c = document.createElement('canvas'); c.width = c.hei
 
 const slew = (P, k, v, d) => { P[k] = P[k] === undefined ? v : P[k] + (v - P[k]) * Math.min(1, d); };
 function dr400Props(P, f, S, dt, A) {
-  const e = f.eng[0], on = e.on && f.fuel > 0, d = f.d, i = 'instrumentation/', rpm = on ? 700 + Math.min(2000, e.n ** .6 * 1780 + d.tas * 3.4 * (.35 + e.n * .65)) : d.tas > 28 ? d.tas * 12 : 0; S.rpm = rpm; slew(P, 'engines/engine[0]/rpm', rpm, dt * 6);
+  const e = f.eng[0], on = e.on && f.fuel > 0, d = f.d, i = 'instrumentation/', rpm = tours(f.s.engines[0], e, d.tas, on, f.tr); S.rpm = rpm; slew(P, 'engines/engine[0]/rpm', rpm, dt * 6);
   P[i + 'airspeed-indicator/indicated-speed-kt'] = S.cas || 0; P[i + 'altimeter/indicated-altitude-ft'] = S.alt; P[i + 'altimeter/setting-hpa'] = S.qnh || 1013; P[i + 'attitude-indicator/indicated-pitch-deg'] = d.pitch; P[i + 'attitude-indicator/indicated-roll-deg'] = d.bank; P[i + 'heading-indicator/indicated-heading-deg'] = P[i + 'magnetic-compass/indicated-heading-deg'] = d.hdg; slew(P, i + 'vertical-speed-indicator/indicated-speed-fpm', S.vs || 0, dt * 2.2); slew(P, i + 'turn-indicator/indicated-turn-rate', clamp(-f.om.y * DEG / 3, -2, 2), dt * 5); slew(P, i + 'slip-skid-ball/indicated-slip-skid', clamp(-(d.beta || 0) / 8, -1, 1), dt * 5); P['autopilot/settings/heading-bug-deg'] = S.ap.hdg;
   const D = S.dev, n = i + 'nav/', R = S.radio, V = R && !D && R.r[0].b ? R.r[0] : null, ok = D || V && V.val; P[n + 'data-is-valid'] = P[n + 'in-range'] = ok ? 1 : 0; P[n + 'has-gs'] = D ? 1 : 0; P[n + 'to-flag'] = D || ok && V.to ? 1 : 0; P[n + 'from-flag'] = !D && ok && !V.to ? 1 : 0; P[n + 'heading-needle-deflection'] = D ? clamp(-D.loc * 4, -10, 10) : ok ? clamp(-V.ecart, -10, 10) : 0; P[n + 'gs-needle-deflection'] = D ? clamp(D.gs * 14, -10, 10) : 0; P[n + 'radials/selected-deg'] = D ? S.ils.hdg : V ? V.crs : S.ap.hdg;
   const q = clamp(f.fuel / f.s.fuel, 0, 1), aux = clamp((q - .42) / .58, 0, 1); P['consumables/fuel/tank[1]/level-lbs'] = aux * 154; P['consumables/fuel/tank[0]/level-lbs'] = P['consumables/fuel/tank[2]/level-lbs'] = clamp(q / .42, 0, 1) * 61;
-  P['engines/engine/oil-temp-c'] = on ? 82 : 15; P['engines/engine[0]/oil-pressure-psi'] = on ? 62 + e.n * 14 : 0; P['engines/engine[0]/fuel-pressure-psi'] = on ? 3.4 : 0; P['engines/engine[0]/carb-temp-degc'] = 8 - e.n * 6; P['engines/engine[0]/egt-degf'] = on ? 950 + e.n * 420 : 60; P['systems/electrical/sources/battery/voltage'] = on ? 14 : 12.2; P['systems/electrical/volts'] = 13;
+  P['engines/engine/oil-temp-c'] = on ? 82 : 15; P['engines/engine[0]/oil-pressure-psi'] = on ? 62 + e.n * 14 : 0; P['engines/engine[0]/fuel-pressure-psi'] = on ? 3.4 : 0; P['engines/engine[0]/carb-temp-degc'] = f.s.engines[0].cs ? (admission(e, d.alt, on) - 20) * 3 : 8 - e.n * 6; P['engines/engine[0]/egt-degf'] = on ? 950 + e.n * 420 : 60; P['systems/electrical/sources/battery/voltage'] = on ? 14 : 12.2; P['systems/electrical/volts'] = 13;
   P['controls/flight/elevator'] = -clamp(f.sf.e, -1, 1); P['controls/flight/aileron'] = clamp(f.sf.a, -1, 1); P['controls/flight/rudder'] = clamp(f.sf.r, -1, 1); P['controls/flight/elevator-trim'] = -f.trim; P['controls/engines/engine[0]/throttle'] = f.in.thr; P['controls/engines/engine[0]/mixture'] = 1; P['controls/gear/brake-parking-pos'] = f.park ? 1 : 0; P['controls/engines/engine/magnetos-pos'] = 3; for (const k of ['controls/engines/engine/master-alt-pos', 'controls/electric/battery-switch-pos', 'controls/electric/battery-switch', 'controls/fuel/tank/boost-pump-pos', 'controls/lighting/strobe-lights-pos', 'controls/lighting/nav-lights-pos', 'controls/switches/master-avionics-pos', i + 'comm[0]/power-btn', i + 'comm[0]/serviceable', i + 'nav[0]/serviceable', i + 'nav[0]/power-btn', i + 'adf[0]/serviceable', i + 'adf[0]/power-btn', i + 'adf[0]/adf-btn']) P[k] = 1; P['controls/fuel/selected-tank-pos'] = 0;
   const fl = f.flapPos < 1 ? f.flapPos * .25 : lerp(.25, 1, f.flapPos - 1); P['surface-positions/flap-pos-norm'] = fl; P['surface-positions/elevator-pos-norm'] = -clamp(f.sf.e, -1, 1) * .75; P['surface-positions/left-aileron-pos-norm'] = clamp(f.sf.a, -1, 1) * .75; P['surface-positions/right-aileron-pos-norm'] = -clamp(f.sf.a, -1, 1) * .75; P['surface-positions/rudder-pos-norm'] = clamp(f.sf.r, -1, 1) * .75;
   for (const w of [0, 1, 2]) { P[`gear/gear[${w}]/rollspeed-ms`] = f.onGround ? d.gs : 0; P[`gear/gear[${w}]/compression-norm`] = f.onGround ? .35 : 0; }
