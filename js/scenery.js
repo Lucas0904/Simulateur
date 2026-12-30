@@ -2,13 +2,15 @@
 import * as THREE from '../vendor/three.module.min.js';
 import './grade.js';
 import { WORLD, scaleAt } from './geo.js';
-import { PHOTO } from './terrain.js';
+import { vue } from './terrain.js';
+import { antilles } from './antilles.js';
 
 const tex = (u, srgb = true) => { const t = new THREE.TextureLoader().load(u); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const FOG = `vec4 br = brume(vW); col = mix(col, br.rgb, br.a);`;
 
 // Saison du paysage : x hiver, y automne, z printemps, w part d'arbres qui gardent leurs feuilles (pins des Landes, Midi, Corse).
 export function saison(day, lat, lon, v) {
+  if (antilles(lat, lon)) return v.set(0, 0, 0, 1); // toujours vert
   const r = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, d = ((day - 1) % 365 + 365) % 365 + 1;
   const landes = r(43.4, 43.9, lat) * r(45.5, 44.8, lat) * r(.1, -.4, lon), midi = r(44.5, 43.7, lat) * r(2.4, 3.2, lon), corse = r(43.2, 42.9, lat) * r(7.5, 8.3, lon);
   return v.set(d > 200 ? r(312, 336, d) : 1 - r(76, 102, d), r(258, 284, d) * (1 - r(316, 336, d)), r(80, 103, d) * (1 - r(135, 165, d)), Math.max(.04, landes * .9, midi * .85, corse * .8));
@@ -58,7 +60,7 @@ export class PhotoPick {
   constructor(z) { this.z = z; this.m = new Map(); this.f = 0; }
   at(mx, my, o) {
     const n = 2 ** this.z, x = (mx / WORLD + .5) * n, y = (.5 - my / WORLD) * n, X = Math.floor(x), Y = Math.floor(y), k = X + '/' + Y; let t = this.m.get(k);
-    if (!t) { if (this.m.size > 40) this.m.delete(this.m.keys().next().value); t = { d: null }; this.m.set(k, t); fetch(PHOTO(this.z, X, Y)).then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).then(i => { if (!i) return; const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(i, 0, 0, 64, 64); i.close(); t.d = q.getImageData(0, 0, 64, 64).data; }).catch(() => { }); }
+    if (!t) { if (this.m.size > 40) this.m.delete(this.m.keys().next().value); t = { d: null }; this.m.set(k, t); vue(this.z, X, Y).then(i => { if (!i) return; const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(i, 0, 0, 64, 64); i.close(); t.d = q.getImageData(0, 0, 64, 64).data; }).catch(() => { }); }
     if (!t.d) return false; const i = ((Math.floor((y - Y) * 64) * 64) + Math.floor((x - X) * 64)) * 4; o[0] = t.d[i] / 255; o[1] = t.d[i + 1] / 255; o[2] = t.d[i + 2] / 255; return true;
   }
 }

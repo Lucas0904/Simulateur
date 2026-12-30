@@ -2,6 +2,7 @@
 // Les éléments rendus ont la même forme que ceux de la BD TOPO : { L, P, G }, contours entre 0 et 1 dans la tuile de niveau 15.
 import { WORLD, scaleAt } from './geo.js';
 import { PHOTO, satellite } from './terrain.js';
+import { faite, ign } from './antilles.js';
 
 const N = 32, h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const lis = (b, n, x = 0, y = 0, w = b.width) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, x, y, w, w, 0, 0, n, n); return g.getImageData(0, 0, n, n).data; };
@@ -10,7 +11,7 @@ const lis = (b, n, x = 0, y = 0, w = b.width) => { const c = document.createElem
 const creux = P => { const v = new Uint8Array(16); for (const p of P) for (const r of p.G) for (let i = 0; i < r.length; i += 2) if (r[i] >= 0 && r[i] < 1 && r[i + 1] >= 0 && r[i + 1] < 1) v[Math.floor(r[i + 1] * 4) * 4 + Math.floor(r[i] * 4)] = 1; return v.reduce((a, b) => a + b, 0) < 8; };
 
 export async function dehors(t, P, terrain) {
-  if (!creux(P)) return [];
+  if (faite(t.x, t.y) || ign(t.z, t.x, t.y) || !creux(P)) return [];
   const r = await fetch(PHOTO(t.z, t.x, t.y)), b = r.ok ? await createImageBitmap(await r.blob()) : null, ph = b && lis(b, N); let vide = new Uint8Array(N * N).fill(1), k = N * N;
   if (ph) for (let i = 0; i < N * N; i++) if (ph[i * 4] + ph[i * 4 + 1] + ph[i * 4 + 2] < 762) { vide[i] = 0; k--; }
   if (k < 40) return [];
