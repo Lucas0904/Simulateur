@@ -67,8 +67,8 @@ export class Trajet {
   get reste() { return Math.max(0, this.L - this.s); } // mètres jusqu'au seuil, virages compris
   // altitude (ft) et vitesse sol (m/s) prévues, a : mètres depuis le départ, b : mètres avant l'arrivée
   prevu(a, b, sol) {
-    const f = this.ap.f, s = f.s, lent = s.fam === 'dr400', C = this.ap.rfl || s.cruiseAlt, h0 = sol ? f.d.alt / FT : Math.max(f.d.alt / FT, 0), hb = (this.ap.ils ? this.ap.ils.elev : 0) / FT, pm = lent ? 260 : s.fbw ? 330 : 420;
-    const h = Math.max(0, Math.min(C, h0 + a / NM * pm, Math.max(hb + Math.min(b / NM, lent ? 1e3 : 9) * 318, lent ? 0 : this.profil(b) / FT))); let v = Math.min(s.cruise, h < 10000 && !s.supersonic ? 250 : 1e3); if (b < 32 * NM) v = Math.min(v, Math.max(s.vref + 12, lerp(s.vref + 25, s.fbw || s.mmo ? 230 : s.cruise, clamp((b / NM - 9) / 20, 0, 1)))); if (sol && a < 6 * NM) v = Math.min(v, Math.max(s.vy, s.vr + 20));
+    const f = this.ap.f, s = f.s, lent = s.fam === 'dr400', C = this.ap.rfl || s.cruiseAlt, h0 = sol ? f.d.alt / FT : Math.max(f.d.alt / FT, 0), hb = (this.ap.ils ? this.ap.ils.elev : 0) / FT, pm = lent ? 260 : s.ligne ? 330 : 420;
+    const h = Math.max(0, Math.min(C, h0 + a / NM * pm, Math.max(hb + Math.min(b / NM, lent ? 1e3 : 9) * 318, lent ? 0 : this.profil(b) / FT))); let v = Math.min(s.cruise, h < 10000 && !s.supersonic ? 250 : 1e3); if (b < 32 * NM) v = Math.min(v, Math.max(s.vref + 12, lerp(s.vref + 25, s.ligne || s.mmo ? 230 : s.cruise, clamp((b / NM - 9) / 20, 0, 1)))); if (sol && a < 6 * NM) v = Math.min(v, Math.max(s.vy, s.vr + 20));
     const m = atmosphere(h * FT); return { h, v: Math.min(tasFromCas(v * KT, m), s.mCruise ? s.mCruise * m.a : 1e4) };
   }
   // repart de la position de l'avion, ou de la piste de départ tant qu'il n'a pas décollé

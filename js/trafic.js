@@ -315,7 +315,7 @@ export class Champ {
   route(ap, x, y, but) { // but : { rwy } ou { poste } ; rend les points Mercator, les noms des voies et les arrêts
     const R = this.R; const [X, Z] = R.loc(x, y), f = this.a.f, cap = f && Math.hypot(f.x - x, f.y - y) < 30 ? f.d.hdg : undefined, a = R.proche(X, Z, cap), e = f && f.s ? f.s.b / 2 : 0; let N = null, fin = [], debut = [];
     if (but.rwy) {
-      const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.fbw, T = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).sort((p, q) => p.u - q.u), pres = o => o.u < (k ? 900 : P.len * .5), entre = o => { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); };
+      const P = this.piste(but.rwy); if (!P) return null; const k = this.a.f && this.a.f.s.ligne, T = R.acces.filter(q => q.rw === P.i).map(q => ({ q, u: P.e ? P.len - q.u : q.u })).sort((p, q) => p.u - q.u), pres = o => o.u < (k ? 900 : P.len * .5), entre = o => { fin = this.aligne(P, o.u, R.X[o.q.nd], R.Z[o.q.nd]); };
       for (const o of T.filter(pres).slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i, false, e) || R.chemin(a, o.q.nd, undefined, P.i, false, e); if (N) { entre(o); break; } }
       if (!N) for (const o of T.slice(0, 5)) { N = R.chemin(a, o.q.nd, cap, P.i, true, e); if (N) { if (pres(o)) entre(o); else fin = this.remonte(P, o.u); break; } }
     }

@@ -104,7 +104,7 @@ export class Cameras {
   }
   fixed(v, c, o) {
     const f = this.app.f, s = this.c, L = f.s.L, B = f.s.b, S = this.size(); let e, a = 0, p = -.09, fov = 62;
-    if (v === 'aile') { e = new THREE.Vector3(-B * .16 - 1.2, L * .05 + 1, L * .16); if (f.s.fbw) e.multiplyScalar(1.05); a = .72; p = -.2; }
+    if (v === 'aile') { e = new THREE.Vector3(-B * .16 - 1.2, L * .05 + 1, L * .16); if (f.s.ligne) e.multiplyScalar(1.05); a = .72; p = -.2; }
     else if (v === 'derive') { e = new THREE.Vector3(0, S.top.y + L * .035 + .25, S.top.z + L * .03); p = -.2; fov = 66; }
     else { e = new THREE.Vector3(0, Math.min(...f.s.gear.map(g => g.p[1])) * .72, L * .3); p = -.03; fov = 70; }
     c.position.copy(e.applyQuaternion(f.q)).add(o); c.quaternion.copy(f.q).multiply(quat(clamp(p + s.e, -1.5, 1.5), a + s.a)); return clamp(fov / s.z, 8, 95);
