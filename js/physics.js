@@ -10,6 +10,7 @@ const _q = new Quaternion(), _qi = new Quaternion();
 const DT = 1 / 200;
 
 const E0 = s => ({ a320: .03, a350: .06 }[s.id] || .015); // débit de l'APU (kg/s)
+const bosse = (x, y) => 0.0016 * (Math.sin(x * 0.31 + y * 0.23) + Math.sin(x * 0.83 - y * 0.71 + 1.3) + 0.7 * Math.sin(x * 1.7 + y * 1.9)); // relief fin du sol (m)
 export class Flight {
   constructor(spec, world) {
     this.s = spec;
@@ -170,18 +171,22 @@ export class Flight {
     this.derive();
   }
 
+  // Turbulence de Dryden (MIL-F-8785C) : tourbillons petits et vifs près du sol, longs plus haut. Forte sous les cumulus, faible au-dessus de la couche brassée par le soleil.
+  souffle(dt, agl) {
+    const g = this.gust, W = this.gustW, V = Math.max(20, this.vel.length()), b = this.s.b, h = clamp(agl, 3, 305), n = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
+    const L = agl < 305 ? h / Math.pow(0.177 + 0.0027 * h, 1.2) : 533, Lw = Math.max(15, lerp(h, 533, smooth(305, 610, agl))), sig = this.world.turb * (agl < 900 ? lerp(1.6, 2, agl / 900) : lerp(2, 0.5, smooth(900, 3000, agl))) * (1 - 0.4 * smooth(6000, 11000, agl));
+    const kh = Math.sqrt(2 * dt * V / L), kw = Math.sqrt(2 * dt * V / Lw); g.x += -g.x * dt * V / L + sig * kh * n(); g.z += -g.z * dt * V / L + sig * kh * n(); g.y += -g.y * dt * V / Lw + sig * kw * n();
+    // tourbillons plus petits que l'avion : ils le font rouler, cabrer et lacet, d'autant plus que ses ailes sont courtes
+    const wb = Math.PI * V / (4 * b), sp = sig * clamp(Math.sqrt(agl / 60), 0.35, 1) * Math.sqrt(0.8 * Math.PI ** 2 / (8 * b)) * Math.pow(Math.PI / (4 * b), 1 / 6) / Math.cbrt(Lw), kp = Math.sqrt(2 * dt * wb); W.z += -W.z * dt * wb + sp * kp * n(); W.x += -W.x * dt * wb + sp * 0.5 * kp * n(); W.y += -W.y * dt * wb + sp * 0.5 * kp * n();
+  }
+
   sub(dt) {
     const s = this.s, d = this.d, w = this.world, I = s.I;
     this.time += dt;
     const atm = atmosphere(this.pos.y, w.dT, w.qnh);
     // --- vent et turbulence (bruit filtré, échelle liée à la hauteur)
     w.windAt(this.pos.y, _w);
-    const agl = Math.max(1, this.pos.y - d.gnd), Lt = clamp(agl, 60, 500), tau = Lt / Math.max(20, this.vel.length());
-    const sigT = w.turb * (0.6 + 1.4 * Math.exp(-agl / 700)), kk = Math.sqrt(2 * dt / tau);
-    for (const c of ['x', 'y', 'z']) {
-      this.gust[c] += -this.gust[c] * dt / tau + sigT * kk * (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
-      this.gustW[c] += -this.gustW[c] * dt * 3 + sigT * Math.sqrt(dt) * (Math.random() - 0.5) * 0.12;
-    }
+    const agl = Math.max(1, this.pos.y - d.gnd); this.souffle(dt, agl);
     _air.copy(this.vel).sub(_w).sub(this.gust); _air.y += this.gust.y * (1 - Math.min(1, Math.sqrt(agl / 60))); // le sol arrête l'air vertical : les tourbillons y sont petits et brefs
     _qi.copy(this.q).invert(); _air.applyQuaternion(_qi);
     const u = -_air.z, v = _air.x, wz = -_air.y, tas = Math.max(0.1, _air.length());
@@ -266,12 +271,14 @@ export class Flight {
       if (!lq && (this.trimFrom || (s.fbw && !onG))) { if (!s.fbw) this.trim = clamp(this.sf.e, -0.9, 0.9); this.trimFrom = false; }
       if (s.fbw && onG) { this.iq = lerp(this.iq, this.trim, dt * 0.8); this.ip *= 1 - dt * 2; }
       else if (!s.fbw) { if (!lq) this.iq = this.trim; if (!lp) this.ip = 0; }
-      const ex = Math.sign(inp.pitch) * Math.pow(Math.abs(inp.pitch), 1.3), ax = Math.sign(inp.roll) * Math.pow(Math.abs(inp.roll), 1.3);
+      // manche direct : l'effort augmente avec la vitesse. À fond, il donne au plus 3 g de mieux, au lieu de braquer toute la profondeur comme à l'atterrissage
+      const eff = s.fbw ? 1 : clamp(3 * this.mass * G * (-s.Cma) / (s.Cmde * s.CLa * Math.max(1, Q) * s.S), 0.15, onG ? 1 : lerp(1, 0.75, smooth(8, 30, d.ra || 0))), ex = eff * Math.sign(inp.pitch) * Math.pow(Math.abs(inp.pitch), 1.3), ax = Math.sign(inp.roll) * Math.pow(Math.abs(inp.roll), 1.3);
       // aide au compensateur : garde l'assiette quand le manche est au neutre
       if (this.assist && !onG && !s.fbw && d.agl > 5 && !lq) {
         if (Math.abs(inp.pitch) < 0.05) {
-          if (this.hold === null) { if (Math.abs(qq) < 0.03) this.hold = d.pitch; }
-          const qc = clamp(((this.hold === null ? d.pitch : this.hold) - d.pitch) * RAD * 0.8, -0.06, 0.06);
+          if (this.hold === null) { if (Math.abs(qq) < 0.03) { this.hold = d.pitch; this.holdV = d.cas; } }
+          const qc = clamp(((this.hold === null ? d.pitch : this.hold + (this.vitTenue ? 0 : clamp((d.cas - this.holdV) * 0.14, -5, 5))) - d.pitch) * RAD * 0.8, // stabilité en vitesse : le nez baisse quand elle tombe, remonte quand elle augmente
+            -0.06, 0.06);
           if (this.stall < 0.5) this.trim = clamp(this.trim + clamp((qc - qq) * 0.9 / Math.max(effE, 1), -0.25, 0.25) * dt * 2.2, -0.8, 0.8);
         } else this.hold = null;
       }
@@ -280,7 +287,7 @@ export class Flight {
         const pc = this.bankHold === null ? 0 : clamp((this.bankHold - d.bank) * 0.7, -5, 5) * RAD;
         this.ipM = clamp((this.ipM || 0) + 1.5 * (pc - p) / effA * dt, -0.3, 0.3); a = clamp(1.6 * (pc - p) / effA + this.ipM, -0.45, 0.45);
       } else { this.bankHold = null; a = ax + (this.assist && !onG ? this.ipM || 0 : 0); }
-      e = ex + this.trim - (this.assist ? qq * 0.7 / Math.max(1, effE) : 0);
+      e = ex + this.trim - (this.assist ? qq * 0.3 / Math.max(1, effE) : 0);
       if (lq) { e = inE(law.q); this.hold = null; this.trimFrom = true; }
       if (lp) { a = inA(law.p); this.bankHold = null; this.ipM = clamp(this.ip, -0.3, 0.3); }
     }
@@ -341,7 +348,8 @@ export class Flight {
     s.gear.forEach((gr, k) => {
       if (this.gearPos < 0.95 && !s.fixedGear) { this.comp[k] = 0; return; }
       _p.set(gr.p[0], gr.p[1], gr.p[2]).applyQuaternion(this.q);
-      const gx = this.x + _p.x / sc, gy = this.y - _p.z / sc, h = w.height(gx, gy) - (this.pos.y + _p.y);
+      const gx = this.x + _p.x / sc, gy = this.y - _p.z / sc; let h = w.height(gx, gy) - (this.pos.y + _p.y);
+      const hard = h > -0.05 ? w.surface ? w.surface(gx, gy) : 1 : 1; if (h > -0.05) h += bosse(gx, gy) * (hard ? 1 : 6); // inégalités du sol : la piste vibre un peu, l'herbe secoue
       if (h <= 0) { this.comp[k] = 0; return; }
       wheels++;
       _v.copy(this.om); _t.set(gr.p[0], gr.p[1], gr.p[2]); _v.cross(_t).applyQuaternion(this.q).add(this.vel);
@@ -354,7 +362,7 @@ export class Flight {
       const st = gr.steer ? clamp(inp.yaw, -1, 1) * gr.steer * RAD * (1 - 0.92 * smooth(4, 45, d.gs)) : 0;
       _fw.set(Math.sin(st), 0, -Math.cos(st)).applyQuaternion(this.q); _fw.addScaledVector(_n, -_fw.dot(_n)).normalize();
       _sd.crossVectors(_fw, _n);
-      const vf = _v.dot(_fw), vs = _v.dot(_sd), hard = w.surface ? w.surface(gx, gy) : 1;
+      const vf = _v.dot(_fw), vs = _v.dot(_sd);
       const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1) * (this.hyd ? this.hyd.frein : 1), 0, 1)) : 0;
       const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * (s.frein || 0.62);
       const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
@@ -381,7 +389,8 @@ export class Flight {
         _f.add(_t); _p.cross(_t).applyQuaternion(_qi); _m.add(_p);
       }
     }
-    this.gLoad = _v.copy(_f).applyQuaternion(_qi).y / (this.mass * G) + _t.set(0, 1, 0).applyQuaternion(_qi).y;
+    _v.copy(_f).applyQuaternion(_qi).multiplyScalar(1 / (this.mass * G)).add(_t.set(0, 1, 0).applyQuaternion(_qi)); this.gLoad = _v.y;
+    this.tete(dt, _v); // accélérations ressenties par le corps, en g
 
     // --- intégration
     const om = this.om, Ix = I[1], Iy = I[2], Iz = I[0], mr = this.mass / s.Imass;
@@ -401,6 +410,12 @@ export class Flight {
     _fw.set(0, 0, -1).applyQuaternion(this.q); _sd.set(1, 0, 0).applyQuaternion(this.q); _t.set(0, 1, 0).applyQuaternion(this.q);
     d.pitch = Math.asin(clamp(_fw.y, -1, 1)) * DEG; d.bank = Math.atan2(-_sd.y, _t.y) * DEG;
     d.agl = this.pos.y - d.gnd; d.gs = Math.hypot(this.vel.x, this.vel.z);
+  }
+  // Tête du pilote : posée sur un buste souple, elle part à l'opposé des accélérations et revient en oscillant une fois. Positions en mètres dans la cabine.
+  tete(dt, n) {
+    const T = this.tt || (this.tt = { x: 0, y: 0, z: 0, u: 0, v: 0, w: 0, p: 0, r: 0 }), bf = (this.stall > 0.1 ? this.stall * 0.5 : 0) + (this.onGround ? 0 : (this.spoilPos || 0) * 0.06), h = () => bf ? (Math.random() - 0.5) * 6 * bf : 0, k = 260, c = 14;
+    T.u += (-clamp(n.x, -1, 1) * 9.8 + h() - k * T.x - c * T.u) * dt; T.v += (-clamp(n.y - 1, -1.5, 2) * 9.8 + h() * 1.5 - k * T.y - c * T.v) * dt; T.w += (-clamp(n.z, -1, 1) * 9.8 - k * T.z - c * T.w) * dt; T.x += T.u * dt; T.y += T.v * dt; T.z += T.w * dt;
+    T.p += (-T.p / 0.3 - this.om.x * 0.22) * dt; T.r += (-T.r / 0.3 - this.om.z * 0.22) * dt; // le regard suit l'horizon un instant avant de suivre la cabine
   }
   crash(why) { if (!this.crashed) { this.crashed = why; this.derive(); } }
 }

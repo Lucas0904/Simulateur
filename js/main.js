@@ -135,13 +135,13 @@ class App {
   async wait(ms) { const t0 = performance.now(); while (this.pending && performance.now() - t0 < ms + 4000) { this.prog('Chargement du relief…', 30 + Math.min(65, (performance.now() - t0) / ms * 65)); await new Promise(r => setTimeout(r, 120)); }
     const t1 = performance.now(); while (!this.pending && !this.terrain.sharp() && performance.now() - t1 < 6000) { this.prog('Mise au point du paysage…', 95 + Math.min(4, (performance.now() - t1) / 1500)); await new Promise(r => setTimeout(r, 120)); } }
   suitSol() { // le relief précis arrive alors que l'avion est déjà posé (connexion lente) : l'avion suit le sol au lieu d'être enterré ou éjecté
-    const q = this.sol, f = this.f; if (!q || q[0] !== f || !f.onGround || f.crashed) return; const e = this.terrain.height(q[1], q[2]) - q[3]; if (Math.abs(e) < .12) return;
+    const q = this.sol, f = this.f; if (!q || q[0] !== f || !f.onGround && !(f.settle > 1.4) || f.crashed) return; const e = this.terrain.height(q[1], q[2]) - q[3]; if (Math.abs(e) < .12) return;
     f.pos.y += e; f.settle = Math.max(f.settle || 0, 1.5); f.derive();
   }
   settle() { // attend le relief réel avant de poser l'avion
     const p = this.pending, f = this.f; if (!p) return; this.pt0 = this.pt0 || performance.now(); const rw = this.cur.q.r, late = performance.now() - this.pt0 > 11000; if (!(this.terrain.ready(f.x, f.y) && (rw.ok || p.air)) && !late) return;
     if (late && !rw.ok) { rw.ok = true; this.flat.changed = rw; if (!this.terrain.ready(f.x, f.y)) this.ui.toast('Relief non chargé : vérifie la connexion Internet', 1); }
-    if (p.air) { f.freeze = false; const h = this.terrain.height(f.x, f.y); if (f.pos.y < h + 250) f.pos.y = h + 250; } else { f.placeOnGround(p.x, p.y, p.hdg); f.freeze = false; } this.trace.add(f, 1); if (this.arr) { const e = threshold(this.arr.t.rw, this.arr.t.end); if (this.ap.ils) this.ap.ils.elev = e.elev; } this.pending = null; this.pt0 = 0; this.last = performance.now(); f.derive();
+    if (p.air) { f.freeze = false; const h = this.terrain.height(f.x, f.y); if (f.pos.y < h + 250) f.pos.y = h + 250; } else { f.placeOnGround(p.x, p.y, p.hdg); f.freeze = false; this.sol = [f, f.x, f.y, this.terrain.height(f.x, f.y)]; } this.trace.add(f, 1); if (this.arr) { const e = threshold(this.arr.t.rw, this.arr.t.end); if (this.ap.ils) this.ap.ils.elev = e.elev; } this.pending = null; this.pt0 = 0; this.last = performance.now(); f.derive();
   }
   async fly(p, mission) {
     this.snd.start(); this.mission = mission || null; if (this.set.ctl === 'tilt') { const e = await this.ctl.enableTilt(); if (e) { this.ui.toast(e, 1); this.ctl.mode = 'stick'; } } else this.ctl.mode = 'stick'; if (!mission) { store.set('last', { ...this.plan, pn: null }); }
