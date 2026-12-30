@@ -4,6 +4,7 @@ import { readFileSync } from 'fs';
 import { Flight } from '../js/physics.js';
 import { Autopilot } from '../js/autopilot.js';
 import { PLANES } from '../js/planes.js';
+import { pose as circuits } from '../js/circuits.js'; import { readFileSync as lit } from 'node:fs'; circuits(JSON.parse(lit(new URL('../data/circuits.json', import.meta.url))));
 import { parseAirports, threshold, Flattener } from '../js/airports.js';
 import { WX } from '../js/content.js';
 import { KT, FT, NM, RAD, clamp, wrap180, between, offset } from '../js/geo.js';
