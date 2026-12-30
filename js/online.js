@@ -30,8 +30,8 @@ class Friend {
   }
   stop() { this.L = []; this.pos = null; this.show(false); if (this.tag) this.tag.hidden = true; }
   state(a, now, rel) {
-    this.dl = lerp(this.dl ?? DELAY, rel ? 480 : DELAY, .08); /* par le relais, les positions arrivent moins régulièrement : un peu plus de marge */ if (!valid(a) || !this.plane) return; const k = now - a[0], l = this.L[this.L.length - 1];
-    if (!l || k - this.off > 1500 || k - this.off < -1500 || a[0] < l[0]) { this.L = []; this.off = k; } else this.off = Math.min(k, this.off + .05); // écart d'horloge : le trajet le plus court
+    this.dl = lerp(this.dl ?? DELAY, rel > 1 ? 1500 : rel ? 480 : DELAY, .08); /* par le relais, les positions arrivent moins régulièrement : un peu plus de marge */ if (!valid(a) || !this.plane) return; const k = now - a[0], l = this.L[this.L.length - 1];
+    if (l && a[0] <= l[0] && l[0] - a[0] < 5000) return; /* déjà reçue par un autre chemin */ if (!l || k - this.off > (rel > 1 ? 4000 : 1500) || k - this.off < -1500 || a[0] < l[0]) { this.L = []; this.off = k; } else this.off = Math.min(k, this.off + .05); // écart d'horloge : le trajet le plus court
     this.L.push(a); if (this.L.length > 30) this.L.shift(); this.at = now;
   }
   // position à l'instant voulu : entre deux messages, ou prolongée un court moment
@@ -121,7 +121,7 @@ export class Online {
   leave(id) { const f = this.F.get(id); if (!f) return; this.F.delete(id); f.drop(); if (f.told) this.app.ui.toast(`${f.name} a quitté la partie`); this.redraw(); }
   hello(id, o) {
     if (!this.F.has(id)) this.join(id); const f = this.F.get(id); if (!f) return; const was = f.fly; f.hello(o); const T = m => this.app.ui.toast(m);
-    if (f.old) { if (!f.told) this.app.ui.toast("Un ami n'a pas la même version. Fermez et rouvrez l'appli tous les deux.", 1, 7000); f.told = 1; f.name = 'Ami, autre version'; } else if (!f.told) { f.told = 1; T(`${f.name} est dans la partie`); } else if (!was && f.fly && f.plane) T(`${f.name} vole en ${PLANES[f.plane].short}`);
+    if (f.old) { if (!f.told) this.app.ui.toast("Un ami n'a pas la même version. Fermez et rouvrez l'appli tous les deux.", 1, 7000); f.told = 1; f.name = 'Ami, autre version'; } else if (!f.told) { f.told = 1; this.note = ''; T(`${f.name} est dans la partie`); } else if (!was && f.fly && f.plane) T(`${f.name} vole en ${PLANES[f.plane].short}`);
     if (f.lead && f.plan && !this.lead) this.follow(f.plan); this.redraw();
   }
   follow(p) { // l'invité prend le terrain, la météo et l'heure du créateur ; il garde son avion
@@ -129,8 +129,8 @@ export class Online {
   }
   error(c) {
     if (c === 'room-full' && !this.F.size) { this.quit(); this.note = `Cette partie est complète : ${MAX} joueurs au maximum.`; this.redraw(1); }
-    else if (c === 'peer-connect-failed') { this.note = "Un ami est là, mais vos deux réseaux refusent la liaison directe. Essayez sur le même Wi-Fi, ou l'un de vous en partage de connexion."; this.app.ui.toast(this.note, 1, 9000); this.redraw(); }
-    else if (c === 'relay-failed') { this.note = 'Les relais de mise en relation ne répondent pas. Vérifie Internet, puis réessaie.'; this.redraw(); }
+    else if (c === 'peer-connect-failed') { if (!this.F.size) { this.note = 'Un ami est là. Liaison par un serveur de relais en cours…'; this.redraw(); } } // le relais prend la suite, rien à faire pour les joueurs
+    else if (c === 'relay-failed' && !this.F.size) { this.note = 'Les relais de mise en relation ne répondent pas. Vérifie Internet, puis réessaie.'; this.redraw(); }
   }
   card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', ...(P.wx === 'perso' ? { wxp: P.wxp } : {}), hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; return o; }
   tick() { if (!this.on) return; const c = this.card(), k = JSON.stringify(c); if (k !== this.last && this.st === 'ok') { this.last = k; this.net.hello(c); } if (this.app.phase !== 'fly') this.redraw(); else { this.pill(); if (this.app.ui.pk === 'ami') this.list(); } }
@@ -150,8 +150,8 @@ export class Online {
       <p class="odim">Jusqu'à ${MAX} joueurs. La partie est privée : seuls ceux qui ont le code peuvent entrer, et il n'y a pas de messagerie. Donne le code seulement à des gens que tu connais : les appareils se parlent directement, donc chacun peut connaître l'adresse Internet des autres.</p>`;
     const L = [...this.F.values()], wait = (Date.now() - this.t0) / 1000, s = p => esc(PLANES[p] ? PLANES[p].short : ''), row = (c, n, t, b = '') => `<li style="--c:${c}"><b>${esc(n)}</b><span>${t}</span>${b}</li>`;
     return `<h2>Code de la partie</h2><p class="ocode">${this.code}</p><div class="ch"><button data-o="share" class="on">Envoyer le lien</button><button data-o="copy">Copier le code</button></div>${note}
-      <h2>Joueurs</h2><ul class="oli">${row('#ff5a3c', (this.me || 'Moi') + ' (toi)', s(this.app.plan.plane))}${L.map(f => row(f.col, f.name, f.plane ? s(f.plane) + (f.fly ? ', en vol' : ', au salon') : '', f.fly && !this.air(f) ? '' : f.fly ? `<button data-o="near" data-id="${esc(f.id)}">Le rejoindre en vol</button>` : '')).join('')}</ul>
-      ${L.length ? '' : `<p class="odim">${this.st === 'connecte' || wait < 3 ? 'Connexion…' : this.lead ? 'En attente de tes amis. Envoie-leur le lien ou le code.' : wait < 25 ? 'Recherche de la partie…' : "Personne pour l'instant. Vérifie le code, et que ton ami garde la partie ouverte."}</p>`}
+      <h2>Joueurs</h2><ul class="oli">${row('#ff5a3c', (this.me || 'Moi') + ' (toi)', s(this.app.plan.plane))}${L.map(f => row(f.col, f.name, f.plane ? s(f.plane) + (f.fly ? ', en vol' : ', au salon') + ', ' + this.net.etat(f.id) : '', f.fly && !this.air(f) ? '' : f.fly ? `<button data-o="near" data-id="${esc(f.id)}">Le rejoindre en vol</button>` : '')).join('')}</ul>
+      ${L.length ? '' : `<p class="odim">${this.st === 'connecte' || wait < 3 ? 'Connexion…' : this.net.R && !this.net.R.ok && wait > 12 ? "Aucun serveur de mise en relation ne répond : vérifie Internet." : this.lead ? 'En attente de tes amis. Envoie-leur le lien ou le code.' : wait < 25 ? 'Recherche de la partie…' : "Personne pour l'instant. Vérifie le code, et que ton ami garde la partie ouverte."}</p>`}
       <p class="odim">${this.lead ? 'Règle le terrain, la météo et l’heure dans « Vol libre » : tes amis auront les mêmes.' : 'Le terrain, la météo et l’heure suivent ceux du créateur. Choisis ton avion dans « Vol libre ».'}</p><button class="obig" data-o="go">Voler</button><button class="oquit" data-o="quit">Quitter la partie</button>`;
   }
   redraw(all) { this.pill(); const e = $('onl'); if (!e || $('home').hidden) return; if (!all && !this.on) return; const h = this.body(); if (h !== this.h || all) { this.h = h; e.innerHTML = h; } }

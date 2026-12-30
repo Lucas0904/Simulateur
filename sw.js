@@ -5,7 +5,7 @@ APP.push('nav.css', 'data/nav.json', 'js/nav.js', 'js/trajet.js', 'js/plan-ui.js
 APP.push('js/pannes.js', 'js/pannes-ui.js'); // pannes et procédures
 APP.push('js/plafonnier.js', 'js/fms.js', 'js/fms-ui.js', 'js/systemes.js', 'js/systemes-ui.js'); // circuits de bord
 APP.push('js/alarmes.js', 'js/ecoute.js'); // sons
-APP.push('js/flotte.js', 'js/ami-modele.js', 'js/relais.js'); // tous les avions du trafic
+APP.push('js/flotte.js', 'js/ami-modele.js', 'js/relais.js', 'vendor/schnorr.min.js'); // tous les avions du trafic
 APP.push('acces.css', 'admin.html', 'js/acces.js', 'js/acces-api.js', 'js/acces-config.js', 'js/admin.js'); // codes d'accès
 APP.push('data/degagements.json', 'js/aide.js', 'atc.css', 'data/frequences.json', 'js/atc.js', 'js/atc-donnees.js', 'js/atc-phrases.js', 'js/atc-ui.js');
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(APP.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => { })))).then(() => self.skipWaiting())));
