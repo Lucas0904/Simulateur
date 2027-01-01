@@ -11,6 +11,7 @@ import { PANNEAUX, Plafonnier } from './plafonnier.js';
 import { manettes } from './manettes.js';
 import { moteurAtr } from './ecrans-atr.js';
 import { cabineAtr } from './cabine-atr.js';
+import { Lots } from './lots.js';
 
 const lcd = v => Object.assign((c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }, { cle: S => [S.f && S.f.sys ? S.f.sys.niv + '/' + (S.f.sys.ecr > 0) + '/' + (S.f.sys.ecr < 22) : '', ...v(S)].join() }); // fenêtres du FCU
 const a350ND = I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot);
@@ -104,7 +105,12 @@ export class FGAircraft {
     if (PANNEAUX[spec.id]) { this.plaf = new Plafonnier(spec.id); this.body.add(this.plaf.root); this.inn.push(this.plaf.root); if (spec.id === 'a350') for (const o of this.inn) if (/^Cube\.002,/.test(o.name) && o.material && !o.material.map) o.material.color.set(0x59626b); }
     this.ab = (this.d.ab || []).map(p => { // flammes de postcombustion : cœur clair et enveloppe orangée
       const g = new THREE.Group(); for (const [r, l, c, o] of [[.3, 4.2, 0xff6a20, .28], [.21, 2.8, 0xffb070, .32], [.12, 1.7, 0xcfe0ff, .4]]) { const q = new THREE.CylinderGeometry(.05, r, l, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), z = q.attributes.position; q.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: z.count * 3 }, (_, i) => (1 - z.getZ(i / 3 | 0) / l) ** 1.6), 3)); const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); g.add(m); } g.position.set(...p); g.visible = false; this.root.add(g); return g; });
+    if (!D.ami) this.reunir();
     const T = glow(), Q = this.d.lights; this.L = {}; const C = { r: 0xff2a1a, g: 0x1cff5a, w: 0xffffff }; for (const n in Q) if (n !== 'k') this.L[n] = Q[n].map(p => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, color: C[p[3]] || 0xfff4dc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p[0], p[1], p[2]); m.scale.setScalar((n === 'land' ? .7 : n === 'strobe' ? .9 : .35) * Q.k); this.root.add(m); return m; });
+  }
+  reunir() { // petites pièces opaques dessinées en lots (js/lots.js), sauf celles dont l'image défile
+    const non = new Set(this.props || []), mob = new Set(), lie = new Set(this.em.map(e => e.m)); for (const g of this.dyn.values()) for (const o of g.list) g.ops.some(q => /^tex/.test(q.t)) ? non.add(o) : mob.add(o); for (const o of this.inn) if (/^warning\d+\.on$/.test(o.name)) { o.userData.base.premultiply(new THREE.Matrix4().makeTranslation(0, 0, .0032)); o.matrix.copy(o.userData.base); } /* voyants allumés : à fleur de leur plaque, ils clignotaient avec elle */ this.inn.forEach(o => { o.userData.groupe = 1; }); this.out.forEach((o, i) => { o.userData.groupe = 2; if (this.d.masque) non.add(o); });
+    this.lotsC = new Lots(this.body, [...this.out, ...this.inn].filter(o => o.isMesh && o.userData.base && !non.has(o)), o => mob.has(o), o => lie.has(o.material), this.uRE);
   }
   screen(o, draw, w = 512, h = 512) { // écran de bord : l'image d'origine laisse la place à un dessin vivant
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; o.material = dalle(t, { side: o.material.side }); o.castShadow = o.receiveShadow = false; this.scr.push({ cv, c: cv.getContext('2d'), t, draw, m: o });
@@ -124,6 +130,7 @@ export class FGAircraft {
       for (const m of g.list) { m.visible = vis; if (vis) { m.matrix.multiplyMatrices(M, m.userData.base); m.matrixWorldNeedsUpdate = true; if (tm && m.userData.map) m.userData.map.matrix.copy(tm); } }
     }
     for (const { m, e } of this.em) { const k = e.q && !test(e.q, P) ? 0 : +(P[e.p] ?? 0); m.emissive.setRGB(...e.e).multiplyScalar(Math.min(1.2, k)); if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.needsUpdate = true; } }
+    if (this.lotsC) this.lotsC.pose();
     if (this.uRE) this.uRE.value.w = night; this.flous.forEach((m, i) => { const r = P[`engines/engine[${i}]/thruster/prop_rpm`] || 0; m.visible = r > 450 && !this.isIn; m.material.opacity = clamp((r - 300) / 500, 0, 1) * .36; });
     if (this.props) { const r = P['engines/engine[0]/rpm'] || 0; for (const m of this.props) if (/running/.test(m.name)) { m.material.opacity = this.isIn ? .13 : .42; m.material.depthWrite = false; } else if (!/cone/.test(m.name)) m.visible = r < 500; } // le cône tourne avec l'hélice et reste visible
     for (const m of this.L.nav) m.material.opacity = lerp(.15, 1, night); for (const m of this.L.land) m.material.opacity = night; const fl = (t % 1.1) < .06 || (t % 1.1) > .16 && (t % 1.1) < .2 ? 1 : 0; for (const m of this.L.strobe || []) m.material.opacity = fl * (f.onGround ? 0 : 1); for (const m of this.L.beacon || []) m.material.opacity = (t % 1) < .12 && !(f.sys && (!f.sys.sw.balise || !f.sys.niv)) ? 1 : 0;
@@ -138,7 +145,7 @@ export class FGAircraft {
     this.plein = o.geometry.index; const P = o.geometry.attributes.position, I = this.plein.array, v = new THREE.Vector3(), s = this.d.scale || 1, O = this.d.off, d = new Uint8Array(P.count), k = []; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.userData.base).multiplyScalar(s); d[i] = this.d.creux(v.x + O[0], v.y + O[1], v.z + O[2]) ? 1 : 0; }
     for (let i = 0; i < I.length; i += 3) if (!(d[I[i]] && d[I[i + 1]] && d[I[i + 2]])) k.push(I[i], I[i + 1], I[i + 2]); return new THREE.BufferAttribute(new I.constructor(k), 1);
   }
-  inside(v) { if (this.isIn === v) return; this.isIn = v; if (this.d.masque) this.out.forEach((o, i) => { if (this.d.masque(i)) o.visible = !v; else if (this.glass.includes(o)) { o.material.side = v ? THREE.BackSide : THREE.FrontSide; o.material.opacity = v ? .05 : this.d.glassO; } else if (i === 11) o.geometry.setIndex(v ? this.vide || (this.vide = this.evide(o)) : (this.plein = this.plein || o.geometry.index)); }); if (this.d.noOut) { for (const o of this.inn) o.visible = v; for (const o of this.out) o.visible = !v; } for (const l of Object.values(this.L)) for (const m of l) m.visible = !v; }
+  inside(v) { if (this.isIn === v) return; this.isIn = v; if (this.d.masque) this.out.forEach((o, i) => { if (this.d.masque(i)) o.visible = !v; else if (this.glass.includes(o)) { o.material.side = v ? THREE.BackSide : THREE.FrontSide; o.material.opacity = v ? .05 : this.d.glassO; } else if (i === 11) o.geometry.setIndex(v ? this.vide || (this.vide = this.evide(o)) : (this.plein = this.plein || o.geometry.index)); }); if (this.d.noOut) { for (const o of this.inn) o.visible = v; for (const o of this.out) o.visible = !v; } for (const l of Object.values(this.L)) for (const m of l) m.visible = !v; if (this.lotsC) this.lotsC.pose(); }
 }
 // Les positions quantifiées imposent une échelle non uniforme : les normales, déjà bonnes, ne doivent pas la subir.
 // k = 1 : gravures blanches rétroéclairées la nuit, et faible éclairage d'ambiance ; k = 2 : ambiance seule
@@ -146,10 +153,13 @@ function fixNormals(m, sz, k = 0, uRE = null) {
   const s = new THREE.Vector3(...sz);
   m.onBeforeCompile = q => {
     q.uniforms.uSz = { value: s }; q.vertexShader = 'uniform vec3 uSz;\n' + q.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal * uSz;');
+    lueur(q, k, uRE);
+  };
+  m.userData.k = k; m.customProgramCacheKey = () => 'fg' + k;
+}
+function lueur(q, k, uRE) {
     if (k) { q.uniforms.uRE = uRE; q.fragmentShader = 'uniform vec4 uRE;\n' + q.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * uRE.rgb * uRE.w * (.05${k === 1 ? ' + .5 * smoothstep(.46, .8, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))' : ''});`); }
-  };
-  m.customProgramCacheKey = () => 'fg' + k;
 }
 let DI = null; const disque = () => { if (DI) return DI; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 127); for (const [a, k] of [[0, 'rgba(26,28,30,.9)'], [.2, 'rgba(30,32,34,.55)'], [.85, 'rgba(34,36,38,.34)'], [.9, 'rgba(34,36,38,.34)'], [.915, 'rgba(230,190,40,.5)'], [.985, 'rgba(230,190,40,.4)'], [1, 'rgba(230,190,40,0)']]) g.addColorStop(a, k); x.fillStyle = g; x.fillRect(0, 0, 256, 256); DI = new THREE.CanvasTexture(c); DI.colorSpace = THREE.SRGBColorSpace; return DI; };
 const glow = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.2, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };

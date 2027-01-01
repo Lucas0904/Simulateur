@@ -4,7 +4,7 @@ import { souffle } from './buildings.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, clamp, lerp, smooth, wrap180, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
-import { lotDedans } from './champ.js';
+import { lotDedans, envoie } from './champ.js';
 import { LV, LF } from './airports.js';
 import { D, TAILLE } from './trafic.js';
 import { Peinture } from './peinture.js';
@@ -59,7 +59,7 @@ class Lot { // un même modèle répété : au loin avec les autres avions, ou d
   }
   raz() { this.n = 0; this.k = 0; }
   put(M, vis = true, omb = true) { if (!this.prox && !lotDedans(this.esc.a, this.m.geometry, M, this.esc.g.position.x, this.esc.g.position.z)) return; if (vis && this.n < this.max) this.m.setMatrixAt(this.n++, M); if (omb && this.o && this.k < this.max) this.o.setMatrixAt(this.k++, M); }
-  fin() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) this.m.instanceMatrix.needsUpdate = true; if (this.o) { this.o.count = this.k; this.o.visible = this.k > 0; if (this.k) this.o.instanceMatrix.needsUpdate = true; } }
+  fin() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) envoie(this.m); if (this.o) { this.o.count = this.k; this.o.visible = this.k > 0; if (this.k) envoie(this.o); } }
 }
 
 export class Escale {
@@ -87,8 +87,8 @@ export class Escale {
   }
   // --- le relief se précise en arrivant : hauteurs revues par petits paquets
   hauteurs() {
-    const T = this.a.terrain, R = this.R; if (this.bal) { const p = this.bal.geometry.attributes.position, n = p.count; for (let k = 0; k < 160; k++) { const i = this.ib = (this.ib + 1) % n, [x, y] = R.merc(p.array[i * 3], p.array[i * 3 + 2]); p.array[i * 3 + 1] = T.height(x, y) + this.h0[i]; } if (this.a.fr % 12 === 0) p.needsUpdate = true; }
-    if (this.pan && this.py.length) { const p = this.pan.geometry.attributes.position; for (let k = 0; k < 12; k++) { const [n, X, Z, fin] = this.py[this.ip = (this.ip + 1) % this.py.length], h = T.height(...R.merc(X, Z)); for (let j = n; j < fin; j++) p.array[j * 3 + 1] = h + this.pb[j]; } if (this.a.fr % 12 === 0) p.needsUpdate = true; }
+    const T = this.a.terrain, R = this.R; if (this.bal) { const p = this.bal.geometry.attributes.position, n = p.count; for (let k = 0; k < 160; k++) { const i = this.ib = (this.ib + 1) % n, [x, y] = R.merc(p.array[i * 3], p.array[i * 3 + 2]), h = T.height(x, y) + this.h0[i]; if (Math.abs(h - p.array[i * 3 + 1]) > .01) { p.array[i * 3 + 1] = h; this.neufB = 1; } } if (this.neufB && this.a.fr % 12 === 0) { this.neufB = 0; p.needsUpdate = true; } }
+    if (this.pan && this.py.length) { const p = this.pan.geometry.attributes.position; for (let k = 0; k < 12; k++) { const [n, X, Z, fin] = this.py[this.ip = (this.ip + 1) % this.py.length], h = T.height(...R.merc(X, Z)); if (Math.abs(h + this.pb[n] - p.array[n * 3 + 1]) > .01) { this.neufP = 1; for (let j = n; j < fin; j++) p.array[j * 3 + 1] = h + this.pb[j]; } } if (this.neufP && this.a.fr % 12 === 0) { this.neufP = 0; p.needsUpdate = true; } }
   }
   // --- passerelle : du mur le plus proche devant l'avion jusqu'à la porte avant gauche
   cherche(p) {

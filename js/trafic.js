@@ -5,7 +5,7 @@ import { Partage } from './trafic-ami.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { PLANES, proche } from './planes.js';
 import { brumer } from './brume.js';
-import { dedans } from './champ.js';
+import { dedans, envoie } from './champ.js';
 import { souffle } from './buildings.js';
 import { SHADE, SHADEF } from './scenery.js';
 import { Flotte, LIGNES, seuil } from './flotte.js';
@@ -439,7 +439,7 @@ export class Trafic {
       for (const a of L) { const o = this.meshes.get(a.type); if (!o || !dedans(app, a.wx, a.alt, a.wz, Math.max(D[a.type].b, D[a.type].L) * .8 + 10 + a.dc * .02)) continue; const b = D[a.type].b, l = a.dc < b * 5 * leg ? 0 : a.dc < b * 13 * leg ? 1 : a.dc < b * 38 * leg ? 2 : 3; E.set(a.pitch * RAD, -a.hdg * RAD, -a.bank * RAD); Q.setFromEuler(E); P.set(a.wx, a.alt - ((a.wx - c.x) ** 2 + (a.wz - c.z) ** 2) * app.terrain.uni.uCurve.value, a.wz); M.compose(P, Q, S); const add = m => { if (m.n < 96) m.setMatrixAt(m.n++, M); }; add(o.liv[a.liv][l]); if (a.train > .5 && o.train && l < 3) add(o.train[l ? 1 : 0]); if (a.haut < 60 && a.dc < 3000 && !/arrivee|finale|depart|route/.test(a.phase)) { P.y = a.alt; M.compose(P, Q, S); add(l < 2 ? o.ombre : o.ombre2); } }
       if (app.phase === 'fly' && !app.over) for (const a of L) if (a.dc < 260) this.choc(a, D[a.type]);
     }
-    for (const o of this.meshes.values()) if (o) { const all = [...Object.values(o.liv).flat(), ...(o.train || []), o.ombre, o.ombre2]; for (const m of all) { m.count = m.n || 0; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; } }
+    for (const o of this.meshes.values()) if (o) { const all = [...Object.values(o.liv).flat(), ...(o.train || []), o.ombre, o.ombre2]; for (const m of all) { m.count = m.n || 0; m.visible = m.count > 0; if (m.count) envoie(m); } }
   }
   choc(a, d) { // collision entre avions ; fant : celui qui a dû passer à travers le joueur arrêté trop longtemps ne compte plus, jusqu'à ce qu'il se soit éloigné
     const f = this.a.f, s = f.s; if (f.crashed || f.freeze || f.time < 3 || this.a.paused || Math.abs(f.pos.y - a.alt) > 7) return;

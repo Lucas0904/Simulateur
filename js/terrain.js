@@ -6,6 +6,7 @@ import { WORLD, clamp, smooth, scaleAt } from './geo.js';
 import { zone, ign, relief as reliefA, seule, fond, image, morceau } from './antilles.js';
 
 const HMAX = 13, HMIN = 6, N = 32;
+let ecran; const charge = () => { ecran = ecran || typeof document !== 'undefined' && document.getElementById('load'); return ecran && !ecran.classList.contains('off'); }; // derrière l'écran de chargement
 const HURL = (z, x, y) => reliefA(z, x, y) || `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 export const PHOTO = (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`;
 // Photo en image : celle de l'IGN, ou le morceau d'une tuile préparée pour les îles des Antilles qu'il ne couvre pas
@@ -313,6 +314,7 @@ export class Terrain {
     let s = W * W; const edge = (f, flip) => { for (let i = 0; i < N; i++) { const a = f(i), b = f(i + 1), c = s + i, d = s + i + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } s += W; };
     edge(i => i, true); edge(i => N * W + i, false); edge(i => i * W, false); edge(i => i * W + N, true);
     this.index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+    this.idx = [this.index, 2, 4, 8].map(p => { if (typeof p !== 'number') return p; const L = [], q = (a, b, c, d) => L.push(a, c, b, b, c, d); for (let j = 0; j < N; j += p) for (let i = 0; i < N; i += p) q(j * W + i, j * W + i + p, (j + p) * W + i, (j + p) * W + i + p); [[i => i, 1], [i => N * W + i, 0], [i => i * W, 0], [i => i * W + N, 1]].forEach(([f, inv], k) => { const s = W * W + k * W; for (let i = 0; i < N; i += p) { const a = f(i), b = f(i + p), c = s + i, d = s + i + p; inv ? L.push(a, b, c, b, d, c) : L.push(a, c, b, b, c, d); } }); return new THREE.BufferAttribute(new Uint16Array(L), 1); }); // mêmes sommets, mailles 2, 4 et 8 fois plus larges : pour les tuiles plates ou lointaines
     const uv = new Float32Array((W * W + 4 * W) * 2); let k = 0;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { uv[k++] = i / N; uv[k++] = j / N; }
     for (const f of [i => [i / N, 0], i => [i / N, 1], i => [0, i / N], i => [1, i / N]]) for (let i = 0; i < W; i++) { const u = f(i); uv[k++] = u[0]; uv[k++] = u[1]; }
@@ -378,6 +380,8 @@ export class Terrain {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const q = (j + 1) * (W + 2) + i + 1, a = E[q - 1] - E[q + 1], b = E[q - W - 2] - E[q + W + 2], l = Math.hypot(a, b, 2 * cell), k = (j * W + i) * 3; nr[k] = a / l; nr[k + 1] = 2 * cell / l; nr[k + 2] = b / l; }
     let s = W * W; const sk = cell * 1.5 + 4;
     for (const f of [i => i, i => N * W + i, i => i * W, i => i * W + N]) { for (let i = 0; i < W; i++) { const a = f(i), b = s + i; for (let c = 0; c < 3; c++) { pos[b * 3 + c] = pos[a * 3 + c]; nr[b * 3 + c] = nr[a * 3 + c]; } pos[b * 3 + 1] -= sk; raw[b] = raw[a]; } s += W; }
+    n.er = null; if (mn > 5.4) { const er = [0, 0, 0, 0], en = [0, 0, 0, 0]; // écart de hauteur (mètres) et de pente si l'on saute des sommets ; jamais au bord de l'eau
+      for (let l = 1; l < 4; l++) { const p = 1 << l; let m = er[l - 1], e = en[l - 1]; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const a = i % p, b = j % p; if (!a && !b) continue; const x = i - a, y = j - b, A = y * W + x, B = a ? A + p : A, C = b ? A + p * W : A, D = C + B - A, u = a / p, v = b / p, k = j * W + i, d = (T, c) => Math.abs((T[A * 3 + c] * (1 - u) + T[B * 3 + c] * u) * (1 - v) + (T[C * 3 + c] * (1 - u) + T[D * 3 + c] * u) * v - T[k * 3 + c]); m = Math.max(m, d(pos, 1)); e = Math.max(e, d(nr, 0), d(nr, 2)); } er[l] = m; en[l] = e; } n.er = er; n.en = en; }
     n.pos = pos; n.nr = nr; n.raw = raw; n.hz = t.z; n.mn = mn - sk; n.mx = mx; n.eau = mn < 5.4; n.dirty = false; n.rug = n.z > 8 && n.z < 15 && mx - mn > S * sc * .06 && !(aire && n.z > 11);
     if (!n.mesh) {
       const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('uv', this.uv);
@@ -438,21 +442,22 @@ export class Terrain {
     this.uni.uOff.value.set((mx * sc) % 50000, (-my * sc) % 50000);
     for (const n of this.nodes.values()) if (n.mesh) n.mesh.visible = false;
     { const q = this.uni.uSais.value; this.chg = 0; this.glob = (this.uni.uNight.value > .005 ? 8 : 0) | (q.x + q.y + q.z > .005 ? 16 : 0); }
-    let budget = 5, fin = 2; const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0; const hz0 = 4400 * Math.sqrt(Math.max(3, camAlt));
+    let budget = 5, fin = 2; const t0 = performance.now(), reste = () => budget > 0 && (budget === 5 || performance.now() - t0 < 4 || charge()); /* en vol, pas plus de quelques millisecondes de maillage par image */ const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0; const hz0 = 4400 * Math.sqrt(Math.max(3, camAlt));
+    const q = this.quality, im = this.app ? this.app.set.image : 1, tol = (im < 0 ? 1.3 : q > .9 ? .5 : .8) * 2 * Math.tan(cam.fov * Math.PI / 360) / (this.app ? this.app.img.ph : 800), tn = im < 0 ? .07 : q > .9 ? .025 : .04; // écart permis : moins d'un pixel
     const visit = n => {
       n.used = F; const s = n.S * sc, X = (n.x * n.S - WORLD / 2 - mx) * sc, Z = -(WORLD / 2 - n.y * n.S - my) * sc;
       const dx = Math.max(X - cx, 0, cx - X - s), dz = Math.max(Z - cz, 0, cz - Z - s), dy = Math.max(0, camAlt - (n.mx || 0));
       const d = n.dist = Math.hypot(dx, dz, dy);
       const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = d < hz0 + 4400 * Math.sqrt(Math.max(30, n.mx || 5000)) + 3000 && this.frustum.intersectsBox(box); // au-delà : sous l'horizon
-      if (!n.mesh || n.dirty) { if (budget > 0 || !n.mesh && n.z < 9) { if (this.build(n)) budget--; } }
+      if (!n.mesh || n.dirty) { if (!n.mesh && n.z < 9 || reste()) { if (this.build(n)) budget--; } }
       if (!n.mesh) return false;
       if (d < s * this.detail * (d > 5e4 ? 1 - .5 * smooth(5e4, 1.4e5, d) : 1) * (n.vis ? 1 : .45) * (n.z < 13 && n.mesh ? 1 + .9 * smooth(400, 1500, n.mx - n.mn) : n.z === 13 && this.quality > .7 && n.mesh ? 1 + .8 * smooth(300, 900, n.mx - n.mn) : 1) && n.z < this.maxZ) {
         const ch = []; let ok = true;
-        for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (budget > 0 && this.build(c)) budget--; else ok = false; } }
+        for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (reste() && this.build(c)) budget--; else ok = false; } }
         if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
       }
-      this.image(n); if (n.rug && !n.rel && n.vis && fin > 0 && this.relief(n)) fin--;
-      if (n.vis) { const m = n.mesh; m.visible = true; m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; this.version(n, d, sc); }
+      this.image(n); if (n.rug && !n.rel && n.vis && fin > 0 && (fin > 1 || performance.now() - t0 < 4 || charge()) && this.relief(n)) fin--;
+      if (n.vis) { const m = n.mesh; m.visible = true; { let l = n.er ? 3 : 0; while (l && (n.er[l] > d * tol || n.en[l] > (n.rel && n.rel !== this.blank ? .3 : tn))) l--; if (n.ml !== l) { n.ml = l; m.geometry.setIndex(this.idx[l]); } } m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; this.version(n, d, sc); }
       return true;
     };
     const z0 = 7, cxT = Math.floor(tx(z0, mx)), cyT = Math.floor(ty(z0, my));
