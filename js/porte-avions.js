@@ -33,7 +33,7 @@ function navire(uni) { // l'avant vers -z, tribord vers +x
 export class PorteAvions {
   constructor(app) { this.a = app; this.g = navire(app.terrain.uni); this.g.visible = false; app.world.add(this.g); }
   pose(J, s) { const a = this.a, f = a.f; [this.la, this.lo, this.cap] = J.navire; this.x = lonToX(this.lo); this.y = latToY(this.la); this.sc = scaleAt(this.y); this.sh = Math.sin(this.cap * RAD); this.ch = Math.cos(this.cap * RAD); this.axe = this.cap - 8.5; s.ph = J.cata ? 'cata' : 'loin'; s.bolt = 0; a.ap.ils = null; a.arr = null;
-    if (J.cata) { const [X, Y] = this.monde(...CATA); f.placeOnGround(X, Y, this.cap); f.freeze = true; a.pending = { air: 1, pont: 1 }; a.ap.alt = 2000; } else { const d = 6800, [X, Y] = this.fin0(), [x, y] = offset(X, Y, this.axe + 180, d); f.placeInAir(x, y, PONT + 1.8 + d * Math.tan(PENTE * RAD), this.axe, 138, -1.5, 1, 1); a.ap.alt = Math.round(f.pos.y / FT / 100) * 100; } a.ap.hdg = Math.round(this.axe); a.ap.spd = 130;
+    if (J.cata) { const [X, Y] = this.monde(...CATA); f.placeOnGround(X, Y, this.cap); f.freeze = true; a.pending = { air: 1, pont: 1 }; a.ap.alt = 2000; } else { const d = 6800, [X, Y] = this.fin0(), [x, y] = offset(X, Y, this.axe + 180, d); f.placeInAir(x, y, PONT + 1.8 + d * Math.tan(PENTE * RAD), this.axe, 138, -1.5, 1, 1); a.ap.alt = Math.round(f.pos.y / FT / 100) * 100; } a.ap.hdg = Math.round(this.axe); a.ap.spd = 135;
   }
   cale() { const [X, Y] = this.monde(...CATA); this.a.f.placeOnGround(X, Y, this.cap); this.a.f.park = true; }
   monde(u, v) { return [this.x + (u * this.sh + v * this.ch) / this.sc, this.y + (u * this.ch - v * this.sh) / this.sc]; }
@@ -44,18 +44,18 @@ export class PorteAvions {
   ecart() { const f = this.a.f, [s, l] = this.oblique(f.x, f.y), d = VISE - s; return { d, l, s, p: d > 30 ? Math.atan2(f.pos.y - 1.75 - PONT, d) / RAD - PENTE : 0, az: d > 30 ? Math.atan2(l, d) / RAD : 0, c: wrap180(f.d.hdg - this.axe) }; }
   agit(E) { const a = this.a, f = a.f, s = E.s; if (s.ph !== 'cata' || s.cv !== undefined) return; if (a.thr < .85) return a.ui.toast('Mets plein gaz d\'abord, puis catapulte', 1); f.park = false; s.cv = 0; a.snd.thud(.6); }
   pas(E, dt) {
-    const a = this.a, f = a.f, s = E.s, e = this.ecart(), sur = this.haut(f.x, f.y) !== null;
+    const a = this.a, f = a.f, s = E.s, e = this.ecart(), sur = this.haut(f.x, f.y) !== null; f.pont = sur;
     if (f.crashed) { if (!s.cr) { s.cr = 1; if (f.pos.y < 17 && Math.hypot(e.s - 90, e.l) < 170) f.crashed = 'Tu as heurté l\'arrière du porte-avions, sous le pont'; else if (/sol/.test(f.crashed) && !sur) f.crashed = 'L\'avion est tombé à la mer'; } return; }
     if (s.ph === 'cata') { if (s.cv === undefined) return; const g = 33; s.cv += g * dt; f.vel.x = this.sh * s.cv; f.vel.z = -this.ch * s.cv; const u = this.uv(f.x, f.y)[0]; if (u - CATA[0] > 74) { s.ph = 'tour'; s.rate = 1; s.aide = 3; a.snd.thud(.3); a.ui.toast('Catapulté ! Rentre le train, fais le tour et reviens derrière le navire', 0, 7000); } return; }
     if (s.aide > 0) { s.aide -= dt; f.vel.y = Math.max(f.vel.y, 4); } // la catapulte laisse l'avion en légère montée, le temps de prendre le manche
     if (f.onGround && !sur && Math.abs(f.pos.y) < 8) return f.crash('L\'avion est tombé à la mer');
-    if (s.brin) { const v = Math.hypot(f.vel.x, f.vel.z), w = Math.max(0, v - s.dec * dt), k = v > .01 ? w / v : 0; f.vel.x *= k; f.vel.z *= k; if (w < .3) { f.vel.x = f.vel.z = 0; a.thr = 0; f.park = true; s.att = (s.att || 0) + dt; if (s.att > 1.6) this.bilan(E); } return; }
+    if (s.brin) { a.thr = 0; const v = Math.hypot(f.vel.x, f.vel.z), w = Math.max(0, v - s.dec * dt), k = v > .01 ? w / v : 0; f.vel.x *= k; f.vel.z *= k; if (w < .3) { f.vel.x = f.vel.z = 0; a.thr = 0; f.park = true; s.att = (s.att || 0) + dt; if (s.att > 1.6) this.bilan(E); } return; }
     if (f.onGround && sur) {
       if (s.av === undefined || !s.gaz) { s.gaz = 1; a.ap.athr = false; a.thr = 1; } // au toucher : plein gaz, au cas où aucun brin ne serait pris
       const c = e.s - 5.5; if (s.av !== undefined && f.gear) BRINS.forEach((b, i) => { if (!s.brin && s.av < b && c >= b && Math.abs(e.l) < 14) { const v = f.d.gs; s.brin = i + 1; s.dec = v * v / (2 * 78); s.lat = Math.abs(e.l); s.sink = f.touch ? f.touch.sink : 0; a.snd.thud(1); a.ui.toast(`Brin ${i + 1} accroché !`); } }); s.av = c; if (!s.brin && c > BRINS[2] + 3 && !s.rate) { s.rate = 1; s.bolt++; a.ui.toast('Aucun brin ! Plein gaz, redécolle et refais un tour', 1, 5000); }
     } else { s.av = f.onGround ? undefined : e.s - 5.5; if (e.d > 1200) s.rate = 0; }
     if (!f.onGround && e.d > 300) s.gaz = 0;
-    if (s.ph === 'finale' && f.gear && !s.auto && e.d < 6900 && e.d > 400) { s.auto = 1; a.ap.athr = true; a.ap.spd = 132; if (s.t > 5) a.ui.toast('Automanette enclenchée : 132 kt'); } if (e.d > 7500 || e.d < -500) s.auto = 0; // comme sur le vrai, la poussée tient l'incidence pendant l'approche
+    if (s.ph === 'finale' && f.gear && !s.auto && e.d < 6900 && e.d > 400) { s.auto = 1; a.ap.athr = true; a.ap.spd = 135; if (s.t > 5) a.ui.toast('Automanette enclenchée : 135 kt'); } if (e.d > 7500 || e.d < -500) s.auto = 0; // comme sur le vrai, la poussée tient l'incidence pendant l'approche
     s.ph = !f.onGround && e.d > 0 && e.d < 9000 && Math.abs(e.az) < 14 && Math.abs(e.c) < 50 ? 'finale' : 'loin';
   }
   bilan(E) { const s = E.s, fpm = s.sink / FT * 60; E.fin(100 - Math.abs(s.brin - 2) * 9 - Math.max(0, s.lat - 1.5) * 4 - Math.max(0, fpm - 850) * .05 - s.bolt * 15, s.brin === 2 ? 'Appontage parfait' : 'Appontage réussi', [['Brin accroché', `${s.brin} sur 3`], ['Écart à l\'axe', s.lat.toFixed(1).replace('.', ',') + ' m'], ['Vitesse verticale au toucher', Math.round(fpm) + ' ft/min'], ['Passages sans brin', s.bolt]]); }

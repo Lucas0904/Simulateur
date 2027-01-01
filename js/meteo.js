@@ -1,6 +1,7 @@
 // Météo détaillée : description, réglages à l'écran, et tout ce qui change avec le temps (rafales, cisaillement, éclairs, givre, transitions).
 import * as THREE from '../vendor/three.module.min.js';
 import { WX } from './content.js';
+import { ventA } from './meteo-reelle.js';
 import { RAD, KT, FT, clamp, lerp, smooth, wrap180, scaleAt, offset } from './geo.js';
 
 const nf = n => Math.round(n).toLocaleString('fr-FR'), log = (a, b) => ({ to: v => Math.log(v / a) / Math.log(b / a) * 100, from: p => a * (b / a) ** (p / 100), lo: a, hi: b }), dg = v => String(Math.round(v) || 360).padStart(3, '0') + '°';
@@ -38,6 +39,7 @@ export function panneau(el, d, ch, open = 0) {
     o(k, v); if (k === 'snow' && v) { if (d.T > 1) o('T', -1); if (d.rain) o('rain', 0); } if (k === 'rain' && v && d.snow) o('snow', 0); if (k === 'T' && v > 3 && d.snow) o('snow', 0); if ((k === 'rain' || k === 'snow') && v && d.c1 < 6) o('c1', 7); if (k === 'storm' && v) { if (d.c1 < 6) o('c1', 6); if (d.h1 < 20000) o('h1', 22000); if (d.b1 > 6000) o('b1', 3000); if (!d.rain && !d.snow) o('rain', .7); } ch(d); };
 }
 
+const PAS = ['vis', 'rain', 'snow', 'turb', 'gust', 'qnh', 'dT', 'T', 'cover', 'base', 'top', 'c2', 'b2', 'ci']; // ce qui glisse d'un temps à l'autre
 const V = new THREE.Vector3(), MU = [1, 1, .62, .4, .3, .11];
 export class Meteo {
   constructor(app) {
@@ -51,20 +53,25 @@ export class Meteo {
     // la pluie et la neige cachent aussi le paysage
     w.vis = Math.min(w.vis, w.snow ? lerp(5000, 450, w.snow ** .6) : w.rain ? lerp(20000, 2600, w.rain) : 1e9); w.b0 = w.base; w.t0 = w.top; w.base += elev; w.top += elev; w.b2 += elev;
     w.piste = w.rwy || (w.snow > .25 ? 4 : w.T <= 0 && w.rain ? 5 : w.rain > .75 ? 3 : w.rain || w.snow ? 2 : 1);
-    const o = a.wx; this.to = null; if (doux && o && o.wa) { this.to = { vis: w.vis, w: w.w, wa: w.wa, rain: w.rain, snow: w.snow, turb: w.turb, gust: w.gust, qnh: w.qnh, dT: w.dT, T: w.T, fv: w.fog ? w.fog.vis : 6000, end: !w.fog }; Object.assign(w, { vis: o.vis, w: [...o.w], wa: [...o.wa], rain: o.rain, snow: o.snow, turb: o.turb, gust: o.gust, qnh: o.qnh, dT: o.dT, T: o.T }); if (w.fog || o.fog) { const n = w.fog || o.fog; w.fog = { ...n, vis: o.fog ? o.fog.vis : 6000 }; } }
+    const o = a.wx; this.to = null; w.passe = false; if (w.wh) w.wh = w.wh.map(q => [...q]);
+    if (doux && o && o.wa) { // le temps ne change pas d'un coup : doux = constante de temps en secondes
+      const T = this.to = { fv: w.fog ? w.fog.vis : 6000, end: !w.fog, w: [...w.w], wa: [...w.wa], tau: doux === true ? 2.2 : doux }; T.fin = this.t + T.tau * 6; for (const q of PAS) { T[q] = w[q]; w[q] = o[q]; } w.w = [...o.w]; w.wa = [...o.wa]; w.passe = true;
+      if (w.wh && o.wh) { T.wh = w.wh; w.wh = o.wh.map(q => [...q]); } if (w.fog || o.fog) { const n = w.fog || o.fog; w.fog = { ...n, vis: o.fog ? o.fog.vis : 6000 }; } }
     else { this.g = this.gv = 0; this.blanc = w.piste === 4 ? 1 : 0; this.next = 6; if (a.f) a.f.ice = 0; }
     a.wx = w; this.env(); return w;
   }
   env() { const w = this.a.wx, e = this.a.env, a = (w.w[0] + 200) * RAD; Object.assign(e, { turb: w.turb + w.storm * .5, dT: w.dT, qnh: w.qnh, wet: w.piste === 2 || w.piste === 3, mu: MU[w.piste] }); w.wind = [Math.sin(a) * w.w[1] * .7, -Math.cos(a) * w.w[1] * .7]; }
   // Vent à la hauteur h : profil près du sol, rotation jusqu'à 10 000 ft, courant fort au-dessus, rafales et rabattant.
   wind(h, o) {
-    const a = this.a, w = a.wx, f = a.f, gnd = f && f.d ? f.d.gnd : 0, z = Math.max(2, h - gnd), wa = w.wa || alt(w), s = clamp(Math.log(z / .1) / Math.log(100), .25, 1.45), u = smooth(150, 3048, z), kt = lerp(w.w[1] * s, wa[1], u) * (1 + .75 * smooth(3048, 10500, z)) + this.g * w.gust * (1 - .7 * smooth(300, 2500, z)) * Math.min(1, s), d = (w.w[0] + wrap180(wa[0] - w.w[0]) * u + this.da * (1 - u)) * RAD, v = kt * KT; o.set(-Math.sin(d) * v, 0, Math.cos(d) * v);
+    const a = this.a, w = a.wx, f = a.f, gnd = f && f.d && !f.pont ? f.d.gnd : 0, z = Math.max(2, h - gnd), wa = w.wa || alt(w), s = clamp(Math.log(z / .1) / Math.log(100), .25, 1.45), R = w.wh && w.wh.length > 1 ? ventA(w.wh, h) : null, u = R ? smooth(150, Math.max(900, w.wh[0][0] - gnd), z) : smooth(150, 3048, z), kt = (R ? lerp(w.w[1] * s, R[1], u) : lerp(w.w[1] * s, wa[1], u) * (1 + .75 * smooth(3048, 10500, z))) + this.g * w.gust * (1 - .7 * smooth(300, 2500, z)) * Math.min(1, s), d = (w.w[0] + wrap180((R ? R[0] : wa[0]) - w.w[0]) * u + this.da * (1 - u)) * RAD, v = kt * KT; o.set(-Math.sin(d) * v, 0, Math.cos(d) * v);
     if (w.shear && f && this.mb && z < 600) { const m = this.mb, sc = scaleAt(f.y), x = (f.x - m[0]) * sc, y = (f.y - m[1]) * sc, r = Math.hypot(x, y), R = 850, q = r < R ? r / R : Math.exp(-(r - R) / 700), U = [0, 6, 11, 16][w.shear] * q * smooth(600, 90, z); if (r > 1) { o.x += x / r * U; o.z -= y / r * U; } o.y = r < R * 1.4 ? -[0, 3.5, 7, 11][w.shear] * (1 - (r / R / 1.4) ** 2) * Math.min(1, z / 180) : 0; }
     return o;
   }
   update(dt, run) {
     const a = this.a, w = a.wx, f = a.f; if (!w.wa) return; this.t += dt; const T = this.to;
-    if (T) { const k = 1 - Math.exp(-dt / 2.2), L = (x, y) => Math.exp(lerp(Math.log(x), Math.log(y), k)); w.vis = L(w.vis, T.vis); if (w.fog) { w.fog.vis = L(w.fog.vis, T.fv); if (T.end && w.fog.vis > 5000) w.fog = null; } for (const q of ['rain', 'snow', 'turb', 'gust', 'qnh', 'dT', 'T']) { w[q] = lerp(w[q], T[q], k); if (Math.abs(w[q] - T[q]) < .004) w[q] = T[q]; } for (const q of ['w', 'wa']) { w[q][0] = (w[q][0] + wrap180(T[q][0] - w[q][0]) * k + 360) % 360; w[q][1] = lerp(w[q][1], T[q][1], k); } if (Math.abs(w.vis / T.vis - 1) < .004 && Math.abs(w.w[1] - T.w[1]) < .05 && !(T.end && w.fog)) { w.w = [...T.w]; w.wa = [...T.wa]; w.vis = T.vis; this.to = null; } this.env(); }
+    if (T) { const fin = this.t > T.fin, k = fin ? 1 : 1 - Math.exp(-dt / T.tau), L = (x, y) => Math.exp(lerp(Math.log(x), Math.log(y), k)), V2 = (o, n) => { o[0] = (o[0] + wrap180(n[0] - o[0]) * k + 360) % 360; o[1] = lerp(o[1], n[1], k); };
+      for (const q of PAS) w[q] = q === 'vis' ? L(w.vis, T.vis) : lerp(w[q], T[q], k); if (w.fog) { w.fog.vis = L(w.fog.vis, T.fv); if (T.end && (fin || w.fog.vis > 5000)) w.fog = null; }
+      V2(w.w, T.w); V2(w.wa, T.wa); if (T.wh) w.wh.forEach((q, i) => { const n = T.wh[i]; q[0] = lerp(q[0], n[0], k); q[1] = (q[1] + wrap180(n[1] - q[1]) * k + 360) % 360; q[2] = lerp(q[2], n[2], k); }); if (fin) { for (const q of PAS) w[q] = T[q]; this.to = null; w.passe = false; } this.env(); }
     this.blanc = clamp((this.blanc || 0) + ((w.piste === 4 ? 1 : 0) - (this.blanc || 0)) * Math.min(1, dt / 5), 0, 1);
     if (run) {
       this.gv += (-this.gv * .9 - this.g * .5 + (Math.random() - .5) * 22 * Math.sqrt(Math.min(dt, .1))) * dt; this.g = clamp(this.g + this.gv * dt, -.25, 1.05); if (this.t > (this.gt || 0)) { this.gt = this.t + 3 + Math.random() * 7; this.gv += Math.random() * 1.5 - .25; } this.da = Math.sin(this.t * .21) * 6 * Math.min(1, w.gust / 12) + Math.sin(this.t * .057) * 5;

@@ -379,7 +379,7 @@ export class Flight {
     if (this.settle) this.settle = Math.max(0, this.settle - dt);
 
     // --- structure : toute autre partie qui touche
-    for (const h of s.hull) {
+    for (const h of s.hull) { if (this.pont && h[3] === 't') continue; // appontage cabré, sans arrondi : la tuyère passe au ras du pont
       _p.set(h[0], h[1], h[2]).applyQuaternion(this.q);
       const dep = w.height(this.x + _p.x / sc, this.y - _p.z / sc) - (this.pos.y + _p.y);
       if (dep > 0) {
