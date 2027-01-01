@@ -104,6 +104,8 @@ export class Cameras {
     if (p) p.add(r); r.visible = vis; r.updateMatrixWorld(true); return this.box = { m, b, top };
   }
   fixed(v, c, o) {
+    if (v === 'train' && this.fixe) { // ralenti du toucher : au ras du sol, à côté d'une roue principale
+      const f = this.app.f, G = f.s.gear.reduce((m, g) => g.p[0] < m.p[0] ? g : m), h = -f.d.hdg * RAD, L = Math.max(3.2, f.s.L * .13), w = new THREE.Vector3(...G.p).applyQuaternion(f.q).add(o); c.position.set(w.x - Math.cos(h) * L * .8 - Math.sin(h) * L, f.d.gnd + .5 + L * .07, w.z + Math.sin(h) * L * .8 - Math.cos(h) * L); c.lookAt(w.x, w.y + .3, w.z); return 50; }
     const f = this.app.f, s = this.c, L = f.s.L, B = f.s.b, S = this.size(); let e, a = 0, p = -.09, fov = 62;
     if (v === 'aile') { e = new THREE.Vector3(-B * .16 - 1.2, L * .05 + 1, L * .16); if (f.s.ligne) e.multiplyScalar(1.05); a = .72; p = -.2; }
     else if (v === 'derive') { e = new THREE.Vector3(0, S.top.y + L * .035 + .25, S.top.z + L * .03); p = -.2; fov = 66; }
@@ -126,7 +128,7 @@ export class Cameras {
       else { const w = offset(f.x, f.y, f.d.trk + 9, Math.max(f.s.b * 2.5 + 30, f.d.gs * 4)), g = app.terrain.height(w[0], w[1]); this.tower = { x: w[0], y: w[1], h: Math.max(g + 3, f.d.agl < 60 ? g + 3 : f.pos.y - 12) }; }
     }
     c.position.set((this.tower.x - f.x) * sc, this.tower.h, -(this.tower.y - f.y) * sc); c.lookAt(o); const D = c.position.distanceTo(o);
-    if (v === 'passage' && D > Math.max(500, f.d.gs * 5.5) || D > 12000) this.tower = null; return clamp(2 * Math.atan(Math.max(f.s.L, f.s.b) * 1.1 / D) * DEG / this.c.z, .8, 60);
+    if (!this.fixe && (v === 'passage' && D > Math.max(500, f.d.gs * 5.5) || D > 12000)) this.tower = null; return clamp(2 * Math.atan(Math.max(f.s.L, f.s.b) * 1.1 / D) * DEG / this.c.z, .8, 60);
   }
   cinema(dt, c, o) { // enchaîne les plans tout seul
     const app = this.app; if (!app.paused || app.rep.on) this.shot += dt; const P = [[11, 'orbit', [2.5, .1], .8], [10, 'passage'], [9, 'fixed', 'derive'], [11, 'orbit', [-.6, .28], 1.3], [9, 'fixed', 'aile'], [11, 'orbit', [1.45, .03], .65], [8, 'fixed', 'train'], [12, 'orbit', [.15, .45], 2]];
