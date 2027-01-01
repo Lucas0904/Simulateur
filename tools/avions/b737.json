@@ -1,0 +1,11 @@
+{
+ "alias": {"Aircraft/737-800YV": "737-800YV", "Models/": "737-800YV/Models/"},
+ "skip": ["Lights/", "lights/", "Effects/", "Services", "Autopush", "Human", "passengers", "/PFD/", "/ND/", "EICAS", "STANDBY", "CLOCK"],
+ "skipobj": ["^EexitRF.001$", "^shield$", "Lnd.toggle"],
+ "const": {"sim/model/livery/newwinglets": 1, "sim/yokes-visible": 1},
+ "inside": "cockpit|flightdesk|pedestal|OH-panel|Overhead|Instruments|yoke|seats|vol.xml",
+ "maxtex": 1024,
+ "tex": {"737-800": 2048, "plastico-couro": 512, "seats-plastico-couro": 512, "carpete-preto": 512},
+ "knob": 1, "heirs": 1, "gz": 1, "groupes": 1,
+ "live": ["^gear/", "^engines/", "^surface-positions/", "^controls/", "^b737/controls/", "^/?it-autoflight/output/", "weu/outputs/", "^sim/multiplay/generic/float", "^systems/hydraulic/(elevator|aileron)-manual"]
+}

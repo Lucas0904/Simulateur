@@ -84,6 +84,16 @@ export const PLANES = {
     hull: [[-17.6, 1.1, 4, 'w'], [17.6, 1.1, 4, 'w'], [0, -0.6, 14.5, 't'], [0, -1.9, -12], [-5.75, -2.75, -3, 'w'], [5.75, -2.75, -3, 'w'], [0, -2, 2]],
     vr: 138, v2: 143, vref: 136, vy: 250, cruise: 290, mCruise: 0.78, vmo: 350, mmo: 0.82, vs0: 108, vs1: 160, ceil: 39800, toFlap: 1, cruiseAlt: 34000, glass: 'airbus', ils: true, autoland: true, autobrake: true, callouts: true,
   },
+  b737: {
+    ...base, ...liner, id: 'b737', name: 'Boeing 737 MAX 8', short: '737 MAX', cat: 'Avion de ligne', from: 'Biréacteur moyen-courrier de Boeing, moteurs LEAP-1B et ailettes doubles. Manche classique et câbles : il faut le compenser à la main.',
+    empty: 45070, payload: 14500, fuel: 20730, fuel0: 0.4, Imass: 66000, I: inertia(66000, 35.92, 39.52),
+    S: 127, b: 35.92, c: 3.96, L: 39.52, CL0: 0.2, CLa: 5.3, CLmax: 1.42, CD0: 0.0192, k: 0.04, Cm0: 0.05, Cma: -3, Cmq: -140, Cmde: 1.2, Mcr: 0.775, Clda: 0.032, gearCD: 0.026, gearT: [13, 9], vlo: [270, 235], vle: 320, spoilCD: 0.05, clb: 0.8, flapT: 12, servo: 4,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 340 }, { n: '1', CL: 0.1, CLm: 0.4, CD: 0.007, Cm: -0.01, v: 250 }, { n: '2', CL: 0.16, CLm: 0.5, CD: 0.01, Cm: -0.016, v: 250 }, { n: '5', CL: 0.27, CLm: 0.64, CD: 0.014, Cm: -0.026, v: 250 }, { n: '10', CL: 0.36, CLm: 0.74, CD: 0.018, Cm: -0.034, v: 210 }, { n: '15', CL: 0.45, CLm: 0.84, CD: 0.022, Cm: -0.042, v: 200 }, { n: '25', CL: 0.58, CLm: 1, CD: 0.031, Cm: -0.055, v: 190 }, { n: '30', CL: 0.68, CLm: 1.1, CD: 0.042, Cm: -0.066, v: 175 }, { n: '40', CL: 0.82, CLm: 1.18, CD: 0.062, Cm: -0.08, v: 162 }],
+    engines: [-4.97, 4.97].map(x => ({ type: 'jet', T: 130400, spool: 1.3, idle: 0.045, lapse: 0.82, kM: 0.82, kM2: 0.36, sfc: 0.0139, drag: 0.33, p: [x, -0.75, -4] })), cgY: -0.3,
+    gear: gearSet(0, -2.66, -14.7, 2.87, -2.72, 1.1, 5.5, 4.5, 75), maxSink: 4.3, gBreak: 4.5,
+    hull: [[-17.6, 0.9, 5, 'w'], [17.6, 0.9, 5, 'w'], [0, -0.7, 15, 't'], [0, -1.4, -13], [-4.97, -1.75, -4, 'w'], [4.97, -1.75, -4, 'w'], [0, -1.6, 2]],
+    vr: 133, v2: 139, vref: 139, vy: 240, cruise: 285, mCruise: 0.79, vmo: 340, mmo: 0.82, vs0: 107, vs1: 144, ceil: 41000, toFlap: 3, toTrim: 0.03, cruiseAlt: 35000, glass: 'boeing', ils: true, autoland: true, autobrake: true, callouts: true, ligne: true, piste: 1800,
+  },
   rafale: {
     ...base, ...light, id: 'rafale', name: 'Dassault Rafale C', short: 'Rafale', cat: 'Avion de chasse', from: 'Chasseur biréacteur delta-canard, assemblé à Mérignac. Postcombustion et vol supersonique.',
     empty: 10000, payload: 600, fuel: 4700, Imass: 13500, I: inertia(13500, 10.9, 15.27, 0.22, 0.38, 0.4),
