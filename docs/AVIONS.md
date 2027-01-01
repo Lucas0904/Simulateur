@@ -57,7 +57,7 @@ Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux c
 ## DHC-6 Twin Otter (série 300)
 - **Sources** : [GlobalAir](https://www.globalair.com/aircraft-for-sale/Specifications?specid=1088) et [PPRuNe](https://www.pprune.org/tech-log/372165-number-twin-otter.html) : 12 500 lb, VMO 166 kt, volets sortis 103 puis 93 kt, décrochage 73, 66 et 56 kt, montée 1 440 à 1 600 ft/min, environ 300 lb/h par moteur.
 - **Modèle 3D** : DHC-6 de FlightGear, cabine à aiguilles animée. Livrée « Antilles Sim » peinte par nous.
-- **Reste à faire** : leviers et boutons cliquables dans la cabine, examen de carrière et mission. Courbes moteur et inerties estimées.
+- **Carrière** : examen à Saint-Martin Juliana. Leviers, plafonnier et pompes cliquables. Courbes moteur et inerties estimées.
 
 ## Canadair CL-415
 - **[Essai de Flight International, 1995](https://flightglobal.com/cl-415-fighting-fit/14277.article)** : volets 10 au décollage, 15 sur l'eau, 25 à l'atterrissage ; écopage vers 70 kt, 90 kt au plus sur l'eau, traînée qui grimpe au-delà de 80 kt ; 12 s et 350 m pour remplir ; 5° d'assiette au toucher, 3° à l'arrêt ; ralenti à 78 % de NH, 445 °C et 830 tr/min ; montée à 450 kg/h, croisière 175 kt à 420 kg/h par moteur.
@@ -67,6 +67,14 @@ Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux c
 - **Simplifié** : les deux réservoirs se remplissent ensemble, pas de mousse à doser, vagues faibles.
 - **Estimé** : aérodynamique, inerties, couple, régimes et températures hors des points publiés, place de la plupart des instruments.
 - **Modèle 3D** : CL-415 de FlightGear, livrée Sécurité civile, Pélican 35. La planche, les volants et les instruments sont dessinés pour le simulateur (`js/cabine-415.js`, `js/ecrans-415.js`), car le modèle avait une planche vide.
+
+## Boeing 737 MAX 8
+
+- **Publié** : masse maximale au décollage 82 191 kg, à l'atterrissage 69 308 kg, sans carburant 65 952 kg, carburant 20 730 kg, envergure 35,92 m, longueur 39,52 m ([Boeing, 737 MAX Airplane Characteristics](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737MAX_RevK.pdf)). Poussée 130,4 kN par LEAP-1B28. Vitesses de volets et de train : plaques posées dans le poste (1, 2 et 5 : 250 kt, 10 : 210, 15 : 200, 25 : 190, 30 : 175, 40 : 162 ; train 270 kt à la sortie, 235 à la rentrée).
+- **Estimé** : masse à vide 45 070 kg, courbes moteur (reprises de l'A320neo), traînée, stabilité et gouvernes. Stabilité réglée pour qu'un pilote au manche se pose sans pomper.
+- **Mesuré** (`tests/perfs.mjs`, 72 t) : 35 000 ft en 15 min, 2 210 kg/h à Mach 0,79, finesse 17,9.
+- **Modèle 3D** : 737-800 de FlightGear (GPL-2), transformé par `tools/avions/b737_max.py` : nacelles LEAP plus grosses, plus hautes et à chevrons, train avant rallongé, levier de train au milieu de la planche, livrée France Sim inventée. Longueur et cône de queue restent ceux du 737-800 (39,4 m). La planche, vide à l'origine, reçoit quatre grands écrans, l'horizon de secours, deux calculateurs et les fenêtres du pilote automatique (`js/ecrans-boeing.js`).
+- **Simplifié** : le calculateur CDU montre la route sans se programmer ; certains voyants du bandeau (portes, antigivrage) ne s'allument pas ; pas de MCAS.
 
 ## ATR 72-600
 - **[Fiche ATR](https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf)** : 27,17 × 27,05 m, 61 m² ; deux PW127M de 2 475 ch au décollage ; 23 000 kg au décollage, 22 350 kg à l'atterrissage, 21 000 kg sans carburant ; 13 450 kg à vide ; 5 000 kg de carburant ; décollage 1 304 m, atterrissage 915 m, 1 355 ft/min, croisière 275 kt.
