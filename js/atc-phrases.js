@@ -23,7 +23,7 @@ const G = { // genre : [à l'écran, à la voix]
   k: [(v, e) => v + (e ? ' kt' : ' nœuds'), (v, e) => dig(v, e) + (e ? ' knots' : ' nœuds')],
   x: [v => v, (v, e) => dig(v, e)], q: [v => 'QNH ' + v, (v, e) => (e ? 'Q N H ' : 'QNH ') + dig(v, e)],
   w: [(v, e) => { const [d, k, g] = v.split('/'); return +k < 1 ? (e ? 'wind calm' : 'vent calme') : `${e ? 'wind' : 'vent'} ${p3(d)}° ${k}${g ? (e ? ' gusting ' : ' rafales ') + g : ''} ${e ? 'kt' : 'nœuds'}`; }, (v, e) => { const [d, k, g] = v.split('/'); return +k < 1 ? (e ? 'wind calm' : 'vent calme') : `${e ? 'wind' : 'vent'} ${dig(p3(d), e)} ${e ? 'degrees' : 'degrés'}, ${dig(k, e)}${g ? (e ? ', gusting ' : ', rafales ') + dig(g, e) : ''} ${e ? 'knots' : 'nœuds'}`; }],
-  p: [v => v, v => ({ LGL: "L'Aigle", EVX: 'Évreux' })[v] || (/^[A-Z]{5}$/.test(v) ? v[0] + v.slice(1).toLowerCase() : v)],
+  p: [v => v, (v, e) => /^[A-Z]{2,5} \d[A-Z]$/.test(v) ? `${v.length > 7 ? v[0] + v.slice(1, -3).toLowerCase() : v.slice(0, -3).split('').join(' ')} ${dig(v.slice(-2, -1), e)} ${ALPHA[v.slice(-1)]}` : ({ LGL: "L'Aigle", EVX: 'Évreux' })[v] || (/^[A-Z]{5}$/.test(v) ? v[0] + v.slice(1).toLowerCase() : v)],
   e: [v => ALPHA[v], v => ALPHA[v]], d: [v => v, (v, e) => dig(v, e)],
   y: [v => v.split(' ').join(', '), (v, e) => v.split(' ').map(x => dig(x, e)).join(', ')],
   m: [(v, e) => nf(v, e) + ' m', (v, e) => (v >= 1000 ? cent(v, e) : v % 100 ? dig(v, e) : cent(v, e)) + (e ? ' metres' : ' mètres')],
