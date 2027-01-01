@@ -8,7 +8,7 @@ const sol = { h: 0 }, monde = { height: () => sol.h, normal: (x, y, o) => o.set(
 const ck = (n, ok, L) => { if (!ok) bad++; console.log(`  ${ok ? 'ok ' : 'NON'} ${n}${L && L.length ? ' : ' + [...new Set(L)].join(', ') : ''}`); };
 const ils = () => ({ x: 0, y: Y, hdg: 90, elev: 0, len: 3000 });
 for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(PLANES)) {
-  const s = PLANES[id], ligne = id === 'a320' || id === 'a350', muet = s.fam === 'dr400' || id === 'rafale' || id === 'dhc6'; console.log(s.name);
+  const s = PLANES[id], ligne = id === 'a320' || id === 'a350', muet = s.fam === 'dr400' || id === 'rafale' || id === 'dhc6' || id === 'cl415'; console.log(s.name);
   const vol = (T, prep, pas, app) => { sol.h = 0; const f = new Flight(s, monde), a = new Autopilot(f), al = new Alarmes(), L = []; prep(f, a); let ac = 0; for (let t = 0; t < T && !f.crashed && !(f.onGround && t > 20); t += dt) { pas && pas(f, a, t); a.update(dt); f.step(dt); const o = al.pas(f, a, app); if (o.voix) L.push(o.voix[1]); if (o.bip) L.push('bip'); if (o.accord && !ac) L.push('accord'); ac = o.accord; } return L; };
   const enFinale = (f, a, h = 900) => { const [x, y] = offset(0, Y, 270, 14 * NM); f.placeInAir(x, y, h, 90, s.vref + 25, 0, s.flaps.length - 1, 1); a.on = a.athr = true; a.spd = s.vref + 3; a.alt = h / FT; a.ver = 'ALT'; a.hdg = 90; a.ils = ils(); a.app = true; f.armed = true; };
   { const L = vol(900, enFinale).filter(q => q !== 'bip'); ck('approche ILS sans alarme', !L.length, L); }

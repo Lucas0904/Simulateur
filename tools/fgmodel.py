@@ -193,9 +193,13 @@ def interp(n):
     t = n.find('interpolation'); return sorted([[num(e, 'ind'), num(e, 'dep')] for e in t.findall('entry')]) if t is not None else None
 R6 = lambda a: [round(float(x), 6) for x in a]
 def anims(e, V={}):
-    r = []
+    r = []; gr = {}
     for a in e.findall('animation'):
-        ty = (a.findtext('type') or 'none').strip(); names = [x.text.strip() for x in a.findall('object-name') if x.text]; prop = (a.findtext('property') or '').strip().lstrip('/')
+        ty = (a.findtext('type') or 'none').strip(); names = [x.text.strip() for x in a.findall('object-name') if x.text]
+        if cfg.get('groupes'): # une animation nommée sans type déclare un groupe d'objets
+            names = [y for x in names for y in gr.get(x, [x])]
+            if a.find('type') is None and a.find('name') is not None: gr[a.findtext('name').strip()] = names; continue
+        prop = (a.findtext('property') or '').strip().lstrip('/')
         ty = {'knob': 'rotate', 'slider': 'translate'}.get(ty, ty) if cfg.get('knob') else ty; c = a.find('condition'); cd = fold(cond(c)) if c is not None else True; o = None
         if ty in ('rotate', 'spin', 'translate'):
             d, ctr = axis(a, V); o = dict(t=ty, p=prop, a=R6(d), f=num(a, 'factor', 1), o=num(a, 'offset-deg', 0) if ty != 'translate' else num(a, 'offset-m', 0) * num(a, 'factor', 1))

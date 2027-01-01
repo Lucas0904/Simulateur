@@ -41,6 +41,18 @@ export const PLANES = {
     hull: [[-9.7, 0.95, 0.3, 'w'], [9.7, 0.95, 0.3, 'w'], [0, -0.3, 8.6, 't'], [0, -1.25, -4.5], [0, 3.5, 8.5], [0, -1.3, 0]],
     vr: 70, v2: 80, vref: 74, vy: 100, cruise: 145, vmo: 166, vs0: 56, vs1: 73, ceil: 25000, toFlap: 1, toTrim: 0.03, cruiseAlt: 9000, glass: false, ils: true, autobrake: false,
   },
+  cl415: {
+    ...base, ...light, id: 'cl415', name: 'Canadair CL-415', short: 'Canadair', cat: 'Avion amphibie bombardier d\'eau', from: 'Le Pélican de la Sécurité civile : il se pose sur la mer ou sur un lac, remplit 6 137 litres en 12 secondes et les largue sur le feu.',
+    empty: 12995, payload: 0, fuel: 4626, fuel0: 0.5, Imass: 16000, I: inertia(16000, 28.63, 19.82, 0.26, 0.36, 0.38),
+    S: 100.34, b: 28.63, c: 3.53, L: 19.82, CL0: 0.14, CLa: 5.2, CLmax: 1.5, CD0: 0.0505, k: 0.049, Cm0: 0.05, Cma: -1.7, Cmq: -36, Cmde: 1.15, Clda: 0.042, Clp: -0.55, Cnb: 0.09, Cndr: 0.06, Mcr: 0.5, gearCD: 0.022, gearT: [7, 7], vlo: [140, 140], vle: 150, flapT: 5, servo: 3,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 190 }, { n: '10', CL: 0.3, CLm: 0.34, CD: 0.012, Cm: -0.03, v: 150 }, { n: '15', CL: 0.45, CLm: 0.48, CD: 0.022, Cm: -0.045, v: 145 }, { n: '25', CL: 0.72, CLm: 0.68, CD: 0.05, Cm: -0.07, v: 135 }],
+    engines: [-3.41, 3.41].map(x => ({ type: 'turboprop', P: 1775e3, Ts: 33000, eta: 0.785, flat: 1.25, rpm: 1200, sfc: 0.0000785, windmill: 0.4, windN: 3, drag: 0.1, disc: 12.38, queue: 0.2, p: [x, 2.16, -3.4] })), cgY: 0.9,
+    gear: gearSet(0, -2.56, -6.41, 2.39, -2.56, 0.73, 6, 4.6, 65), maxSink: 5, gBreak: 4.5,
+    hull: [[-14, 1.3, 0.6, 'w'], [14, 1.3, 0.6, 'w'], [0, -1.6, 8.2, 't'], [0, -1.6, -7.9], [0, 6.1, 11], [0, -2.2, 0.4]],
+    flot: [{ p: [0, -1.55, -7.7], K: 45e3, a: 0.5 }, { p: [0, -2.05, -3.8], K: 95e3, a: 1 }, { p: [0, -2.2, 0.3], K: 130e3, a: 1.7 }, { p: [0, -1.65, 7.6], K: 62e3, a: 0.6, dir: 1 }, { p: [-13.2, -0.76, 0.4], K: 16e3, a: 0.12, w: 1 }, { p: [13.2, -0.76, 0.4], K: 16e3, a: 0.12, w: 1 }], // coque et ballonnets : raideur de flottaison (N/m), surface de planage (m²)
+    eau: { l: 6137, n: 2 }, ecope: true,
+    vr: 75, v2: 92, vref: 84, vy: 120, cruise: 175, vmo: 190, vs0: 68, vs1: 84, ceil: 20000, toFlap: 1, toTrim: 0.03, cruiseAlt: 8500, glass: false, ils: true, autobrake: false, piste: 1000, rate: 1000,
+  },
   atr72: {
     ...base, ...liner, id: 'atr72', name: 'ATR 72-600', short: 'ATR 72', cat: 'Avion de ligne régional', from: 'Biturbopropulseur de 72 places, assemblé à Toulouse. Il dessert les îles et les petites pistes.',
     empty: 13450, payload: 6500, fuel: 5000, fuel0: 0.4, Imass: 20000, I: inertia(20000, 27.05, 27.17, 0.27),
@@ -106,12 +118,12 @@ export const PLANES = {
   },
 };
 // ligne : avion de ligne (habitudes de vol, alarmes, terrains) ; piste : longueur demandée pour un terrain proposé (m)
-for (const k in PLANES) { const s = PLANES[k]; s.ligne = s.ligne ?? !!s.fbw; s.af = !['dr400', 'tbm930', 'atr72', 'dhc6'].includes(s.fam || k) && k !== 'dr500'; s.piste = s.piste ?? (s.ligne ? k === 'a350' ? 2200 : 1700 : 600); }
+for (const k in PLANES) { const s = PLANES[k]; s.ligne = s.ligne ?? !!s.fbw; s.af = !['dr400', 'tbm930', 'atr72', 'dhc6', 'cl415'].includes(s.fam || k) && k !== 'dr500'; s.piste = s.piste ?? (s.ligne ? k === 'a350' ? 2200 : 1700 : 600); }
 // fam : famille dont l'avion partage les circuits, les sons et les habitudes de pilotage (le DR500 est un DR400)
 for (const k in PLANES) PLANES[k].fam = PLANES[k].fam || k;
 export const famille = id => PLANES[id] ? PLANES[id].fam : id;
 // Avion d'origine de même gabarit : postes de stationnement, silhouette d'attente pendant le chargement
-const PROCHE = { atr72: 'a320', dhc6: 'tbm930', b737: 'a320', b777: 'a350', a380: 'a350' };
+const PROCHE = { atr72: 'a320', dhc6: 'tbm930', cl415: 'a320', b737: 'a320', b777: 'a350', a380: 'a350' };
 export const proche = id => PROCHE[id] || famille(id);
 // Régime d'une hélice d'avion léger (tr/min). Pas fixe : il suit les gaz et la vitesse. Pas variable (cs) : le régulateur tient le régime choisi dès qu'il y a assez de puissance.
 export const tours = (E, e, tas, marche, regle = 2700) => { if (!marche) return tas > 28 ? tas * 12 : 0; if (E.cs) return Math.min(regle, 700 + 2100 * Math.sqrt(e.n) + 22 * Math.max(0, tas - 8)); const [a, b, m] = E.tours || [1780, 3.4, 2000]; return 700 + Math.min(m, e.n ** .6 * a + tas * b * (.35 + e.n * .65)); };
