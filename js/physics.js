@@ -171,10 +171,34 @@ export class Flight {
     this.derive();
   }
 
+  // Coque d'hydravion : elle flotte, puis déjauge. Poussée d'Archimède, portance de planage en V², traînée avec sa bosse vers 20 nœuds, dérive et ballonnets.
+  coque(dt) {
+    const s = this.s, d = this.d, w = this.world, sc = scaleAt(this.y), V = d.gs, H = w.height(this.x, this.y), vent = d.wind || 0, t = this.time; let bas = 0, n = 0, choc = 0;
+    { const m = this.payload ?? 0; this.pris = lerp(this.pris || 0, clamp((m - (this.pl0 ?? m)) / dt, 0, 700), Math.min(1, dt * 2)); this.pl0 = m; } // eau embarquée par les écopes (kg/s)
+    for (const g of s.flot) {
+      _p.set(...g.p).applyQuaternion(this.q); const gx = this.x + _p.x / sc, gy = this.y - _p.z / sc;
+      const houle = Math.min(0.3, vent * 0.016) * (Math.sin(gx * sc * 0.16 + t * 1.25) + 0.6 * Math.sin(gy * sc * 0.21 - t * 1.6)) * (1 - 0.6 * smooth(5, 25, V)), h = H + houle - (this.pos.y + _p.y);
+      if (h <= 0) continue; n++; if (!g.w) bas = Math.max(bas, h);
+      _v.copy(this.om); _t.set(...g.p); _v.cross(_t).applyQuaternion(this.q).add(this.vel); _fw.set(0, 0, -1).applyQuaternion(this.q).setY(0).normalize(); _sd.set(-_fw.z, 0, _fw.x);
+      const vf = _v.dot(_fw), vs = _v.dot(_sd), vn = _v.y, e = Math.min(1, h / 0.35), q = 512 * vf * vf;
+      if (!this.eau0) choc = Math.max(choc, -vn);
+      const N = clamp(g.K * h * (1 + 0.5 * h) + q * g.a * Math.min(h, 0.8) * 0.24 - (g.K * 0.9 + 1400 * g.a * Math.abs(vf)) * e * vn, g.w ? 0 : -0.03 * this.mass * G * e, this.mass * G * 4); // l'eau retient un peu la coque quand elle s'arrache
+      const mu = 0.012 + 0.16 * smooth(2, 10, V) * (1 - 0.45 * smooth(12, 30, V)) + 0.14 * smooth(40, 52, V);
+      const st = g.dir ? clamp(this.in.yaw, -1, 1) * 0.5 * (1 - 0.85 * smooth(6, 20, V)) : 0, der = clamp((vs / (Math.abs(vf) + 1.5)) + st, -1, 1); // gouvernail marin lié au palonnier
+      const Fx = -Math.sign(vf) * Math.min(Math.abs(vf) * this.mass * 0.4, Math.max(0, N) * mu + 30 * g.a * h * vf * vf), Fy = -Math.max(0, N) * (g.w ? 0.05 : 0.5) * der;
+      _t.set(0, N, 0).addScaledVector(_fw, Fx).addScaledVector(_sd, Fy); _f.add(_t); _p.cross(_t).applyQuaternion(_qi); _m.add(_p);
+    }
+    this.enfonce = bas; this.surEau = n > 0 && bas > 0.02; if (!this.surEau) { if (!n) this.eau0 = false; return; }
+    if (this.pris > 5) { _fw.set(0, 0, -1).applyQuaternion(this.q); _f.addScaledVector(_fw, -this.pris * Math.max(0, this.vel.dot(_fw))); } // l'eau ramassée est accélérée jusqu'à la vitesse de l'avion
+    if (!this.eau0) { this.eau0 = true; this.amerri = { sink: choc, cas: d.cas, t, new: true }; if (choc > s.maxSink * 0.9) return this.crash("Impact trop violent avec l'eau à " + Math.round(choc / FT * 60) + ' ft/min'); }
+    if (V > 15 && this.gearPos > 0.3) return this.crash("Amerrissage train sorti : l'avion s'est retourné");
+    if (V > 22 && d.pitch < -4) return this.crash("Le nez a planté dans l'eau : garde 5° à cabrer");
+  }
+
   // Turbulence de Dryden (MIL-F-8785C) : tourbillons petits et vifs près du sol, longs plus haut. Forte sous les cumulus, faible au-dessus de la couche brassée par le soleil.
   souffle(dt, agl) {
     const g = this.gust, W = this.gustW, V = Math.max(20, this.vel.length()), b = this.s.b, h = clamp(agl, 3, 305), n = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
-    const L = agl < 305 ? h / Math.pow(0.177 + 0.0027 * h, 1.2) : 533, Lw = Math.max(15, lerp(h, 533, smooth(305, 610, agl))), sig = this.world.turb * (agl < 900 ? lerp(1.6, 2, agl / 900) : lerp(2, 0.5, smooth(900, 3000, agl))) * (1 - 0.4 * smooth(6000, 11000, agl));
+    const L = agl < 305 ? h / Math.pow(0.177 + 0.0027 * h, 1.2) : 533, Lw = Math.max(15, lerp(h, 533, smooth(305, 610, agl))), sig = Math.max((this.world.meca || 0) * (1 - smooth(150, 600, agl)), (this.world.turb + (this.world.rotor || 0)) * (agl < 900 ? lerp(1.6, 2, agl / 900) : lerp(2, 0.5, smooth(900, 3000, agl))) * (1 - 0.4 * smooth(6000, 11000, agl))); // près du sol, au moins un dixième du vent
     const kh = Math.sqrt(2 * dt * V / L), kw = Math.sqrt(2 * dt * V / Lw); g.x += -g.x * dt * V / L + sig * kh * n(); g.z += -g.z * dt * V / L + sig * kh * n(); g.y += -g.y * dt * V / Lw + sig * kw * n();
     // tourbillons plus petits que l'avion : ils le font rouler, cabrer et lacet, d'autant plus que ses ailes sont courtes
     const wb = Math.PI * V / (4 * b), sp = sig * clamp(Math.sqrt(agl / 60), 0.35, 1) * Math.sqrt(0.8 * Math.PI ** 2 / (8 * b)) * Math.pow(Math.PI / (4 * b), 1 / 6) / Math.cbrt(Lw), kp = Math.sqrt(2 * dt * wb); W.z += -W.z * dt * wb + sp * kp * n(); W.x += -W.x * dt * wb + sp * 0.5 * kp * n(); W.y += -W.y * dt * wb + sp * 0.5 * kp * n();
@@ -308,7 +332,7 @@ export class Flight {
     _f.set(Y - D * Math.sin(be), L * ca + D * sa, -(L * sa - D * ca * Math.cos(be)));
     const loss = 1 - 0.75 * c.sg;
     const drop = c.sg * s.wingDrop * (Math.sin(this.time * 1.7) * 0.5 + be * 6 + p * 0.6);
-    const Cl = s.Clb * be + (s.Clp * loss) * pg * b2 + s.Clr * CLt * rg * b2 + s.Clda * S.a * loss + s.Cldr * S.r + drop;
+    const Cl = s.Clb * be + (s.Clp * loss) * pg * b2 + s.Clr * CLt * rg * b2 + s.Clda * S.a * loss + s.Cldr * S.r + drop + (this.ice || 0) * 0.0035 * Math.sin(this.time * 0.07 + 1); // givre jamais égal sur les deux ailes
     const Cm = s.Cm0 + s.Cma * al + c.dCm + s.Cmq * qg * c2 + s.Cmde * S.e * (1 - 0.3 * c.sg) - c.sg * 0.12;
     const Cn = s.Cnb * be + s.Cnr * rg * b2 - s.Cnda * S.a * CLt + s.Cndr * S.r + s.Cnp * CLt * pg * b2;
     const Mx = Q * s.S * s.b * Cl, My = Q * s.S * s.c * Cm, Mz = Q * s.S * s.b * Cn; // roulis, tangage, lacet
@@ -327,7 +351,7 @@ export class Flight {
       const tgt = has ? inp.thr * (this.reg ?? 1) : 0, tc = E.type === 'jet' ? lerp(2.6, 0.9, en.n) * (E.spool || 1) : E.type === 'turboprop' ? 0.9 : 0.35;
       en.n += (tgt - en.n) * Math.min(1, dt / tc);
       let T = has ? this.thrust(k, en.n, u, M, atm) * (1 - 0.18 * (this.ice || 0)) * (1 - (this.carb || 0)) : -E.drag * Q;
-      if (this.reverse && onG && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
+      if (this.reverse && (onG || this.surEau) && has && !E.norev) T = -(E.type === 'jet' ? 0.38 : 0.3) * Math.abs(this.thrust(k, Math.max(en.n, this.reverse * 0.8), Math.min(u, 60), M, atm));
       en.T = T;
       _f.z -= T;
       _m.x += -T * (E.p[1] - s.cgY) * -1 * -1;          // bras de levier vertical
@@ -345,8 +369,9 @@ export class Flight {
     // --- poids, puis roues dans le repère monde
     _f.applyQuaternion(this.q); _f.y -= this.mass * G;
     const sc = scaleAt(this.y); let wheels = 0, sinkMax = 0;
+    const eau = s.flot && w.eau && this.pos.y - d.gnd < 12 && w.eau(this.x, this.y); // hydravion au-dessus de l'eau
     s.gear.forEach((gr, k) => {
-      if (this.gearPos < 0.95 && !s.fixedGear) { this.comp[k] = 0; return; }
+      if (eau || this.gearPos < 0.95 && !s.fixedGear) { this.comp[k] = 0; return; }
       _p.set(gr.p[0], gr.p[1], gr.p[2]).applyQuaternion(this.q);
       const gx = this.x + _p.x / sc, gy = this.y - _p.z / sc; let h = w.height(gx, gy) - (this.pos.y + _p.y);
       const hard = h > -0.05 ? w.surface ? w.surface(gx, gy) : 1 : 1; if (h > -0.05) h += bosse(gx, gy) * (hard ? 1 : 6); // inégalités du sol : la piste vibre un peu, l'herbe secoue
@@ -378,8 +403,11 @@ export class Flight {
     this.wheels = wheels; this.onGround = wheels > 0;
     if (this.settle) this.settle = Math.max(0, this.settle - dt);
 
+    // --- hydravion : coque et ballonnets dans l'eau
+    this.surEau = false; if (eau) this.coque(dt);
     // --- structure : toute autre partie qui touche
     for (const h of s.hull) { if (this.pont && h[3] === 't') continue; // appontage cabré, sans arrondi : la tuyère passe au ras du pont
+      if (eau && (h[1] < 0 || h[3] === 'w') && this.enfonce < 2.2) continue; // l'eau porte la coque
       _p.set(h[0], h[1], h[2]).applyQuaternion(this.q);
       const dep = w.height(this.x + _p.x / sc, this.y - _p.z / sc) - (this.pos.y + _p.y);
       if (dep > 0) {
@@ -389,6 +417,7 @@ export class Flight {
         _f.add(_t); _p.cross(_t).applyQuaternion(_qi); _m.add(_p);
       }
     }
+    if (this.crashed) return;
     _v.copy(_f).applyQuaternion(_qi).multiplyScalar(1 / (this.mass * G)).add(_t.set(0, 1, 0).applyQuaternion(_qi)); this.gLoad = _v.y;
     this.tete(dt, _v); // accélérations ressenties par le corps, en g
 

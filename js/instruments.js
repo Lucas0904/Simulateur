@@ -281,4 +281,4 @@ export function strip(c, w, h, S) { // bandeau translucide, à la place des écr
   const e = f.eng.reduce((s, q) => s + (q.on ? q.n : 0), 0) / f.eng.length, L = [['Puissance', Math.round(e * 100) + ' %', WH], ['Volets', f.flapName, f.flap ? G : WH]]; if (!S.s.fixedGear) L.push(['Train', f.gearPos > .98 ? 'Sorti' : f.gearPos < .02 ? 'Rentré' : 'En mouvement', f.gearPos > .98 ? G : f.gearPos < .02 ? WH : AM]); L.push(['Vent', `${p3(S.wind.d)}°, ${Math.round(S.wind.v)} kt`, WH]);
   L.forEach(([t, v, col], i) => { const y = m + (i - (L.length - 1) / 2) * 42; F(c, 24, 500, AR); T(c, t, 990, y, 'rgba(215,228,238,.85)', 'left'); F(c, 26, 700, AR); T(c, v, 1220, y, col, 'right'); });
 }
-export { F, T, Ln, Bx, Pg, p3, G, CY, MG, AM, RD, WH, YL, horizon, tape, drum, hm };
+export { dial, needle, ticks, nums, arcC, rng, F, T, Ln, Bx, Pg, p3, G, CY, MG, AM, RD, WH, YL, horizon, tape, drum, hm };

@@ -59,6 +59,15 @@ Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux c
 - **Modèle 3D** : DHC-6 de FlightGear, cabine à aiguilles animée. Livrée « Antilles Sim » peinte par nous.
 - **Reste à faire** : leviers et boutons cliquables dans la cabine, examen de carrière et mission. Courbes moteur et inerties estimées.
 
+## Canadair CL-415
+- **[Essai de Flight International, 1995](https://flightglobal.com/cl-415-fighting-fit/14277.article)** : volets 10 au décollage, 15 sur l'eau, 25 à l'atterrissage ; écopage vers 70 kt, 90 kt au plus sur l'eau, traînée qui grimpe au-delà de 80 kt ; 12 s et 350 m pour remplir ; 5° d'assiette au toucher, 3° à l'arrêt ; ralenti à 78 % de NH, 445 °C et 830 tr/min ; montée à 450 kg/h, croisière 175 kt à 420 kg/h par moteur.
+- **[Fiche De Havilland du DHC-515](https://dehavilland.com/wp-content/uploads/2025/01/DHC-515_Spec_Sheet_v14_DIGITAL.pdf)**, son successeur de même cellule : 6 137 L d'eau, 19 890 kg au décollage sur piste, 17 170 kg sur l'eau, 21 364 kg après écopage, 12 995 kg à vide, 4 626 kg de carburant ; 783 m de décollage sur piste, 814 m sur l'eau ; 187 kt de croisière rapide ; décrochage 68 kt.
+- **[Rapport A13A0075 du BST canadien](https://bst.gc.ca/sites/default/files/rapports-reports/aviation/A13A0075/eng/a13a0075.pdf)** : commandes des écopes et panneau de l'état des réservoirs d'eau.
+- **Sur l'eau** (`coque()` dans `js/physics.js`) : coque et ballonnets qui flottent, bosse de traînée vers 20 kt, déjaugeage, gouvernail marin, poussée de l'eau ramassée. Coefficients estimés, calés sur les distances publiées par `tests/hydravion.mjs`. La mer et les plans d'eau de la carte de l'IGN conviennent. Train sorti ou chute de plus de 4,5 m/s : accident.
+- **Simplifié** : les deux réservoirs se remplissent ensemble, pas de mousse à doser, vagues faibles.
+- **Estimé** : aérodynamique, inerties, couple, régimes et températures hors des points publiés, place de la plupart des instruments.
+- **Modèle 3D** : CL-415 de FlightGear, livrée Sécurité civile, Pélican 35. La planche, les volants et les instruments sont dessinés pour le simulateur (`js/cabine-415.js`, `js/ecrans-415.js`), car le modèle avait une planche vide.
+
 ## ATR 72-600
 - **[Fiche ATR](https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf)** : 27,17 × 27,05 m, 61 m² ; deux PW127M de 2 475 ch au décollage ; 23 000 kg au décollage, 22 350 kg à l'atterrissage, 21 000 kg sans carburant ; 13 450 kg à vide ; 5 000 kg de carburant ; décollage 1 304 m, atterrissage 915 m, 1 355 ft/min, croisière 275 kt.
 - **[Fiches de limites d'un pilote](https://www.brainscape.com/flashcards/atr72-600-limitations-4622991/packs/6835170)**, non officielles : VMO 250 kt, volets 185 et 150 kt, train 170, 160 et 185 kt, 25 000 ft, 35 kt de vent de travers.

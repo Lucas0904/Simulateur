@@ -83,7 +83,7 @@ export class UI {
   photo() { const on = document.body.classList.toggle('clean'); $('cams').hidden = true; if (on) this.toast("Mode photo. Touche l'écran pour revenir aux commandes.", 0, 2200); }
   gauges() { // les mêmes instruments que dans la cabine, sous la vue extérieure
     const a = this.a, m = $('inst'), k = a.set.inst, id = a.f.s.id; m.hidden = a.view === 'cockpit' || k === 'aucun' || document.body.classList.contains('clean'); if (m.hidden) return;
-    const tel = TEL(), [w, h] = k === 'bandeau' ? [1240, 200] : PLANES[id].fam === 'dr400' ? [1260, 420] : id === 'atr72' ? [965, 420] : id === 'dhc6' ? [1000, 420] : [tel ? id === 'tbm930' ? 640 : id === 'falcon8x' ? 920 : 855 : 1290, 420], key = id + k + tel; if (this.gk !== key) { this.gk = key; m.width = w; m.height = h; m.className = k; this.gn = 0; } const c = m.getContext('2d');
+    const tel = TEL(), [w, h] = k === 'bandeau' ? [1240, 200] : PLANES[id].fam === 'dr400' ? [1260, 420] : id === 'atr72' ? [965, 420] : id === 'dhc6' ? [1000, 420] : id === 'cl415' ? [1270, 420] : [tel ? id === 'tbm930' ? 640 : id === 'falcon8x' ? 920 : 855 : 1290, 420], key = id + k + tel; if (this.gk !== key) { this.gk = key; m.width = w; m.height = h; m.className = k; this.gn = 0; } const c = m.getContext('2d');
     if (k === 'bandeau') strip(c, w, h, a.S); else { const L = outside(id).filter(g => g[0] < w), n = this.gn < L.length ? this.gn : 0; for (let i = 0; i < L.length; i++) if (this.gn === 0 || i === n) { const g = L[i]; c.save(); c.translate(g[0], 0); c.beginPath(); c.rect(0, 0, g[1], h); c.clip(); g[2](c, g[1], g[3] || h, a.S); c.restore(); } this.gn = (n + 1) % L.length || L.length; }
   }
   replay(back) {

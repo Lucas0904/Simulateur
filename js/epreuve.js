@@ -56,7 +56,7 @@ export class Epreuve {
   // --- commande
   agit() {
     if (!this.on || this.a.paused || this.a.over) return; const s = this.s, f = this.a.f, u = this.a.ui; if (this.sp) return this.sp.agit(this); if (f.onGround) return u.toast('Largage impossible au sol', 1);
-    if (s.k === 'feu') { const q = this.eau, v = q.l / q.n; if (this.lache > 0) return; if (s.eau < v * .3) return u.toast(`Réservoir vide : pose-toi à ${this.nomB} pour le remplir`, 1); this.lache = Math.min(s.eau, v); this.debit = v / 1.4; s.n++; this.haut = f.d.agl; this.avant = s.F.reduce((t, q) => t + q[2], 0); this.att = 7; }
+    if (s.k === 'feu') { const q = this.eau, v = q.l / q.n; if (this.lache > 0) return; if (s.eau < v * .3) return u.toast(f.s.ecope ? 'Réservoir vide : va écoper sur l\'eau, entre 70 et 80 kt' : `Réservoir vide : pose-toi à ${this.nomB} pour le remplir`, 1); this.lache = Math.min(s.eau, v); this.debit = v / 1.4; s.n++; this.haut = f.d.agl; this.avant = s.F.reduce((t, q) => t + q[2], 0); this.att = 7; }
     if (s.k === 'secours' && s.sac > 0) { s.sac--; s.n++; this.P.push({ k: 2, x: f.x, y: f.y, h: f.pos.y - 2, v: [f.vel.x, f.vel.y - 1, f.vel.z], t: 0 }); u.toast('Colis largué'); }
   }
   // --- un pas de simulation
@@ -78,7 +78,7 @@ export class Epreuve {
     const a = this.a, f = a.f, s = this.s, B = this.base(), vifs = s.F.filter(q => q[2] > 0), q = this.eau;
     for (const u of vifs) u[2] = Math.min(1.15, u[2] + dt / 420); s.pr -= dt; if (s.pr < 0 && vifs.length && s.F.length < 12) { s.pr = 110; const u = vifs[Math.floor(hz(s.F.length, s.n) * vifs.length)], W = a.wx.w[0] + 180, [X, Y] = offset(u[0], u[1], W + (hz(s.F.length, 5) - .5) * 70, 85); s.F.push([X, Y, .35]); a.ui.toast('Le feu gagne du terrain sous le vent', 1); }
     if (this.att > 0 && (this.att -= dt) <= 0) { const g = this.avant - s.F.reduce((t, u) => t + u[2], 0); a.ui.toast(vifs.length === 0 ? 'Feu éteint !' : g > 1.1 ? 'Beau largage, en plein dessus !' : g > .35 ? `Touché. Encore ${plur(vifs.length, 'foyer')}` : this.haut > 130 ? 'Trop haut : l\'eau s\'est dispersée. Vise 30 à 60 m du sol' : 'À côté. Largue juste avant de passer au-dessus', g <= .35); }
-    const plein = f.surEau && f.s.ecope || f.onGround && f.d.gs < 2 && between(f.x, f.y, B.x, B.y).d < 4000; this.remplit = plein && s.eau < q.l; if (this.remplit) { s.eau = Math.min(q.l, s.eau + q.l / 12 * dt); f.payload = this.sec + s.eau; if (s.eau >= q.l) a.ui.toast('Réservoir plein. Repars !'); }
+    const plein = f.surEau && f.s.ecope && f.d.gs > 28 || f.onGround && f.d.gs < 2 && between(f.x, f.y, B.x, B.y).d < 4000; this.remplit = plein && s.eau < q.l; if (this.remplit) { s.eau = Math.min(q.l, s.eau + q.l / 12 * dt); f.payload = this.sec + s.eau; if (s.eau >= q.l) a.ui.toast('Réservoir plein. Repars !'); }
     f.trappes = clamp((f.trappes || 0) + (this.lache > 0 ? 3 : -1.2) * dt, 0, 1); f.ecopes = clamp((f.ecopes || 0) + (this.remplit && f.surEau ? 2 : -2) * dt, 0, 1);
     if (!vifs.length && !s.fini) { s.fini = s.t; this.bil = 4; }
     if (this.bil > 0 && (this.bil -= dt) <= 0) { const par = this.J.par || 480, mn = Math.ceil(this.J.n / 2), sc = 100 - Math.max(0, s.fini - par) / 12 - Math.max(0, s.n - mn) * 5 - Math.max(0, s.F.length - this.J.n) * 4; this.fin(sc, 'Feu éteint', [['Temps', duree(s.fini)], ['Largages', s.n], ['Foyers éteints', s.F.length]]); }
@@ -106,7 +106,7 @@ export class Epreuve {
   // --- affichage
   texte() { // ligne d'état en haut de l'écran
     if (!this.on || this.s.bilan) return ''; const s = this.s, f = this.a.f; if (this.sp) return this.sp.texte(this);
-    if (s.k === 'feu') { const V = s.F.filter(q => q[2] > 0); if (!V.length) return 'Feu éteint'; const q = this.eau, n = Math.round(s.eau / q.l * q.n * 10) / 10 | 0; if (this.remplit) return `Remplissage : ${Math.round(s.eau / q.l * 100)} %`; if (n < 1 && !(this.lache > 0)) { const B = this.base(); return `Réservoir vide. ${this.nomB} : ${this.vers(B.x, B.y).t}`; } let b = null; for (const u of V) { const v = this.vers(u[0], u[1]); if (!b || v.d < b.d) b = v; } return `Feu : ${b.t}. ${plur(V.length, 'foyer')}, ${plur(n, 'largage')}${b.d < 1500 && !f.onGround ? `, hauteur ${Math.round(f.d.agl / 5) * 5} m` : ''}`; }
+    if (s.k === 'feu') { const V = s.F.filter(q => q[2] > 0); if (!V.length) return 'Feu éteint'; const q = this.eau, n = Math.round(s.eau / q.l * q.n * 10) / 10 | 0; if (this.remplit) return `Remplissage : ${Math.round(s.eau / q.l * 100)} %`; if (n < 1 && !(this.lache > 0)) { const B = this.base(); if (f.s.ecope) return f.surEau ? 'Écope : garde 70 à 80 kt' : 'Réservoir vide. Écope sur la mer, volets 15, 70 à 80 kt'; return `Réservoir vide. ${this.nomB} : ${this.vers(B.x, B.y).t}`; } let b = null; for (const u of V) { const v = this.vers(u[0], u[1]); if (!b || v.d < b.d) b = v; } return `Feu : ${b.t}. ${plur(V.length, 'foyer')}, ${plur(n, 'largage')}${b.d < 1500 && !f.onGround ? `, hauteur ${Math.round(f.d.agl / 5) * 5} m` : ''}`; }
     if (s.ph === 'va') return `Zone de recherche : ${this.vers(...s.Z).t}. Cherche une fumée orange`; if (s.ph === 'largue') return `Alpinistes : ${this.vers(...s.V).t}. ${s.sac} colis`; const B = this.base(); return `${this.nomB} : ${this.vers(B.x, B.y).t}. Piste ${this.J.rw}`;
   }
   points() { // repères de la carte : [x, y, nom, couleur]

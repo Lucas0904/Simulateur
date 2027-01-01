@@ -1,7 +1,7 @@
 // Pannes : ce qui casse, quand, et comment le pilote s'en sort. Rien ne se passe sans panne demandée.
 // État dans f.pn (texte simple, copié par le rembobinage) et f.bloc (freins, train, volets, essence), lus par js/physics.js.
 import { clamp } from './geo.js';
-const FT = .3048, NEUFS = ['atr72', 'b737', 'b777', 'a380'], JET = ['a320', 'a350', 'falcon8x', 'rafale', 'dhc6', ...NEUFS], LIGNE = ['a320', 'a350', 'falcon8x', ...NEUFS];
+const FT = .3048, NEUFS = ['atr72', 'cl415', 'b737', 'b777', 'a380'], JET = ['a320', 'a350', 'falcon8x', 'rafale', 'dhc6', ...NEUFS], LIGNE = ['a320', 'a350', 'falcon8x', ...NEUFS];
 export const PANNES = {
   moteur: { n: 'Panne moteur', d: 'Un moteur casse et ne repart pas.', pour: ['dr400', 'tbm930', ...JET] },
   extinction: { n: 'Extinction moteur', d: 'Le moteur s\'éteint, mais il peut repartir.', pour: ['dr400', 'tbm930', ...LIGNE] },
@@ -14,7 +14,7 @@ export const PANNES = {
   carbu: { n: 'Givrage du carburateur', d: 'Le régime baisse peu à peu.', pour: ['dr400'] },
 };
 for (const k in PANNES) if (k !== 'carbu' && PANNES[k].pour.includes('dr400')) PANNES[k].pour.push('dr500'); // injection : pas de givrage du carburateur
-PANNES.train.pour.splice(PANNES.train.pour.indexOf('dhc6'), 1); for (const k of ['extinction', 'volets', 'badin']) PANNES[k].pour.push('dhc6'); // train fixe
+PANNES.pression.pour.splice(PANNES.pression.pour.indexOf('cl415'), 1); PANNES.train.pour.splice(PANNES.train.pour.indexOf('dhc6'), 1); for (const k of ['extinction', 'volets', 'badin']) PANNES[k].pour.push('dhc6'); // train fixe
 export const pannesDe = id => Object.keys(PANNES).filter(k => PANNES[k].pour.includes(id));
 const psat = h => 101325 * Math.pow(Math.max(.05, 1 - 2.25577e-5 * h), 5.2559);
 

@@ -3,7 +3,7 @@
 import { MISSIONS, WX } from './content.js';
 import { PLANES } from './planes.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), nom = s => String(s || '').replace(/[^\p{L}\p{N} '_-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
-const CHOIX = ['Feu de forêt dans les Maures', 'Altiport de Courchevel', 'Appontage en Rafale', 'Vent de travers à Brest', 'Secours en montagne', 'La piste de Saba', 'Catapultage et retour à bord', 'Coucher de soleil sur Nice', 'Le col de Saint-Barthélemy', 'Feu de lac au Canadair', 'Maho Beach'];
+const CHOIX = ['Feu de forêt dans les Maures', 'Altiport de Courchevel', 'Appontage en Rafale', 'Vent de travers à Brest', 'Secours en montagne', 'La piste de Saba', 'Catapultage et retour à bord', 'Coucher de soleil sur Nice', 'Le col de Saint-Barthélemy', 'Canadair au-dessus de Bormes', 'Maho Beach'];
 const p2 = n => String(n).padStart(2, '0'), hz = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 export class Defi {

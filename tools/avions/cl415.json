@@ -1,0 +1,36 @@
+{
+ "alias": {
+  "Aircraft/Bombardier-415": "Bombardier-415"
+ },
+ "skip": [
+  "light/",
+  "shadow",
+  "Pilot/",
+  "Effects/",
+  "Instruments/"
+ ],
+ "skipobj": [
+  "^propblur",
+  "^propdisc",
+  "^tmp$"
+ ],
+ "inside": "Interior",
+ "maxtex": 1024,
+ "tex": {
+  "texture": 2048
+ },
+ "replace": {
+  "texture": "tools/avions/cl415-peinture.png"
+ },
+ "knob": 1,
+ "heirs": 1,
+ "groupes": 1,
+ "gz": 1,
+ "live": [
+  "^gear/gear",
+  "^engines/engine.*rpm",
+  "^surface-positions/",
+  "^controls/",
+  "door-positions/(ecopes|water)"
+ ]
+}
