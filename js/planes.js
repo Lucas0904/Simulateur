@@ -44,7 +44,7 @@ export const PLANES = {
   cl415: {
     ...base, ...light, id: 'cl415', name: 'Canadair CL-415', short: 'Canadair', cat: 'Avion amphibie bombardier d\'eau', from: 'Le Pélican de la Sécurité civile : il se pose sur la mer ou sur un lac, remplit 6 137 litres en 12 secondes et les largue sur le feu.',
     empty: 12995, payload: 0, fuel: 4626, fuel0: 0.5, Imass: 16000, I: inertia(16000, 28.63, 19.82, 0.26, 0.36, 0.38),
-    S: 100.34, b: 28.63, c: 3.53, L: 19.82, CL0: 0.14, CLa: 5.2, CLmax: 1.5, CD0: 0.0505, k: 0.049, Cm0: 0.05, Cma: -1.7, Cmq: -36, Cmde: 1.15, Clda: 0.042, Clp: -0.55, Cnb: 0.09, Cndr: 0.06, Mcr: 0.5, gearCD: 0.022, gearT: [7, 7], vlo: [140, 140], vle: 150, flapT: 5, servo: 3,
+    S: 100.34, b: 28.63, c: 3.53, L: 19.82, CL0: 0.14, CLa: 5.2, CLmax: 1.5, CD0: 0.0505, k: 0.049, Cm0: 0.05, Cma: -1.7, Cmq: -36, Cmde: 1.15, Clda: 0.042, Clp: -0.55, Cnb: 0.09, Cndr: 0.06, Mcr: 0.5, gearCD: 0.027, gearT: [7, 7], vlo: [140, 140], vle: 150, flapT: 5, servo: 3,
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 190 }, { n: '10', CL: 0.3, CLm: 0.34, CD: 0.012, Cm: -0.03, v: 150 }, { n: '15', CL: 0.45, CLm: 0.48, CD: 0.022, Cm: -0.045, v: 145 }, { n: '25', CL: 0.72, CLm: 0.68, CD: 0.05, Cm: -0.07, v: 135 }],
     engines: [-3.41, 3.41].map(x => ({ type: 'turboprop', P: 1775e3, Ts: 33000, eta: 0.785, flat: 1.25, rpm: 1200, sfc: 0.0000785, windmill: 0.4, windN: 3, drag: 0.1, disc: 12.38, queue: 0.2, p: [x, 2.16, -3.4] })), cgY: 0.9,
     gear: gearSet(0, -2.56, -6.41, 2.39, -2.56, 0.73, 6, 4.6, 65), maxSink: 5, gBreak: 4.5,

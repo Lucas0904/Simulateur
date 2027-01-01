@@ -36,6 +36,7 @@ export const MISSIONS = [
   { t: 'Pointe-à-Pitre vers Fort-de-France', p: 'a320', from: 'TFFR', to: 'TFFF', start: 'rwy', wx: 'beau', h: 13.5, d: "Une demi-heure de vol dans l'alizé, avec la Dominique et la montagne Pelée sur la route.", lv: 1 },
   { t: 'Le col de Saint-Barthélemy', p: 'dhc6', to: 'TFFJ', rw: '10', start: 'f3', wx: 'beau', h: 15, d: "Passe au ras du col de la Tourmente, puis plonge vers 646 m de piste qui finissent sur la plage.", lv: 3 },
   { t: 'Maho Beach', p: 'a350', to: 'TNCM', rw: '10', start: 'f10', wx: 'beau', h: 18, d: "Finale à Saint-Martin au-dessus de l'eau turquoise, la plage juste devant le seuil. Vise les marques et freine fort.", lv: 2 },
+  { t: 'Retour du Pélican', p: 'cl415', to: 'LFKJ', start: 'f5', wx: 'beau', h: 17, d: "Ramène le Canadair à Ajaccio, au-dessus du golfe. Train sorti, volets 25, 84 kt en finale.", lv: 1 },
   { t: 'La piste de Saba', p: 'dhc6', to: 'TNCS', rw: '12', start: 'f3', wx: 'beau', h: 14, d: "La plus courte piste commerciale du monde : 400 m au-dessus des falaises.", lv: 3 },
 ];
 const A = { park: ['Frein de parc serré', f => f.park], rel: ['Frein de parc desserré', f => !f.park], gup: ['Train rentré', f => f.gearPos < .01], gdn: ['Train sorti, verrouillé', f => f.gearPos > .99], f0: ['Volets rentrés', f => f.flap === 0], arm: ['Spoilers armés', f => f.armed] };

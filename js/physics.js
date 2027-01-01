@@ -369,8 +369,9 @@ export class Flight {
     // --- poids, puis roues dans le repère monde
     _f.applyQuaternion(this.q); _f.y -= this.mass * G;
     const sc = scaleAt(this.y); let wheels = 0, sinkMax = 0;
+    const eau = s.flot && w.eau && this.pos.y - d.gnd < 12 && w.eau(this.x, this.y); // hydravion au-dessus de l'eau
     s.gear.forEach((gr, k) => {
-      if (this.gearPos < 0.95 && !s.fixedGear) { this.comp[k] = 0; return; }
+      if (eau || this.gearPos < 0.95 && !s.fixedGear) { this.comp[k] = 0; return; }
       _p.set(gr.p[0], gr.p[1], gr.p[2]).applyQuaternion(this.q);
       const gx = this.x + _p.x / sc, gy = this.y - _p.z / sc; let h = w.height(gx, gy) - (this.pos.y + _p.y);
       const hard = h > -0.05 ? w.surface ? w.surface(gx, gy) : 1 : 1; if (h > -0.05) h += bosse(gx, gy) * (hard ? 1 : 6); // inégalités du sol : la piste vibre un peu, l'herbe secoue
@@ -403,7 +404,7 @@ export class Flight {
     if (this.settle) this.settle = Math.max(0, this.settle - dt);
 
     // --- hydravion : coque et ballonnets dans l'eau
-    const eau = s.flot && w.eau && this.pos.y - d.gnd < 12 && w.eau(this.x, this.y); this.surEau = false; if (eau) this.coque(dt);
+    this.surEau = false; if (eau) this.coque(dt);
     // --- structure : toute autre partie qui touche
     for (const h of s.hull) {
       if (eau && (h[1] < 0 || h[3] === 'w') && this.enfonce < 2.2) continue; // l'eau porte la coque
