@@ -11,6 +11,8 @@ import { PANNEAUX, Plafonnier } from './plafonnier.js';
 import { manettes } from './manettes.js';
 import { moteurAtr } from './ecrans-atr.js';
 import { cabineAtr } from './cabine-atr.js';
+import { moteur415 } from './ecrans-415.js';
+import { cabine415 } from './cabine-415.js';
 import { Lots } from './lots.js';
 
 const lcd = v => Object.assign((c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }, { cle: S => [S.f && S.f.sys ? S.f.sys.niv + '/' + (S.f.sys.ecr > 0) + '/' + (S.f.sys.ecr < 22) : '', ...v(S)].join() }); // fenêtres du FCU
@@ -42,6 +44,8 @@ export const FG = {
     lights: { nav: [[-13.45, 1.75, .6, 'r'], [13.45, 1.75, .6, 'g'], [0, .9, 15.4, 'w']], strobe: [[-13.45, 1.75, .8, 'w'], [13.45, 1.75, .8, 'w']], beacon: [[0, 5.35, 14.2, 'r'], [0, -1.5, 1, 'r']], land: [[-1.9, -.9, -.6], [1.9, -.9, -.6], [0, -1.5, -10.4]], k: 1.8 } },
   dhc6: { url: 'assets/dhc6/', off: [0, -.35, .45], eye: [-.46, .41, -2.7], pitch: -12, fov: 64, gloss: /^paint2-r$/, props: otterProps, prop: [], hemi: 4, noOut: true, helices: [[-2.857, 1.012, -2.68, 1.295], [2.857, 1.012, -2.68, 1.295]],
     lights: { nav: [[-9.8, .98, -.2, 'r'], [9.8, .98, -.2, 'g'], [0, 1.6, 9.1, 'w']], strobe: [[-9.8, .98, 0, 'w'], [9.8, .98, 0, 'w']], beacon: [[0, 3.7, 8.3, 'r']], land: [[-5, .75, -.9], [5, .75, -.9]], k: 1.4 } },
+  cl415: { url: 'assets/cl415/', off: [0, 1.9, 1.85], eye: [-.58, .87, -5.39], pitch: -12, fov: 66, gloss: /^texture$/, props: canadairProps, prop: [], hemi: 4.4, noOut: true, cabine: cabine415, helices: [[-3.41, .262, -5.3, 2.04], [3.41, .262, -5.3, 2.04]],
+    lights: { nav: [[-14.2, -.3, -1.1, 'r'], [14.2, -.3, -1.1, 'g'], [0, 2.9, 9.8, 'w']], strobe: [[-14.2, -.3, -.9, 'w'], [14.2, -.3, -.9, 'w']], beacon: [[0, 4.4, 8.9, 'r'], [0, -.4, -3, 'r']], land: [[-8.5, -.6, -2.1], [8.5, -.6, -2.1]], k: 1.9 } },
   // Rafale : extérieur seulement, la cabine reste celle de js/cockpit.js
   rafale: { url: 'assets/rafale/', ext: true, masque: i => i < 14 && i !== 11 || i > 14 && i < 32 || i === 55 || i === 57, creux: (x, y, z) => Math.abs(x) < .385 && y > .2 && y < 1.46 && z > -6.1 && z < -2.62, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
     lights: { nav: [[-5.2, .2, 3, 'r'], [5.2, .2, 3, 'g'], [0, 3.1, 6.2, 'w']], land: [[0, -.7, -3.9]], k: 1.2 } },
@@ -208,6 +212,12 @@ function otterProps(P, f, S, dt, A) {
   P[c + 'flight/elevator'] = P[c + 'flight/elevator-smooth'] = -clamp(f.sf.e, -1, 1); P[c + 'flight/aileron'] = P[c + 'flight/aileron-smooth'] = clamp(f.sf.a, -1, 1); P[c + 'flight/rudder'] = clamp(f.sf.r, -1, 1); P[c + 'flight/elevator-trim'] = -(f.trim || 0); P[c + 'gear/tiller'] = f.onGround ? clamp(f.in.yaw || 0, -1, 1) * clamp(1 - d.gs / 20, 0, 1) : 0; sw(c + 'gear/parkingbrake-lever-pos', f.park ? 1 : 0); const F = [0, 10 / 37.5, 20 / 37.5, 1], n = f.flapPos, j = Math.min(2, Math.floor(n)); P['surface-positions/flap-pos-norm'] = lerp(F[j], F[j + 1], n - j); sw(c + 'flight/flaplever-pos', F[f.flap] ?? 1);
   for (const [k, v] of [['dc-master', w.bat], ['aft-boost-pump', w.pg], ['fwd-boost-pump', w.pd], ['inverter', w.bat], ['master-avionics', w.bat]]) sw(c + 'electric/' + k + '-pos', v ? 1 : 0); sw(c + 'electric/power-source-pos', w.ext ? 1 : 0); sw(c + 'fuel/tank-selector-pos', 0); sw(c + 'lighting/beacon-pos', w.balise ? 1 : 0); for (const k of ['nav-lights-pos', 'strobe-pos', 'landing-light-pos[0]', 'landing-light-pos[1]']) P[c + 'lighting/' + k] = 1;
   for (const k of [0, 1, 2]) { slew(P, `gear/gear[${k}]/compression-m`, f.onGround ? .1 : 0, dt * 6); P[`gear/gear[${k}]/rollspeed-ms`] = f.onGround ? d.gs : 0; }
+}
+function canadairProps(P, f, S, dt) { // CL-415 : hélices, train, volets, écopes et trappes à eau
+  const d = f.d, c = 'controls/', e = 'surface-positions/', g = f.gearPos; f.eng.forEach((q, i) => { const k = `engines/engine[${i}]/`, n = moteur415(f, i).np; slew(P, k + 'thruster/prop_rpm', n, dt * 2); const r = P[k + 'thruster/prop_rpm']; P[k + 'rpm'] = r > 60 ? Math.max(235, r / 4) : r; P[c + `engines/engine[${i}]/throttle`] = f.reverse ? 0 : f.in.thr; });
+  P[e + 'elevator-pos-norm'] = clamp(f.sf.e, -1, 1) * 1.4; P[e + 'left-aileron-pos-norm'] = clamp(f.sf.a, -1, 1) * 1.2; P[e + 'right-aileron-pos-norm'] = -clamp(f.sf.a, -1, 1) * 1.2; P[e + 'rudder-pos-norm'] = clamp(f.sf.r, -1, 1) * 1.5; P[c + 'flight/rudder'] = f.onGround && g > .9 ? clamp(f.in.yaw || 0, -1, 1) * clamp(1 - d.gs / 20, 0, 1) : 0;
+  const F = [0, .4, .6, 1], n = f.flapPos, j = Math.min(2, Math.floor(n)); P[e + 'flap-pos-norm'] = lerp(F[j], F[j + 1], n - j) * 25 / 35; for (const k of [0, 1, 2]) { P[`gear/gear[${k}]/position-norm`] = g; P[`gear/gear[${k}]/rollspeed-ms`] = f.onGround && g > .9 ? d.gs : 0; }
+  slew(P, 'sim/model/door-positions/ecopes/position-norm', f.ecopes || 0, dt * 2); slew(P, 'sim/model/door-positions/water/position-norm', f.trappes || 0, dt * 4);
 }
 function a350Props(P, f, S, dt) {
   const d = f.d, G = 'sim/multiplay/generic/float', gp = f.gearPos, gd = f.onGround, c = 'controls/'; f.eng.forEach((e, i) => { const on = e.on && f.fuel > 0; P[`engines/engine[${i}]/n1`] = on ? 19.5 + e.n ** .8 * 79 : Math.max(Math.min(12, d.tas * .08), 19.5 * e.r); slew(P, `engines/engine[${i}]/reverser-pos-norm`, f.reverse ? 1 : 0, dt); P[c + `engines/engine[${i}]/throttle`] = f.reverse ? 0 : f.in.thr; slew(P, c + `engines/engine[${i}]/reverser`, f.reverse ? 1 : 0, dt * 6); });

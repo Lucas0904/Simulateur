@@ -1,7 +1,7 @@
 // Pilote simulé qui reprend la main à 60 m et se pose au manche : vise le plan, arrondit, garde l'axe, avec 0,2 s de réaction.
 // Sert à tests/examens.mjs et, chargé dans la page, aux vols complets.
 import { KT, wrap180, clamp } from '../js/geo.js';
-const ARR = { atr72: 12, dhc6: 5, b737: 12, b777: 14, a380: 15, tbm930: 7, falcon8x: 9, a320: 14, a350: 14, dr400: 4, dr500: 4, rafale: 9 }; // début d'arrondi en mètres
+const ARR = { atr72: 12, dhc6: 5, cl415: 7, b737: 12, b777: 14, a380: 15, tbm930: 7, falcon8x: 9, a320: 14, a350: 14, dr400: 4, dr500: 4, rafale: 9 }; // début d'arrondi en mètres
 export function pilote(f, a, biais = 0) {
   const s = f.s, hf = ARR[s.id] + biais, V0 = s.vref * KT, F = []; let I = 0, R = 0, A = 0, v0 = 0, tr = 0; const c0 = { p: 0, r: 0, y: 0 }, u = { p: 0, r: 0 };
   return { main: 0, gaz0: 0, pas(dt, o) {

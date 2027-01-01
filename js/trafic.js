@@ -17,7 +17,7 @@ const ROLES = { // configurations habituelles des grands terrains parisiens, ven
   LFPG: [{ arr: ['26L', '27R'], dep: ['26R', '27L'] }, { arr: ['08R', '09L'], dep: ['08L', '09R'] }], LFPO: [{ arr: ['25'], dep: ['24'] }, { arr: ['06'], dep: ['07'] }],
 };
 const nz = id => -PLANES[id].gear.find(g => g.steer).p[2], mg = id => Math.max(...PLANES[id].gear.map(g => g.p[2])), bas = id => -Math.min(...PLANES[id].gear.map(g => g.p[1]));
-export const D = Object.fromEntries([...TAILLE, ...Object.keys(PLANES).filter(k => !TAILLE.includes(k))].map(id => [id, { nez: nz(id), roues: mg(id), bas: bas(id), wb: nz(id) + mg(id), L: PLANES[id].L, b: PLANES[id].b, vr: PLANES[id].vr * KT, vref: PLANES[id].vref * KT, jet: !['dr400', 'dr500', 'tbm930', 'atr72', 'dhc6'].includes(id) }]));
+export const D = Object.fromEntries([...TAILLE, ...Object.keys(PLANES).filter(k => !TAILLE.includes(k))].map(id => [id, { nez: nz(id), roues: mg(id), bas: bas(id), wb: nz(id) + mg(id), L: PLANES[id].L, b: PLANES[id].b, vr: PLANES[id].vr * KT, vref: PLANES[id].vref * KT, jet: !['dr400', 'dr500', 'tbm930', 'atr72', 'dhc6', 'cl415'].includes(id) }]));
 const alea = L => L[Math.floor(Math.random() * L.length)];
 
 // Modèle simplifié : les points voisins sont réunis sur une grille de pas c, les triangles aplatis disparaissent
