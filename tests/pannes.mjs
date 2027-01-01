@@ -7,7 +7,7 @@ import { FT, latToY } from '../js/geo.js';
 const monde = { height: () => 0, normal: (x, y, o) => o.set(0, 1, 0), windAt: (h, o) => o.set(0, 0, 0), turb: 0, dT: 0, qnh: 1013.25 }, dt = 1 / 60; let bad = 0;
 const ck = (n, ok, v = '') => { if (!ok) bad++; console.log(`  ${ok ? 'ok ' : 'NON'} ${n} ${v}`); };
 for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(PLANES)) {
-  const s = PLANES[id], jet = s.engines[0].type === 'jet'; console.log(s.name);
+  const s = PLANES[id], jet = s.engines[0].type === 'jet' || !!s.ligne || id === 'dhc6'; console.log(s.name);
   const vol = (alt, kt) => { const f = new Flight(s, monde), a = new Autopilot(f), p = new Pannes(() => .3); p.raz(f); f.placeInAir(0, latToY(48), alt * FT, 90, kt || s.vy * 1.3); a.engage(); a.athr = true; a.spd = Math.round(kt || s.vy * 1.3); a.alt = alt; a.hdg = 90; return [f, a, p]; };
   const run = (f, a, p, T, g) => { const M = []; for (let t = 0; t < T && !f.crashed; t += dt) { g && g(t); a.update(dt); f.step(dt); const m = p.pas(f, a, dt); if (m) M.push(m); } return M; };
   { const [f, a, p] = vol(4000); run(f, a, p, 60); ck('vol normal sans panne', !f.pn.length && !f.crashed); }
@@ -16,7 +16,7 @@ for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(PLANES)) {
   { const [f, a, p] = vol(6000), q = p.declenche(f, 'feu'); run(f, a, p, 310, () => { f.pos.y = 6000 * FT; f.vel.y = 0; }); ck('feu ignoré : vol perdu', /Feu/.test(f.crashed || ''), f.crashed || ''); }
   if (PANNES.pression.pour.includes(id)) {
     { const [f, a, p] = vol(28000), q = p.declenche(f, 'pression'); run(f, a, p, 200); ck('sans masque : perte de connaissance', /oxygène/.test(f.crashed || ''), Math.round(f.time) + ' s'); }
-    { const [f, a, p] = vol(28000), q = p.declenche(f, 'pression'); run(f, a, p, 20); p.agir(f, 'masque', q); a.athr = false; f.in.thr = 0; f.spoil = 1; a.alt = 10000; a.ver = 'VS'; a.vsOn = true; a.vs = id === 'tbm930' ? -5000 : -6000; for (let i = 0; i < 90 && !q.fini; i++) run(f, a, p, 5, () => { f.in.thr = 0; }); ck('avec masque et descente : sauvé', !!q.fini && !f.crashed, `${Math.round(f.d.alt / FT)} ft, cabine ${Math.round(f.cab)}`); }
+    { const [f, a, p] = vol(Math.min(28000, s.ceil - 1000)), q = p.declenche(f, 'pression'); run(f, a, p, 20); p.agir(f, 'masque', q); a.athr = false; f.in.thr = 0; f.spoil = s.af ? 1 : 0; a.alt = 10000; a.ver = 'VS'; a.vsOn = true; a.vs = id === 'tbm930' ? -5000 : s.af ? -6000 : -3500; for (let i = 0; i < 90 && !q.fini; i++) run(f, a, p, 5, () => { f.in.thr = 0; }); ck('avec masque et descente : sauvé', !!q.fini && !f.crashed, `${Math.round(f.d.alt / FT)} ft, cabine ${Math.round(f.cab)}`); }
   }
   if (!s.fixedGear) { const [f, a, p] = vol(4000, s.vlo[0] - 25), q = p.declenche(f, 'train'); f.gear = 1; run(f, a, p, 25); ck('train bloqué, découvert', f.gearPos < .1 && !!q.vu); p.agir(f, 'secours', q); run(f, a, p, 30); ck('sortie de secours', f.gearPos > .99 && !!q.fini); f.gear = 0; run(f, a, p, 20); ck('train ne rentre plus', f.gearPos > .99); }
   if (PANNES.volets.pour.includes(id)) { const [f, a, p] = vol(4000, s.flaps[1].v - 15), q = p.declenche(f, 'volets'); f.flap = 1; run(f, a, p, 10); ck('volets bloqués, découverts', f.flapPos === 0 && !!q.vu); }

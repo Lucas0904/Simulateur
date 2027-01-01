@@ -6,11 +6,14 @@ z = [x0, z0, pas, nx, ny, base, [altitudes en dm au-dessus de la base], "poids 0
 """
 import sys, json, math, io, os, urllib.request, concurrent.futures as cf
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'antilles')); import local # relief des Antilles
 from PIL import Image
 from scipy.ndimage import percentile_filter, gaussian_filter, distance_transform_edt
 R = 6378137; W = 2 * math.pi * R; Z = 14; PAS = 50; ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AP = {a[0]: a for a in json.load(open(ICI + '/data/airports.json')) if isinstance(a, list)} if isinstance(json.load(open(ICI + '/data/airports.json')), list) else None
 def tuile(k):
+    b = local.relief(13, k[0] >> 1, k[1] >> 1)
+    if b: a = np.asarray(Image.open(io.BytesIO(b)).convert('RGB')).astype(np.int32); i, j = (k[0] & 1) * 128, (k[1] & 1) * 128; return k, a[j:j + 128, i:i + 128].repeat(2, 0).repeat(2, 1)
     for i in range(4):
         try: return k, np.asarray(Image.open(io.BytesIO(urllib.request.urlopen(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{Z}/{k[0]}/{k[1]}.png', timeout=30).read())).convert('RGB')).astype(np.int32)
         except Exception as e: err = e

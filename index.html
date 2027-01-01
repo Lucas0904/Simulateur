@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css"><link rel="stylesheet" href="atc.css"><link rel="stylesheet" href="nav.css"><link rel="stylesheet" href="acces.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
-<body><div id="bord"></div><script>if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('app')</script>
+<body><div id="bord"></div><script>if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('app');if(Math.min(screen.width,screen.height)<500){document.documentElement.classList.add('tel');document.querySelector('meta[name=theme-color]').content='#000000'}</script>
 <canvas id="gl"></canvas>
 <div id="fly" hidden>
   <div id="amis" hidden></div>

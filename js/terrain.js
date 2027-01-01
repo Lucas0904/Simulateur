@@ -3,10 +3,14 @@ import * as THREE from '../vendor/three.module.min.js';
 import { Brume } from './brume.js';
 import './grade.js';
 import { WORLD, clamp, smooth, scaleAt } from './geo.js';
+import { zone, ign, relief as reliefA, seule, fond, image, morceau } from './antilles.js';
 
 const HMAX = 13, HMIN = 6, N = 32;
-const HURL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+let ecran; const charge = () => { ecran = ecran || typeof document !== 'undefined' && document.getElementById('load'); return ecran && !ecran.classList.contains('off'); }; // derrière l'écran de chargement
+const HURL = (z, x, y) => reliefA(z, x, y) || `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 export const PHOTO = (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`;
+// Photo en image : celle de l'IGN, ou le morceau d'une tuile préparée pour les îles des Antilles qu'il ne couvre pas
+export const vue = async (z, x, y) => await morceau(z, x, y) || fetch(PHOTO(z, x, y)).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b));
 const key = (z, x, y) => z * 4398046511104 + x * 2097152 + y;
 const tx = (z, mx) => (mx / WORLD + 0.5) * 2 ** z, ty = (z, my) => (0.5 - my / WORLD) * 2 ** z;
 
@@ -23,7 +27,7 @@ const ignTuile = async (z, x, y) => {
     for (let c = 0; c < 256; c++) { let h = 0; for (let k = 0; k < 4; k++) { const v = L[k][0] ? L[k][0][L[k][1] + c] : NaN; h += vrai(v) ? v * w[k] : NaN; } o[j * 256 + c] = h; } }
   return o;
 };
-const FR = (z, x, y) => { const n = 2 ** z, u = (x + .5) / n, v = (y + .5) / n; return u > .4855 && u < .5275 && v > .3335 && v < .3745; }; // métropole et Corse
+const FR = (z, x, y) => { const n = 2 ** z, u = (x + .5) / n, v = (y + .5) / n; return u > .4855 && u < .5275 && v > .3335 && v < .3745 || ign(z, x, y); }; // métropole et Corse, Guadeloupe et Martinique
 const pente = (d, z, y) => { let q = 0; for (let j = 4; j < 252; j += 8) for (let i = 4; i < 252; i += 8) q += Math.abs(d[j * 256 + i] - d[j * 256 + i + 4]) + Math.abs(d[j * 256 + i] - d[(j + 4) * 256 + i]); return q / (31 * 31 * 2) / (4 * WORLD / 2 ** z / 256 * scaleAt(WORLD / 2 - (y + .5) * WORLD / 2 ** z)); };
 let relN = 0; const relQ = [], relP = () => { while (relN < 8 && relQ.length) { relN++; let b = 0, v = 1e9; relQ.forEach((q, i) => { const e = q.d(); if (e < v) { v = e; b = i; } }); relQ.splice(b, 1)[0]().finally(() => { relN--; relP(); }); } };
 // Remplace d par le relief de l'IGN ; hors de France (points absents), le relief libre reste, avec un fondu sur une dizaine de points.
@@ -50,7 +54,7 @@ export const satellite = (x, y) => { const k = x + '/' + y; let p = sat.get(k); 
 async function comble(b, z, x, y) {
   petitC.drawImage(b, 0, 0, 16, 16); const q = petitC.getImageData(0, 0, 16, 16).data; let n = 0; for (let i = 0; i < 1024; i += 4) if (q[i] + q[i + 1] + q[i + 2] > 762) n++;
   if (!n) return b; if (n === 256) { b.close(); return null; }
-  const s = 2 ** (z - 12), f = await satellite(Math.floor(x / s), Math.floor(y / s)); if (!f) return b;
+  const a = fond(z, x, y), s = a ? a.s : 2 ** (z - 12), f = await (a ? image(a) : satellite(Math.floor(x / s), Math.floor(y / s))); if (!f) return b;
   const c = document.createElement('canvas'), w = c.width = c.height = b.width, g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const im = g.getImageData(0, 0, w, w), d = im.data;
   let A = new Float32Array(w * w), B = new Float32Array(w * w); for (let i = 0; i < A.length; i++) A[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 250 ? 1 : 0;
   // du blanc isolé (toit, neige) reste ; le bord du vrai blanc s'élargit de 4 points, puis se fond sur une dizaine
@@ -109,7 +113,7 @@ void main(){
 }`;
 const FRAG = `
 precision highp float;
-uniform sampler2D map, herbe, mk, ton, rel; uniform float hasTon, hasRel; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec4 uSais; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet; uniform vec4 uMer;
+uniform sampler2D map, herbe, mk, ton, rel; uniform float hasTon, hasRel; uniform float hasMk, hasMap, uNight, uFog, uTime, uSnow, uSeed; uniform vec4 uSais; uniform vec3 uSun, uSunC, uAmb, uFogC, uFogS; uniform vec2 uOff; uniform float uWet, uEt; uniform vec4 uMer;
 varying vec2 vUv, vMk, vRel; varying vec3 vN; varying vec3 vW; varying float vRaw; varying float vH;
 #include <brume>
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -135,7 +139,7 @@ if (d < 2500.) p0 = max(p0 * .35, p0 + (p0 - textureLod(map, vUv, max(lA + 1.6, 
 #ifdef EAU
 if (vRaw < 5. && vH < 5.) flou = textureLod(map, vUv, max(lA + 4.5, 0.)).rgb; if (vRaw < .6 && vH < 1.5) { vec3 bl = textureLod(map, vUv, max(lA + 1.8, 0.)).rgb; blc = smoothstep(.70, .82, max(min(bl.r, min(bl.g, bl.b)), min(p0.r, min(p0.g, p0.b)))); flou = textureLod(map, vUv, max(lA + 2.5, 0.)).rgb; vec3 b7 = textureLod(map, vUv, max(lA + 7., 0.)).rgb; ph *= 1. - smoothstep(.62, .8, max(max(bl0, min(p0.r, min(p0.g, p0.b))), min(flou.r, min(flou.g, flou.b)))); bdp = 1. - smoothstep(.36, .62, max(min(b7.r, min(b7.g, b7.b)), min(flou.r, min(flou.g, flou.b)) - .1)) * smoothstep(.12, .04, max(b7.r, max(b7.g, b7.b)) - min(b7.r, min(b7.g, b7.b))); }
 #endif
- /* en mer, la photo s'arrête : on s'en écarte peu à peu */ { float tm = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., sat = smoothstep(17.5, 21., tm), l0 = max(dot(p0, vec3(.3,.6,.1)), .004); /* jusqu'au niveau 12, l'IGN sert une image satellite aux couleurs vives, ensuite la photo aérienne, plus grise : mêmes teintes pour les deux, réglage mesuré sur seize lieux */
+ /* en mer, la photo s'arrête : on s'en écarte peu à peu */ { float tm = uEt * length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., sat = smoothstep(17.5, 21., tm), l0 = max(dot(p0, vec3(.3,.6,.1)), .004); /* jusqu'au niveau 12, l'IGN sert une image satellite aux couleurs vives, ensuite la photo aérienne, plus grise : mêmes teintes pour les deux, réglage mesuré sur seize lieux */
     vec3 q0 = vec3(l0) + (p0 - l0) * vec3(1.13, 1.13, 1.16); if (sat > 0.) q0 = mix(q0, .80 * pow(l0, .85) * (vec3(1.) + (p0 / l0 - 1.) * .68), sat); p0 = max(q0, 0.); }
     c = pow(p0, vec3(1.05)) * 1.04; }
   if (ph < 1.) { n1 = ns(g * .0021); n3 = ns(g * .0006); float n2 = ns(g * .013);
@@ -149,7 +153,7 @@ if (vRaw < 5. && vH < 5.) flou = textureLod(map, vUv, max(lA + 4.5, 0.)).rgb; if
 
 #ifdef ETIRE
   if (hasMap > .5 && ph > .5 && d < 14000.) { // image satellite étirée (hors de France) : parcelles, bosquets et grain dessinés à la place du flou
-    float tx = length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., k = smoothstep(9., 16., tx) * (1. - smoothstep(5000., 14000., d));
+    float tx = uEt * length(fwidth(vW.xz)) / max(length(fwidth(vUv)), 1e-7) / 256., k = smoothstep(9., 16., tx) * (1. - smoothstep(5000., 14000., d));
     if (k > 0.) { vec2 gl = vW.xz + mod(uOff, 5000.); float px = length(fwidth(gl)), l = dot(c, vec3(.3,.6,.1)), vert = smoothstep(-.01, .03, c.g - max(c.r, c.b)) * (1. - smoothstep(.10, .22, l));
       float a1 = ns(gl / 34.) - .5, a2 = (ns(gl / 11.) - .5) * (1. - smoothstep(4., 14., px)), a3 = (ns(gl / 3.7) - .5) * (1. - smoothstep(1.3, 4.5, px));
       float ar = smoothstep(.02, .22, a2 + a1 * .6 + a3 * .3); vec2 dj = vec2(a1 + a2 * .9 + a3 * .5, (ns(gl / 13. + 60.) - .5) * 1.5 + (ns(gl / 4.1 + 80.) - .5) * .6 * (1. - smoothstep(1.3, 4.5, px))) * 30. * k; vec3 cj = texture2D(map, vUv + dj / (256. * tx)).rgb; c = mix(c, pow(cj, vec3(1.05)) * 1.04, k); // bords des parcelles rendus nets et irréguliers
@@ -310,6 +314,7 @@ export class Terrain {
     let s = W * W; const edge = (f, flip) => { for (let i = 0; i < N; i++) { const a = f(i), b = f(i + 1), c = s + i, d = s + i + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } s += W; };
     edge(i => i, true); edge(i => N * W + i, false); edge(i => i * W, false); edge(i => i * W + N, true);
     this.index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+    this.idx = [this.index, 2, 4, 8].map(p => { if (typeof p !== 'number') return p; const L = [], q = (a, b, c, d) => L.push(a, c, b, b, c, d); for (let j = 0; j < N; j += p) for (let i = 0; i < N; i += p) q(j * W + i, j * W + i + p, (j + p) * W + i, (j + p) * W + i + p); [[i => i, 1], [i => N * W + i, 0], [i => i * W, 0], [i => i * W + N, 1]].forEach(([f, inv], k) => { const s = W * W + k * W; for (let i = 0; i < N; i += p) { const a = f(i), b = f(i + p), c = s + i, d = s + i + p; inv ? L.push(a, b, c, b, d, c) : L.push(a, c, b, b, c, d); } }); return new THREE.BufferAttribute(new Uint16Array(L), 1); }); // mêmes sommets, mailles 2, 4 et 8 fois plus larges : pour les tuiles plates ou lointaines
     const uv = new Float32Array((W * W + 4 * W) * 2); let k = 0;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { uv[k++] = i / N; uv[k++] = j / N; }
     for (const f of [i => [i / N, 0], i => [i / N, 1], i => [0, i / N], i => [1, i / N]]) for (let i = 0; i < W; i++) { const u = f(i); uv[k++] = u[0]; uv[k++] = u[1]; }
@@ -375,11 +380,13 @@ export class Terrain {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const q = (j + 1) * (W + 2) + i + 1, a = E[q - 1] - E[q + 1], b = E[q - W - 2] - E[q + W + 2], l = Math.hypot(a, b, 2 * cell), k = (j * W + i) * 3; nr[k] = a / l; nr[k + 1] = 2 * cell / l; nr[k + 2] = b / l; }
     let s = W * W; const sk = cell * 1.5 + 4;
     for (const f of [i => i, i => N * W + i, i => i * W, i => i * W + N]) { for (let i = 0; i < W; i++) { const a = f(i), b = s + i; for (let c = 0; c < 3; c++) { pos[b * 3 + c] = pos[a * 3 + c]; nr[b * 3 + c] = nr[a * 3 + c]; } pos[b * 3 + 1] -= sk; raw[b] = raw[a]; } s += W; }
+    n.er = null; if (mn > 5.4) { const er = [0, 0, 0, 0], en = [0, 0, 0, 0]; // écart de hauteur (mètres) et de pente si l'on saute des sommets ; jamais au bord de l'eau
+      for (let l = 1; l < 4; l++) { const p = 1 << l; let m = er[l - 1], e = en[l - 1]; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const a = i % p, b = j % p; if (!a && !b) continue; const x = i - a, y = j - b, A = y * W + x, B = a ? A + p : A, C = b ? A + p * W : A, D = C + B - A, u = a / p, v = b / p, k = j * W + i, d = (T, c) => Math.abs((T[A * 3 + c] * (1 - u) + T[B * 3 + c] * u) * (1 - v) + (T[C * 3 + c] * (1 - u) + T[D * 3 + c] * u) * v - T[k * 3 + c]); m = Math.max(m, d(pos, 1)); e = Math.max(e, d(nr, 0), d(nr, 2)); } er[l] = m; en[l] = e; } n.er = er; n.en = en; }
     n.pos = pos; n.nr = nr; n.raw = raw; n.hz = t.z; n.mn = mn - sk; n.mx = mx; n.eau = mn < 5.4; n.dirty = false; n.rug = n.z > 8 && n.z < 15 && mx - mn > S * sc * .06 && !(aire && n.z > 11);
     if (!n.mesh) {
       const g = new THREE.BufferGeometry(); g.setIndex(this.index); g.setAttribute('uv', this.uv);
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('nrm', new THREE.BufferAttribute(nr, 3)); g.setAttribute('raw', new THREE.BufferAttribute(raw, 1));
-      const m = new THREE.ShaderMaterial({ defines: defs[TOUT], vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, ton: { value: this.blank }, hasTon: { value: 0 }, rel: { value: this.blank }, hasRel: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
+      const m = new THREE.ShaderMaterial({ defines: defs[TOUT], vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.uni, map: { value: this.blank }, hasMap: { value: 0 }, uvT: { value: new THREE.Vector4(1, 1, 0, 0) }, mk: { value: this.blank }, hasMk: { value: 0 }, uEt: { value: 1 }, ton: { value: this.blank }, hasTon: { value: 0 }, rel: { value: this.blank }, hasRel: { value: 0 }, mkT: { value: new THREE.Vector4(1, 1, 0, 0) } } });
       n.mesh = new THREE.Mesh(g, m); n.mesh.frustumCulled = false; n.mesh.matrixAutoUpdate = false; n.mesh.visible = false; n.v = TOUT; this.group.add(n.mesh); this.applyTex(n); this.applyMk(n);
     } else for (const a of ['position', 'nrm', 'raw']) n.mesh.geometry.attributes[a].needsUpdate = true;
     return true;
@@ -397,10 +404,10 @@ export class Terrain {
   }
   node(z, x, y) { const k = key(z, x, y); let n = this.nodes.get(k); if (!n) { n = { k, z, x, y, S: WORLD / 2 ** z, mesh: null, tex: null, img: 0, used: 0 }; this.nodes.set(k, n); } return n; }
   image(n) {
-    if (n.img || n.z < 6) return; n.img = 1;
-    this.il.add(PHOTO(n.z, n.x, n.y), () => (n.dist || 1) / n.S * 10 + (n.vis ? 0 : 6) - (n.z < 12 ? 4 : 0), () => this.frame - n.used < 40, (b, gone) => {
+    if (n.img || n.z < 6) return; const l = seule(n.z, n.x, n.y); if (l && l.s > 1) { n.img = 3; return; } /* île sans photo fine : la tuile préparée du dessus suffit */ n.img = 1;
+    this.il.add(l ? l.url : PHOTO(n.z, n.x, n.y), () => (n.dist || 1) / n.S * 10 + (n.vis ? 0 : 6) - (n.z < 12 ? 4 : 0), () => this.frame - n.used < 40, (b, gone) => {
       if (!b) { n.img = gone ? 0 : 3; return; }
-      if (n.z > 12 && n.mx > 3) comble(b, n.z, n.x, n.y).then(c => c ? this.pose(n, c) : n.img = 3).catch(() => { n.img = 3; }); else this.pose(n, b);
+      if (n.z > 12 && n.mx > 3 && !l) comble(b, n.z, n.x, n.y).then(c => c ? this.pose(n, c) : n.img = 3).catch(() => { n.img = 3; }); else this.pose(n, b);
     });
   }
   pose(n, b) {
@@ -415,12 +422,12 @@ export class Terrain {
   remask(k) { for (const n of this.nodes.values()) if (n.mesh && n.z >= 15) { const s = 2 ** (n.z - 15); if (Math.floor(n.x / s) + '/' + Math.floor(n.y / s) === k) this.applyMk(n); } }
   applyTex(n) {
     const u = n.mesh.material.uniforms;
-    for (let z = n.z; z >= 6; z--) { const s = 2 ** (n.z - z), p = this.nodes.get(key(z, Math.floor(n.x / s), Math.floor(n.y / s))); if (p && p.tex) { u.map.value = p.tex; u.hasMap.value = 1; u.uvT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); return; } }
+    for (let z = n.z; z >= 6; z--) { const s = 2 ** (n.z - z), p = this.nodes.get(key(z, Math.floor(n.x / s), Math.floor(n.y / s))); if (p && p.tex) { u.map.value = p.tex; u.hasMap.value = 1; u.uEt.value = !zone(z, p.x, p.y) ? 1 : z === 14 && (seule(z, p.x, p.y) || seule(n.z, n.x, n.y)) ? 1.45 : .68; /* sous les tropiques, une tuile couvre plus de terrain qu'en métropole : mêmes seuils de netteté */ u.uvT.value.set(1 / s, 1 / s, (n.x % s) / s, (n.y % s) / s); return; } }
     u.map.value = this.blank; u.hasMap.value = 0;
   }
 
   version(n, d, sc) { // version du programme qui suffit à cette tuile
-    const U = n.mesh.material.uniforms, m = U.hasMk.value > .5, p = d < (n.v & 1 && n.v !== TOUT ? 2900 : 2650); let k = p ? 1 : 0; if (n.eau || p && m && !n.sec) k |= 2; if (n.mx > Math.min(1250, this.uni.uSnow.value - 620)) k |= 4; k |= this.glob; if (n.S * sc / 256 * U.uvT.value.x > 8 && d < 14500) k |= 32;
+    const U = n.mesh.material.uniforms, m = U.hasMk.value > .5, p = d < (n.v & 1 && n.v !== TOUT ? 2900 : 2650); let k = p ? 1 : 0; if (n.eau || p && m && !n.sec) k |= 2; if (n.mx > Math.min(1250, this.uni.uSnow.value - 620)) k |= 4; k |= this.glob; if (U.uEt.value * n.S * sc / 256 * U.uvT.value.x > 8 && d < 14500) k |= 32;
     if (n.v === k || this.chg > 7) return; if (!this.pret(k)) k = TOUT; if (n.v === k) return; n.v = k; const M = n.mesh.material; M.defines = defs[k]; M.needsUpdate = true; this.chg++;
   }
   pret(k) { // vrai quand cette version est prête sur la carte graphique
@@ -435,21 +442,22 @@ export class Terrain {
     this.uni.uOff.value.set((mx * sc) % 50000, (-my * sc) % 50000);
     for (const n of this.nodes.values()) if (n.mesh) n.mesh.visible = false;
     { const q = this.uni.uSais.value; this.chg = 0; this.glob = (this.uni.uNight.value > .005 ? 8 : 0) | (q.x + q.y + q.z > .005 ? 16 : 0); }
-    let budget = 5, fin = 2; const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0; const hz0 = 4400 * Math.sqrt(Math.max(3, camAlt));
+    let budget = 5, fin = 2; const t0 = performance.now(), reste = () => budget > 0 && (budget === 5 || performance.now() - t0 < 4 || charge()); /* en vol, pas plus de quelques millisecondes de maillage par image */ const cx = cam.position.x, cz = cam.position.z, box = new THREE.Box3(); this.count = 0; const hz0 = 4400 * Math.sqrt(Math.max(3, camAlt));
+    const q = this.quality, im = this.app ? this.app.set.image : 1, tol = (im < 0 ? 1.3 : q > .9 ? .5 : .8) * 2 * Math.tan(cam.fov * Math.PI / 360) / (this.app ? this.app.img.ph : 800), tn = im < 0 ? .07 : q > .9 ? .025 : .04; // écart permis : moins d'un pixel
     const visit = n => {
       n.used = F; const s = n.S * sc, X = (n.x * n.S - WORLD / 2 - mx) * sc, Z = -(WORLD / 2 - n.y * n.S - my) * sc;
       const dx = Math.max(X - cx, 0, cx - X - s), dz = Math.max(Z - cz, 0, cz - Z - s), dy = Math.max(0, camAlt - (n.mx || 0));
       const d = n.dist = Math.hypot(dx, dz, dy);
       const drop = d * d * 6.7e-8; box.min.set(X, (n.mn || 0) - drop - 50 , Z); box.max.set(X + s, (n.mx || 5000) + 10, Z + s); n.vis = d < hz0 + 4400 * Math.sqrt(Math.max(30, n.mx || 5000)) + 3000 && this.frustum.intersectsBox(box); // au-delà : sous l'horizon
-      if (!n.mesh || n.dirty) { if (budget > 0 || !n.mesh && n.z < 9) { if (this.build(n)) budget--; } }
+      if (!n.mesh || n.dirty) { if (!n.mesh && n.z < 9 || reste()) { if (this.build(n)) budget--; } }
       if (!n.mesh) return false;
       if (d < s * this.detail * (d > 5e4 ? 1 - .5 * smooth(5e4, 1.4e5, d) : 1) * (n.vis ? 1 : .45) * (n.z < 13 && n.mesh ? 1 + .9 * smooth(400, 1500, n.mx - n.mn) : n.z === 13 && this.quality > .7 && n.mesh ? 1 + .8 * smooth(300, 900, n.mx - n.mn) : 1) && n.z < this.maxZ) {
         const ch = []; let ok = true;
-        for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (budget > 0 && this.build(c)) budget--; else ok = false; } }
+        for (let i = 0; i < 4; i++) { const c = this.node(n.z + 1, n.x * 2 + (i & 1), n.y * 2 + (i >> 1)); c.used = F; ch.push(c); if (!c.mesh) { if (reste() && this.build(c)) budget--; else ok = false; } }
         if (ok) { for (const c of ch) visit(c); if (n.z < 12) this.image(n); return true; }
       }
-      this.image(n); if (n.rug && !n.rel && n.vis && fin > 0 && this.relief(n)) fin--;
-      if (n.vis) { const m = n.mesh; m.visible = true; m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; this.version(n, d, sc); }
+      this.image(n); if (n.rug && !n.rel && n.vis && fin > 0 && (fin > 1 || performance.now() - t0 < 4 || charge()) && this.relief(n)) fin--;
+      if (n.vis) { const m = n.mesh; m.visible = true; { let l = n.er ? 3 : 0; while (l && (n.er[l] > d * tol || n.en[l] > (n.rel && n.rel !== this.blank ? .3 : tn))) l--; if (n.ml !== l) { n.ml = l; m.geometry.setIndex(this.idx[l]); } } m.matrix.makeScale(s, 1, s); m.matrix.setPosition(X, 0, Z); m.matrixWorldNeedsUpdate = true; this.count++; this.version(n, d, sc); }
       return true;
     };
     const z0 = 7, cxT = Math.floor(tx(z0, mx)), cyT = Math.floor(ty(z0, my));

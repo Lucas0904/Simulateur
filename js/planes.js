@@ -12,14 +12,44 @@ const gearSet = (nx, ny, nz, mx, my, mz, k, c, steer) => {
 
 export const PLANES = {
   dr400: {
-    ...base, ...light, id: 'dr400', name: 'Robin DR400/180', short: 'DR400', cat: 'Aviation légère', from: 'Avion école et voyage, bois et toile, construit à Dijon.',
-    empty: 600, payload: 330, fuel: 137, fuel0: 1, Imass: 950, I: inertia(950, 8.72, 6.96, 0.28, 0.38, 0.4),
-    S: 14.2, b: 8.72, c: 1.71, L: 6.96, CL0: 0.32, CLa: 4.6, CLmax: 1.42, CD0: 0.0202, k: 0.078, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
-    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.014, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.36, CD: 0.05, Cm: -0.05, v: 92 }],
-    engines: [{ type: 'piston', P: 134e3, Ts: 2700, eta: 0.77, rpm: 2700, sfc: 0.000078, windmill: 0.32, windN: 6, drag: 0.23, disc: 2.63, queue: 0.5, p: [0, 0, -1.9] }], torque: 0.18, swirl: 0.2, pfactor: 0.2, Clda: 0.0295, Clb: -0.062, Cnda: 0.004,
+    ...base, ...light, id: 'dr400', name: 'Robin DR400/120 Dauphin 2+2', short: 'DR400', cat: '120 ch, F-GSRK', from: "L'avion école F-GSRK, bois et toile, construit à Dijon. 120 ch, hélice à pas fixe.",
+    empty: 541, payload: 280, fuel: 79, fuel0: 1, Imass: 800, I: inertia(800, 8.72, 7.1, 0.28, 0.38, 0.4),
+    S: 13.6, b: 8.72, c: 1.71, L: 7.1, CL0: 0.32, CLa: 4.6, CLmax: 1.43, CD0: 0.0224, k: 0.076, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.22, CD: 0.006, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.55, CLm: 0.42, CD: 0.05, Cm: -0.05, v: 92 }],
+    engines: [{ type: 'piston', P: 88e3, Ts: 1900, eta: 0.74, rpm: 2800, tours: [1550, 8.6, 2150], sfc: 0.000076, windmill: 0.28, windN: 6, drag: 0.23, disc: 2.63, queue: 0.5, p: [0, 0, -1.9] }], torque: 0.18, swirl: 0.2, pfactor: 0.2, Clda: 0.0295, Clb: -0.062, Cnda: 0.004,
     gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.3], [0, 0.95, 0]],
-    vr: 54, v2: 70, vref: 65, vy: 84, cruise: 135, vmo: 166, vs0: 51, vs1: 57, ceil: 14700, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
+    vr: 55, v2: 70, vref: 65, vy: 78, cruise: 105, vmo: 166, vs0: 45, vs1: 51, ceil: 11800, toFlap: 1, toTrim: 0.06, cruiseAlt: 3500, glass: false,
+  },
+  dr500: {
+    ...base, ...light, id: 'dr500', fam: 'dr400', name: 'Robin DR500 Président', short: 'DR500', cat: '200 ch, F-HLMD', from: 'Le grand frère du DR400 : 200 ch à injection, hélice à pas variable, cabine élargie. Construit à Dijon.',
+    empty: 650, payload: 367, fuel: 132.5, fuel0: 1, Imass: 1050, I: inertia(1050, 8.82, 7.22, 0.28, 0.38, 0.4),
+    S: 14.2, b: 8.82, c: 1.71, L: 7.22, CL0: 0.32, CLa: 4.6, CLmax: 1.27, CD0: 0.0232, k: 0.076, Cm0: 0.045, Mcr: 0.6, gearCD: 0,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '15°', CL: 0.25, CLm: 0.17, CD: 0.004, Cm: -0.02, v: 92 }, { n: '60°', CL: 0.5, CLm: 0.28, CD: 0.05, Cm: -0.05, v: 92 }],
+    engines: [{ type: 'piston', P: 147e3, Ts: 3400, eta: 0.795, rpm: 2700, cs: 1, sfc: 0.0000822, windmill: 0.26, windN: 6, drag: 0.19, disc: 2.63, queue: 0.5, p: [0, 0, -1.99] }], torque: 0.18, swirl: 0.2, pfactor: 0.2, Clda: 0.0295, Clb: -0.062, Cnda: 0.004,
+    gear: gearSet(0, -1.05, -1.35, 1.3, -1.05, 0.45, 9, 6, 22), fixedGear: true, maxSink: 4.5, gBreak: 5.5,
+    hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.4], [0, 1, 0]],
+    vr: 60, v2: 84, vref: 70, vy: 92, cruise: 135, vmo: 166, vs0: 55, vs1: 60, ceil: 14500, toFlap: 1, toTrim: 0.06, cruiseAlt: 5500, glass: false,
+  },
+  dhc6: {
+    ...base, ...light, id: 'dhc6', name: 'DHC-6 Twin Otter', short: 'Twin Otter', cat: 'Biturbine à décollage court', from: 'Dix-neuf places, train fixe et grands volets : l\'avion des îles, de Saint-Barthélemy aux Saintes. Livrée antillaise.',
+    empty: 3350, payload: 1500, fuel: 1114, fuel0: 0.55, Imass: 5200, I: inertia(5200, 19.81, 15.77, 0.25, 0.36, 0.38),
+    S: 39, b: 19.81, c: 1.98, L: 15.77, CL0: 0.35, CLa: 5.4, CLmax: 1.62, CD0: 0.039, k: 0.042, Cm0: 0.05, Cma: -1.5, Cmq: -34, Cmde: 1.05, Clda: 0.05, Clp: -0.55, Mcr: 0.5, gearCD: 0, flapT: 7,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 166 }, { n: '10', CL: 0.35, CLm: 0.38, CD: 0.012, Cm: -0.03, v: 103 }, { n: '20', CL: 0.68, CLm: 0.72, CD: 0.035, Cm: -0.06, v: 93 }, { n: '37', CL: 1.1, CLm: 1.2, CD: 0.1, Cm: -0.1, v: 93 }],
+    engines: [-2.857, 2.857].map(x => ({ type: 'turboprop', P: 462e3, Ts: 11500, eta: 0.79, flat: 1.15, rpm: 2110, sfc: 0.00011, windmill: 0.5, windN: 3, drag: 0.12, disc: 5.27, queue: 0.25, p: [x, 0.66, -2.2] })),
+    gear: gearSet(0, -2.33, -4.02, 1.9, -2.33, 0.53, 7, 5.5, 55), fixedGear: true, maxSink: 5, gBreak: 5,
+    hull: [[-9.7, 0.95, 0.3, 'w'], [9.7, 0.95, 0.3, 'w'], [0, -0.3, 8.6, 't'], [0, -1.25, -4.5], [0, 3.5, 8.5], [0, -1.3, 0]],
+    vr: 70, v2: 80, vref: 74, vy: 100, cruise: 145, vmo: 166, vs0: 56, vs1: 73, ceil: 25000, toFlap: 1, toTrim: 0.03, cruiseAlt: 9000, glass: false, ils: true, autobrake: false,
+  },
+  atr72: {
+    ...base, ...liner, id: 'atr72', name: 'ATR 72-600', short: 'ATR 72', cat: 'Avion de ligne régional', from: 'Biturbopropulseur de 72 places, assemblé à Toulouse. Il dessert les îles et les petites pistes.',
+    empty: 13450, payload: 6500, fuel: 5000, fuel0: 0.4, Imass: 20000, I: inertia(20000, 27.05, 27.17, 0.27),
+    S: 61, b: 27.05, c: 2.3, L: 27.17, CL0: 0.32, CLa: 5.7, CLmax: 1.68, CD0: 0.0285, k: 0.0335, Cm0: 0.05, Clda: 0.032, Cma: -3, Cmq: -100, Cmde: 1.9, Mcr: 0.56, gearCD: 0.021, gearT: [8, 8], vlo: [170, 160], vle: 185, clb: 0.88, flapT: 6, servo: 3,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 250 }, { n: '15', CL: 0.42, CLm: 0.62, CD: 0.02, Cm: -0.05, v: 185 }, { n: '30', CL: 0.78, CLm: 0.98, CD: 0.062, Cm: -0.09, v: 150 }],
+    engines: [-4.05, 4.05].map(x => ({ type: 'turboprop', P: 1846e3, Ts: 47000, eta: 0.85, flat: 1.32, rpm: 1200, sfc: 0.0000775, windmill: 0.35, windN: 3, drag: 0.09, disc: 12.13, queue: 0.12, p: [x, 1.11, -2.9] })), cgY: -0.1,
+    gear: gearSet(0, -2.12, -10.25, 2.05, -2.12, 0.95, 6.5, 5, 60), maxSink: 4.6, gBreak: 4.5,
+    hull: [[-13.4, 1.9, 0.6, 'w'], [13.4, 1.9, 0.6, 'w'], [0, -0.55, 10.5, 't'], [0, -1.15, -10], [0, 5, 14], [0, -1.35, 0]],
+    vr: 110, v2: 116, vref: 111, vy: 160, cruise: 210, vmo: 250, mmo: 0.55, vs0: 84, vs1: 106, ceil: 25000, toFlap: 1, cruiseAlt: 21000, glass: 'atr', ils: true, autobrake: false, callouts: true, ligne: true, piste: 1100, rate: 1200,
   },
   tbm930: {
     ...base, ...light, id: 'tbm930', name: 'Daher TBM 930', short: 'TBM 930', cat: 'Turbopropulseur', from: "Monoturbine d'affaires très rapide, construit à Tarbes.",
@@ -75,3 +105,15 @@ export const PLANES = {
     vr: 140, v2: 147, vref: 138, vy: 270, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true,
   },
 };
+// ligne : avion de ligne (habitudes de vol, alarmes, terrains) ; piste : longueur demandée pour un terrain proposé (m)
+for (const k in PLANES) { const s = PLANES[k]; s.ligne = s.ligne ?? !!s.fbw; s.af = !['dr400', 'tbm930', 'atr72', 'dhc6'].includes(s.fam || k) && k !== 'dr500'; s.piste = s.piste ?? (s.ligne ? k === 'a350' ? 2200 : 1700 : 600); }
+// fam : famille dont l'avion partage les circuits, les sons et les habitudes de pilotage (le DR500 est un DR400)
+for (const k in PLANES) PLANES[k].fam = PLANES[k].fam || k;
+export const famille = id => PLANES[id] ? PLANES[id].fam : id;
+// Avion d'origine de même gabarit : postes de stationnement, silhouette d'attente pendant le chargement
+const PROCHE = { atr72: 'a320', dhc6: 'tbm930', b737: 'a320', b777: 'a350', a380: 'a350' };
+export const proche = id => PROCHE[id] || famille(id);
+// Régime d'une hélice d'avion léger (tr/min). Pas fixe : il suit les gaz et la vitesse. Pas variable (cs) : le régulateur tient le régime choisi dès qu'il y a assez de puissance.
+export const tours = (E, e, tas, marche, regle = 2700) => { if (!marche) return tas > 28 ? tas * 12 : 0; if (E.cs) return Math.min(regle, 700 + 2100 * Math.sqrt(e.n) + 22 * Math.max(0, tas - 8)); const [a, b, m] = E.tours || [1780, 3.4, 2000]; return 700 + Math.min(m, e.n ** .6 * a + tas * b * (.35 + e.n * .65)); };
+// pression d'admission (pouces de mercure)
+export const admission = (e, alt, marche) => { const p = 29.92 * Math.pow(Math.max(.1, 1 - alt * 2.2558e-5), 5.2559); return marche ? 10 + (p - 10.8) * e.n ** .8 : p; };

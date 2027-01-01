@@ -8,6 +8,9 @@ export function dedans(app, x, y, z, r) { cadre(app); B.center.set(x, y, z); B.r
 export function lotDedans(app, geo, m, dx, dz) { // modèle posé par la matrice m, dans un groupe décalé de dx et dz
   cadre(app); if (!geo.boundingSphere) geo.computeBoundingSphere(); B.copy(geo.boundingSphere).applyMatrix4(m); B.center.x += dx; B.center.z += dz; B.radius += 3; return F.intersectsSphere(B);
 }
+export function envoie(m) { // seules les copies affichées partent vers la carte graphique, pas tout le lot
+  for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; }
+}
 export function decoupe(o, max = 17000) { // gros bloc de cabine : morceaux voisins dans l'espace, écartés du dessin quand ils sont hors champ
   const g = o.geometry, I = g.index, nt = (I ? I.count : g.attributes.position.count) / 3; if (nt < max * 1.4) return [o];
   const P = g.attributes.position, e = new THREE.Vector3(), t = new THREE.Vector3(), q = new THREE.Quaternion(), idx = I ? I.array : null, C = [new Float32Array(nt), new Float32Array(nt), new Float32Array(nt)], v = i => idx ? idx[i] : i; o.matrixAutoUpdate && o.updateMatrix(); o.matrix.decompose(t, q, e); const s = [e.x, e.y, e.z], m = Math.max(...s.map(Math.abs));

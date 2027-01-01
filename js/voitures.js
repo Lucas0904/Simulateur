@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, clamp, lerp, smooth, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
-import { dedans } from './champ.js';
+import { dedans, envoie } from './champ.js';
 import { LV, LF } from './airports.js';
 import { Forme } from './escale.js';
 import { tablier } from './monuments.js';
@@ -69,6 +69,6 @@ export class Voitures {
           if (dc < R1 && tot < this.max && ++tot && dedans(a, x, y, z, 14)) { const o = this.L[gt + (Math.hypot(dc, c.y - y) > 200 ? 3 : 0)], bout = Math.min(1, Math.min(s, q.l - s) / 5 + .02), me = this.M.elements, pe = (q.h[hi] - q.h[lo]) / (q.s[hi] - q.s[lo] || 1) * sens; me[0] = -dz * bout; me[1] = 0; me[2] = dx * bout; me[3] = 0; me[4] = 0; me[5] = bout; me[6] = 0; me[7] = 0; me[8] = -dx * bout; me[9] = -pe * bout; me[10] = -dz * bout; me[11] = 0; me[12] = x; me[13] = y; me[14] = z; me[15] = 1; o.m.setMatrixAt(o.n, this.M); o.o.setMatrixAt(o.n, this.M); const co = gt === 2 ? PEINT[Math.floor(r * 991) % 8] : gt ? PEINT[Math.floor(r * 991) % 3] : PEINT[Math.floor(r * 991) % PEINT.length]; o.m.instanceColor.setXYZ(o.n, co.r, co.g, co.b); o.n++; }
           const bleu = r > .485 && r < .493 && q.im < 5; if ((nuit > .1 || bleu) && nl + 4 < this.nf) { const L = [2.2, 2.6, 7.8][gt]; if (nuit > .1) { A.position.setXYZ(nl, x + dx * L, y + .75, z + dz * L); A.col.setXYZW(nl, 1, .95, .82, .9); A.dir.setXYZ(nl, dx, dz, 1); A.size.setX(nl++, 2.4); A.position.setXYZ(nl, x - dx * L, y + .8, z - dz * L); A.col.setXYZW(nl, 1, .07, .03, .7); A.dir.setXYZ(nl, -dx, -dz, 1); A.size.setX(nl++, 1.4); } if (bleu && (this.t * 2.2 + r * 50) % 1 < .35) { A.position.setXYZ(nl, x, y + 1.7, z); A.col.setXYZW(nl, .12, .3, 1, 1); A.dir.setXYZ(nl, 0, 0, 3); A.size.setX(nl++, 3); } } } } }
     }
-    for (const o of this.L) for (const m of [o.m, o.o]) { m.count = o.n; m.visible = o.n > 0 && (m === o.m || agl < 900); if (o.n) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } } this.f.geometry.setDrawRange(0, nl); this.f.visible = nl > 0; if (nl) for (const k in A) A[k].needsUpdate = true;
+    for (const o of this.L) for (const m of [o.m, o.o]) { m.count = o.n; m.visible = o.n > 0 && (m === o.m || agl < 900); if (o.n) envoie(m); } this.f.geometry.setDrawRange(0, nl); this.f.visible = nl > 0; if (nl) for (const k in A) A[k].needsUpdate = true;
   }
 }

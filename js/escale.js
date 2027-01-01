@@ -4,7 +4,7 @@ import { souffle } from './buildings.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, DEG, clamp, lerp, smooth, wrap180, scaleAt } from './geo.js';
 import { brumer } from './brume.js';
-import { lotDedans } from './champ.js';
+import { lotDedans, envoie } from './champ.js';
 import { LV, LF } from './airports.js';
 import { D, TAILLE } from './trafic.js';
 import { Peinture } from './peinture.js';
@@ -45,7 +45,9 @@ const PORTE = { a350: [-24.4, 2.98, 4.9], a320: [-11.1, 1.98, 3.45] }; // porte 
 const RONDE = {
   a320: [['citerne', 8.8, 3.4, 4, .55], ['tapis', 5.9, 6.6, -90, .7], ['tapis', 5.9, -6.4, -90, .6], ['train', 10.8, 9.5, 0, .7], ['nacelle', 7.3, -11.4, -90, .4], ['groupe', 3.4, -14.8, 200, .8], ['tracteur', 0, -17.6, 180, .55], ['fourgon', -8, -20, 60, .4]],
   a350: [['citerne', 15.5, 3, 4, .6], ['elevateur', 8.2, -14, -90, .8], ['elevateur', 8.2, 14.5, -90, .6], ['train', 15, -20, 90, .7], ['train', 14.6, 18, 0, .5], ['nacelle', 9.2, -24.3, -90, .5], ['groupe', 4, -30, 200, .8], ['tracteur', 0, -32.4, 180, .6], ['fourgon', -9, -35, 60, .5]],
-  falcon8x: [['fourgon', -7, -10, 120, .5], ['groupe', 3.2, -12, 200, .5], ['citerne', 9, 2, 4, .25]], tbm930: [], dr400: [] };
+  falcon8x: [['fourgon', -7, -10, 120, .5], ['groupe', 3.2, -12, 200, .5], ['citerne', 9, 2, 4, .25]], tbm930: [], dr400: [], dr500: [], dhc6: [],
+  atr72: [['fourgon', -6, 11.5, 90, .7], ['groupe', 3.4, -13, 200, .8], ['citerne', 9.5, 4.5, 4, .5]] };
+RONDE.b737 = RONDE.a320; RONDE.b777 = RONDE.a380 = RONDE.a350;
 const CONES = { a320: [[-17.6, 5.5], [17.6, 5.5], [0, -16.2], [-5.7, -6], [5.7, -2]], a350: [[-32, 13], [32, 13], [0, -31], [-10.5, -7], [10.5, -7]], falcon8x: [[-13, 4], [13, 4]] };
 const h2 = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
 
@@ -57,7 +59,7 @@ class Lot { // un même modèle répété : au loin avec les autres avions, ou d
   }
   raz() { this.n = 0; this.k = 0; }
   put(M, vis = true, omb = true) { if (!this.prox && !lotDedans(this.esc.a, this.m.geometry, M, this.esc.g.position.x, this.esc.g.position.z)) return; if (vis && this.n < this.max) this.m.setMatrixAt(this.n++, M); if (omb && this.o && this.k < this.max) this.o.setMatrixAt(this.k++, M); }
-  fin() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) this.m.instanceMatrix.needsUpdate = true; if (this.o) { this.o.count = this.k; this.o.visible = this.k > 0; if (this.k) this.o.instanceMatrix.needsUpdate = true; } }
+  fin() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) envoie(this.m); if (this.o) { this.o.count = this.k; this.o.visible = this.k > 0; if (this.k) envoie(this.o); } }
 }
 
 export class Escale {
@@ -85,8 +87,8 @@ export class Escale {
   }
   // --- le relief se précise en arrivant : hauteurs revues par petits paquets
   hauteurs() {
-    const T = this.a.terrain, R = this.R; if (this.bal) { const p = this.bal.geometry.attributes.position, n = p.count; for (let k = 0; k < 160; k++) { const i = this.ib = (this.ib + 1) % n, [x, y] = R.merc(p.array[i * 3], p.array[i * 3 + 2]); p.array[i * 3 + 1] = T.height(x, y) + this.h0[i]; } if (this.a.fr % 12 === 0) p.needsUpdate = true; }
-    if (this.pan && this.py.length) { const p = this.pan.geometry.attributes.position; for (let k = 0; k < 12; k++) { const [n, X, Z, fin] = this.py[this.ip = (this.ip + 1) % this.py.length], h = T.height(...R.merc(X, Z)); for (let j = n; j < fin; j++) p.array[j * 3 + 1] = h + this.pb[j]; } if (this.a.fr % 12 === 0) p.needsUpdate = true; }
+    const T = this.a.terrain, R = this.R; if (this.bal) { const p = this.bal.geometry.attributes.position, n = p.count; for (let k = 0; k < 160; k++) { const i = this.ib = (this.ib + 1) % n, [x, y] = R.merc(p.array[i * 3], p.array[i * 3 + 2]), h = T.height(x, y) + this.h0[i]; if (Math.abs(h - p.array[i * 3 + 1]) > .01) { p.array[i * 3 + 1] = h; this.neufB = 1; } } if (this.neufB && this.a.fr % 12 === 0) { this.neufB = 0; p.needsUpdate = true; } }
+    if (this.pan && this.py.length) { const p = this.pan.geometry.attributes.position; for (let k = 0; k < 12; k++) { const [n, X, Z, fin] = this.py[this.ip = (this.ip + 1) % this.py.length], h = T.height(...R.merc(X, Z)); if (Math.abs(h + this.pb[n] - p.array[n * 3 + 1]) > .01) { this.neufP = 1; for (let j = n; j < fin; j++) p.array[j * 3 + 1] = h + this.pb[j]; } } if (this.neufP && this.a.fr % 12 === 0) { this.neufP = 0; p.needsUpdate = true; } }
   }
   // --- passerelle : du mur le plus proche devant l'avion jusqu'à la porte avant gauche
   cherche(p) {

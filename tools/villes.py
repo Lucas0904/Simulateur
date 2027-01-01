@@ -8,7 +8,8 @@ Dans une tuile, les bâtiments sont rangés par carreau de niveau 13 : 256 u16 d
 import json, math, os, struct, subprocess, sys, urllib.parse, re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-D = sys.argv[1] if len(sys.argv) > 1 else '/tmp/vil'; os.makedirs(D, exist_ok=True); N = 512
+ANT = '--antilles' in sys.argv; A = [a for a in sys.argv[1:] if a[0] != '-']  # --antilles : ajoute la Guadeloupe et la Martinique aux tuiles déjà écrites
+D = A[0] if A else '/tmp/vil'; os.makedirs(D, exist_ok=True); N = 512
 WFS = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&SRSNAME=EPSG:4326&TYPENAMES=BDTOPO_V3:batiment&CQL_FILTER='
 uv = lambda lo, la: ((lo / 360 + .5) * N, (.5 - math.log(math.tan(math.pi / 4 + la * math.pi / 360)) / 2 / math.pi) * N)
 
@@ -36,7 +37,7 @@ def zone(a, b, c, d): # recoupée en quatre tant qu'elle dépasse une page
         m, n = round((a + c) / 2, 6), round((b + d) / 2, 6); R = zone(a, b, m, n) + zone(m, b, c, n) + zone(a, n, m, d) + zone(m, n, c, d)
     else: R = [[x['id']] + [round(b_[0], 6), round(b_[1], 6), round(b_[2]), round(b_[3]), b_[4], round(x['properties']['hauteur']), genre(x['properties'])] for x in J['features'] if x['geometry'] for b_ in [boite(x['geometry']['coordinates'][0][0])] if b_]
     json.dump(R, open(f, 'w')); return R
-Z = [(x / 2, y / 2, x / 2 + .5, y / 2 + .5) for x in range(-10, 20) for y in range(82, 103)]
+Z = [(x / 2, y / 2, x / 2 + .5, y / 2 + .5) for x in (range(-124, -121) if ANT else range(-10, 20)) for y in (range(28, 34) if ANT else range(82, 103))]
 with ThreadPoolExecutor(8) as ex: B = list({b[0]: b[1:] for L in ex.map(lambda z: zone(*z), Z) for b in L}.values()) # un bâtiment à cheval sort deux fois
 T = defaultdict(lambda: defaultdict(list))
 for lo, la, w, l, i, h, g in sorted(B, key=lambda b: -b[2] * b[3] * b[5]): # du plus gros au plus petit
@@ -44,7 +45,9 @@ for lo, la, w, l, i, h, g in sorted(B, key=lambda b: -b[2] * b[3] * b[5]): # du 
     u, v = uv(lo, la); x, y = int(u), int(v); c = int((v - y) * 16) * 16 + int((u - x) * 16)
     T[x, y][c].append(struct.pack('<HHBBBB', min(65535, int((u - x) * 65536)), min(65535, int((v - y) * 65536)), max(2, min(255, round(w / 2))), max(2, min(255, round(l / 2))), min(255, h), i + 60 * g))
 os.makedirs('data/villes', exist_ok=True); tot = 0
-for f in os.listdir('data/villes'): os.remove('data/villes/' + f)
+deja = json.load(open('data/villes/index.json')) if ANT else []
+if not ANT:
+    for f in os.listdir('data/villes'): os.remove('data/villes/' + f)
 for (x, y), C in T.items():
     b = struct.pack('<256H', *(len(C.get(c, ())) for c in range(256))) + b''.join(b''.join(C[c]) for c in sorted(C)); open(f'data/villes/{x}-{y}.bin', 'wb').write(b); tot += len(b)
-json.dump(sorted(f'{x}-{y}' for x, y in T), open('data/villes/index.json', 'w')); print(len(B), 'bâtiments', len(T), 'tuiles', tot, 'octets')
+json.dump(sorted({f'{x}-{y}' for x, y in T} | set(deja)), open('data/villes/index.json', 'w')); print(len(B), 'bâtiments', len(T), 'tuiles', tot, 'octets')

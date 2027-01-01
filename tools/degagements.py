@@ -5,11 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 import mapbox_vector_tile as mvt, shapely
 from shapely.geometry import LineString, MultiPoint, shape
 from shapely import affinity
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), 'antilles')); import local # tuiles des Antilles
 R = 6378137; W = 2 * math.pi * R; S = W / 32768
 MX = lambda lo: math.radians(lo) * R; MY = lambda la: R * math.log(math.tan(math.pi / 4 + math.radians(la) / 2))
 cache, sortie, only = sys.argv[1], sys.argv[2], sys.argv[3:]; os.makedirs(cache, exist_ok=True); os.makedirs(sortie, exist_ok=True)
 
 def tuile(t):
+    d = local.topo(*t)
+    if d is not None: return d
     p = f'{cache}/{t[0]}_{t[1]}.pbf'
     if not os.path.exists(p):
         d = None

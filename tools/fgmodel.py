@@ -305,6 +305,10 @@ for p in parts:
         if re.search(r['name'], p['name']):
             m = np.repeat(P[:, 2].reshape(-1, 3).mean(1) < r['z'], 3); P, N, p['U'] = P[m], N[m], p['U'][m]
     if not len(P): continue
+    for r in cfg.get('vide', []): # triangles à retirer d'une boîte [min, max] du repère du simulateur : place faite à des pièces redessinées
+        if re.search(r.get('name', ''), p['name']) and re.search(r.get('src', ''), p['src']):
+            g = P.reshape(-1, 3, 3).mean(1); m = np.repeat(~((g >= r['min']) & (g <= r['max'])).all(1), 3); P, N, p['U'] = P[m], N[m], p['U'][m]
+    if not len(P): continue
     for r in cfg.get('split', []): # partie arrière d'une pièce passée dans une autre matière
         if p['name'] == r['name'] and not p.get('done'):
             m = np.repeat(P[:, 2].reshape(-1, 3).mean(1) > r['z'], 3)
@@ -339,6 +343,8 @@ for g in groups.values():
     if g['two']: d['two'] = 1
     if g['inn']: d['in'] = 1
     if g['ops']: d['ops'] = g['ops']
+    for a in cfg.get('ajoute', []): # animation ajoutée devant celles du modèle
+        if re.search(a['name'], d['name'][0]): d['ops'] = [a['op']] + d.get('ops', [])
     if g['em']: d['em'] = g['em']
     J.append(d)
 T = {}

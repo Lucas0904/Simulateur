@@ -1,4 +1,5 @@
 // Modèles 3D procéduraux : fuselages lissés, voilures à profil, gouvernes, trains et hélices animés.
+import { proche } from './planes.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { RAD, clamp, lerp, smooth } from './geo.js';
 
@@ -203,7 +204,7 @@ const glowTex = () => { const c = document.createElement('canvas'); c.width = c.
 
 export class AircraftModel {
   constructor(spec) {
-    this.s = spec; this.root = new THREE.Group(); this.parts = []; this.info = BUILD[spec.id](this.root, this.parts); this.spin = [0, 0, 0]; this.roll = 0;
+    this.s = spec; this.root = new THREE.Group(); this.parts = []; this.info = BUILD[proche(spec.id)](this.root, this.parts); this.spin = [0, 0, 0]; this.roll = 0;
     const T = glowTex(), L = this.info.lights, k = Math.max(.5, spec.b / 30); this.L = {}; const add = (n, p, c, s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(...p); m.scale.setScalar(s * k); this.root.add(m); (this.L[n] = this.L[n] || []).push(m); };
     add('nav', L.l, 0xff2a1a, 1.1); add('nav', L.r, 0x1cff5a, 1.1); add('nav', L.tail, 0xffffff, .9); add('bcn', L.bcn, 0xff2010, 1.8); L.land.forEach(p => add('land', p, 0xfff4dc, 2.6)); if (L.strobe) { add('str', L.l, 0xffffff, 3); add('str', L.r, 0xffffff, 3); }
     this.root.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = o.receiveShadow = true; } });
@@ -211,9 +212,9 @@ export class AircraftModel {
     this.size = Math.max(spec.b, spec.L) * 1.15;
   }
   update(f, dt, t, night) {
-    const S = f.sf, fl = f.flapPos / Math.max(1, f.s.flaps.length - 1), id = f.s.id, q = new THREE.Quaternion(), maxF = { dr400: 60, tbm930: 34, a320: 38, a350: 36, falcon8x: 40, rafale: 0 }[id] * RAD;
+    const S = f.sf, fl = f.flapPos / Math.max(1, f.s.flaps.length - 1), id = f.s.id, q = new THREE.Quaternion(), maxF = { dr400: 60, tbm930: 34, a320: 38, a350: 36, falcon8x: 40, rafale: 0 }[proche(f.s.id)] * RAD;
     for (const p of this.parts) switch (p.kind) {
-      case 'flap': p.g.quaternion.setFromAxisAngle(p.ax, maxF * (id === 'dr400' ? (f.flapPos < 1 ? f.flapPos * .25 : lerp(.25, 1, f.flapPos - 1)) : fl)); break;
+      case 'flap': p.g.quaternion.setFromAxisAngle(p.ax, maxF * (f.s.fam === 'dr400' ? (f.flapPos < 1 ? f.flapPos * .25 : lerp(.25, 1, f.flapPos - 1)) : fl)); break;
       case 'ail': p.g.quaternion.setFromAxisAngle(p.ax, -S.a * p.sg * 22 * RAD + (id === 'a320' || id === 'a350' ? 5 * RAD * Math.min(1, fl * 3) : 0)); break;
       case 'elev': p.g.quaternion.setFromAxisAngle(p.ax, -S.e * 24 * RAD); break;
       case 'elevon': case 'elevon2': p.g.quaternion.setFromAxisAngle(p.ax, (-S.e * 16 - S.a * p.sg * 16) * RAD); break;

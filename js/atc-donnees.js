@@ -1,5 +1,6 @@
 // Contrôle aérien : fréquences, pistes en service, points d'entrée et de sortie.
 // Sources et parts estimées : docs/ATC.md. Fréquences en kHz.
+import { antilles } from './antilles.js';
 import { lonToX, latToY, wrap180, between, NM } from './geo.js';
 const S = (role, f, fr, en) => ({ role, f, nom: [fr, en] });
 const P = (id, la, lo) => ({ id, x: lonToX(lo[0] + lo[1] / 60 + lo[2] / 3600), y: latToY(la[0] + la[1] / 60 + la[2] / 3600) });
@@ -25,7 +26,7 @@ export const TERRAINS = {
     u: { atis: [126505, 131355], del: 121555, sol: 121705, tour: 118705, dep: 127755, app: 118855, fin: 123880 },
   },
 };
-const NOMS = { LFPB: 'Le Bourget', LFPN: 'Toussus', LFPZ: 'Saint-Cyr', LFPV: 'Villacoublay', LFPT: 'Pontoise', LFSB: 'Bâle', LFLL: 'Lyon', LFLY: 'Bron', LFPM: 'Melun', LFPL: 'Lognes', LFPX: 'Chavenay', LFPK: 'Coulommiers', LFMN: 'Nice', LFMD: 'Cannes', LFML: 'Provence', LFBO: 'Toulouse', LFBD: 'Bordeaux', LFLJ: 'Courchevel', LFLS: 'Grenoble', LFLG: 'Versoud', LFMT: 'Montpellier', LFLC: 'Clermont', LFRB: 'Brest', LFLP: 'Annecy', LFLB: 'Chambéry' };
+const NOMS = { TFFR: 'Raizet', TFFF: 'Martinique', TFFG: 'Grand Case', TFFJ: 'Saint-Barth', TNCM: 'Juliana', TBPB: 'Adams', TAPA: 'V. C. Bird', TKPK: 'Bradshaw', TLPL: 'Hewanorra', TLPC: 'George Charles', TVSA: 'Argyle', TGPY: 'Grenade', TDPD: 'Douglas-Charles', LFPB: 'Le Bourget', LFPN: 'Toussus', LFPZ: 'Saint-Cyr', LFPV: 'Villacoublay', LFPT: 'Pontoise', LFSB: 'Bâle', LFLL: 'Lyon', LFLY: 'Bron', LFPM: 'Melun', LFPL: 'Lognes', LFPX: 'Chavenay', LFPK: 'Coulommiers', LFMN: 'Nice', LFMD: 'Cannes', LFML: 'Provence', LFBO: 'Toulouse', LFBD: 'Bordeaux', LFLJ: 'Courchevel', LFLS: 'Grenoble', LFLG: 'Versoud', LFMT: 'Montpellier', LFLC: 'Clermont', LFRB: 'Brest', LFLP: 'Annecy', LFLB: 'Chambéry' };
 const APPS = { LFPB: 'de Gaulle', LFPN: 'Orly', LFPV: 'Orly', LFRB: 'Iroise', LFBD: 'Aquitaine', LFML: 'Provence', LFLP: 'Chambéry', LFSB: 'Bâle' };
 export const nomDe = A => TERRAINS[A.id] ? TERRAINS[A.id].nom[0] : NOMS[A.id] || String(A.city || A.name).split(/[,/(]/)[0].trim();
 
@@ -43,12 +44,12 @@ export function organe(A, role, rw, porte) {
 export const atisDe = (A, en) => { const T = TERRAINS[A.id], q = FQ[A.id]; return T ? T.u.atis[en ? 1 : 0] : q && q.atis ? q.atis[0] : null; };
 export const service = A => organe(A, 'tour') ? 'tour' : organe(A, 'afis') ? 'afis' : 'auto';
 // Centres en route : limites très simplifiées. Fréquences indicatives.
-const ACC = { paris: S('acc', 132100, 'Paris Contrôle', 'Paris Control'), reims: S('acc', 134405, 'Reims Contrôle', 'Reims Control'), brest: S('acc', 129505, 'Brest Contrôle', 'Brest Control'), bordeaux: S('acc', 125105, 'Bordeaux Contrôle', 'Bordeaux Control'), marseille: S('acc', 126155, 'Marseille Contrôle', 'Marseille Control') };
-export const centre = (la, lo) => ACC[lo > 4.2 && la > 47.3 ? 'reims' : la < (lo > 2.3 ? 47.3 : 46.7) ? (lo > 2.3 ? 'marseille' : 'bordeaux') : lo < .1 ? 'brest' : 'paris'];
+const ACC = { paris: S('acc', 132100, 'Paris Contrôle', 'Paris Control'), reims: S('acc', 134405, 'Reims Contrôle', 'Reims Control'), brest: S('acc', 129505, 'Brest Contrôle', 'Brest Control'), bordeaux: S('acc', 125105, 'Bordeaux Contrôle', 'Bordeaux Control'), marseille: S('acc', 126155, 'Marseille Contrôle', 'Marseille Control'), piarco: S('acc', 123700, 'Piarco Contrôle', 'Piarco Control'), sanjuan: S('acc', 134300, 'San Juan Contrôle', 'San Juan Center') };
+export const centre = (la, lo) => ACC[antilles(la, lo) ? la > 17.4 && lo < -62 ? 'sanjuan' : 'piarco' : lo > 4.2 && la > 47.3 ? 'reims' : la < (lo > 2.3 ? 47.3 : 46.7) ? (lo > 2.3 ? 'marseille' : 'bordeaux') : lo < .1 ? 'brest' : 'paris'];
 // Point de la liste le mieux placé pour aller vers une destination, ou en venir.
 export const meilleur = (A, ids, x, y) => { let b = null, s = 1e9; for (const id of ids) { const p = PT[id], q = between(A.x, A.y, p.x, p.y), r = between(p.x, p.y, x, y), v = (q.d + r.d) / NM; if (v < s) { s = v; b = p; } } return b; };
 export const ecartCap = (a, b) => Math.abs(wrap180(a - b));
 // Turbulence de sillage, catégories RECAT-EU : distance en finale (NM) et temps au décollage (s).
-export const SILLAGE = { a350: 'B', a320: 'D', falcon8x: 'E', tbm930: 'F', dr400: 'F', rafale: 'E' };
+export const SILLAGE = { a350: 'B', a320: 'D', falcon8x: 'E', tbm930: 'F', dr400: 'F', dr500: 'F', rafale: 'E', atr72: 'E', dhc6: 'F', b737: 'D', b777: 'B', a380: 'A' };
 const DI = { A: { A: 3, B: 4, C: 5, D: 5, E: 6, F: 8 }, B: { B: 3, C: 4, D: 4, E: 5, F: 7 }, C: { C: 3, D: 3, E: 4, F: 6 }, D: { F: 5 }, E: { F: 4 }, F: { F: 3 } }, TE = { A: { B: 100, C: 120, D: 140, E: 160, F: 180 }, B: { D: 100, E: 120, F: 140 }, C: { D: 80, E: 100, F: 120 }, D: { F: 120 }, E: { F: 100 }, F: { F: 80 } };
 export const espace = (av, ap) => Math.max(3, (DI[SILLAGE[av] || 'D'] || {})[SILLAGE[ap] || 'D'] || 3), attente = (av, ap) => (TE[SILLAGE[av] || 'D'] || {})[SILLAGE[ap] || 'D'] || 60;

@@ -52,6 +52,6 @@ export class Peinture {
   // hauteurs revues par petits paquets : le relief se précise en arrivant
   update(cam, haut, blanc) {
     if (!this.m) return; this.px.value = 2 * Math.tan(cam.fov * RAD / 2) / haut; this.ne.value = clamp(blanc * 1.4, 0, 1); const p = this.m.geometry.attributes.position, A = p.array, n = p.count, T = this.a.terrain, R = this.R, k = this.prets < n ? 1500 : 160;
-    for (let q = 0; q < k; q += 2) { const i = this.i; this.i = (i + 2) % n; const [x, y] = R.merc(A[i * 3], A[i * 3 + 2]); A[i * 3 + 1] = A[i * 3 + 4] = T.height(x, y) + .04; } this.prets += k; if (this.a.fr % (this.prets < n * 2 ? 2 : 20) === 0) p.needsUpdate = true;
+    for (let q = 0; q < k; q += 2) { const i = this.i; this.i = (i + 2) % n; const [x, y] = R.merc(A[i * 3], A[i * 3 + 2]), h = T.height(x, y) + .04; if (Math.abs(h - A[i * 3 + 1]) > .01) { A[i * 3 + 1] = A[i * 3 + 4] = h; this.neuf = 1; } } this.prets += k; if (this.neuf && this.a.fr % 16 === 0) { this.neuf = 0; p.needsUpdate = true; } // près d'un mégaoctet à Roissy : envoyé seulement quand une hauteur a changé
   }
 }

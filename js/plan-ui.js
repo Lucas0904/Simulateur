@@ -1,5 +1,6 @@
 // Plan de vol à l'écran : tracé et balises sur la carte, liste des étapes, fiche d'un point, réglage des récepteurs VOR et ADF.
 import { FT, KT, NM, RAD, between, offset, wrap360 } from './geo.js';
+import { famille } from './planes.js';
 import { GENRE, approcheBalise, etape, freq, planifie, texteRoute, p3 } from './nav.js';
 const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), dec = v => v.toFixed(v < 100 ? 1 : 0).replace('.', ','), POLICE = '"Avenir Next","Helvetica Neue",sans-serif';
 const MORSE = Object.fromEntries('A.- B-... C-.-. D-.. E. F..-. G--. H.... I.. J.--- K-.- L.-.. M-- N-. O--- P.--. Q--.- R.-. S... T- U..- V...- W.-- X-..- Y-.-- Z--..'.split(' ').map(x => [x[0], x.slice(1)])), morse = id => [...id].map(c => (MORSE[c] || '').replace(/\./g, '·').replace(/-/g, '−')).join('  ');
@@ -79,5 +80,5 @@ export class PlanUI {
   radioClic(b) { const d = b.dataset, R = this.a.radio; if (d.rc) { R.r[+d.rc].auto = false; R.route(+d.rc, +d.d); } else if (d.am) this.regleManuelle(); else if (d.ra) R.regle(+d.ra, null); else if (d.rs) { const m = this.a.ap.radiale(); if (m) this.a.ui.toast(m, 1); } else return false; this.lis(); return true; }
 
   // route prévue, sur l'écran d'accueil
-  apercu(F, T, id) { const N = this.a.nav; if (!N) return ''; const D = between(F.x, F.y, T.x, T.y).d / NM, bas = id === 'dr400'; if (D < (bas ? 22 : 45)) return ''; let L = N.route(F, T, { bas: bas || D < 90 }); if (!L.length) return ' Route directe.'; const B = L.filter(p => p.f).map(p => p.nom); return ` Route : ${texteRoute(L)}.${B.length ? ` Balises : ${B.join(', ')}.` : ''}`; }
+  apercu(F, T, id) { const N = this.a.nav; if (!N) return ''; const D = between(F.x, F.y, T.x, T.y).d / NM, bas = famille(id) === 'dr400'; if (D < (bas ? 22 : 45)) return ''; let L = N.route(F, T, { bas: bas || D < 90 }); if (!L.length) return ' Route directe.'; const B = L.filter(p => p.f).map(p => p.nom); return ` Route : ${texteRoute(L)}.${B.length ? ` Balises : ${B.join(', ')}.` : ''}`; }
 }

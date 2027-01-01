@@ -15,7 +15,7 @@ export class Autopilot {
   set on(v) { this.latOn = this.altOn = this.vsOn = !!v; }
   get full() { return this.latOn && (this.altOn || this.vsOn); }
   get vert() { return this.altOn || this.vsOn; }
-  get rate() { return this.f.s.fbw ? 1500 : this.f.s.id === 'dr400' ? 500 : 1200; } // vario habituel, ft/min
+  get rate() { return this.f.s.rate || this.f.s.ligne ? this.f.s.rate || 1500 : this.f.s.id === 'dr400' ? 350 : this.f.s.fam === 'dr400' ? 500 : 1200; } // vario habituel, ft/min
   // valeur du moment, reprise si rien n'a été réglé
   now(k) { const d = this.f.d, s = this.f.s; return k === 'spd' ? Math.round(clamp(d.cas || 0, 60, s.vmo)) : k === 'hdg' ? Math.round(d.hdg) % 360 : k === 'alt' ? Math.max(0, Math.round(d.alt / FT / 100) * 100) : Math.round(d.vs / FT * 60 / 100) * 100; }
   // active ou coupe un seul mode ; rend un message si c'est refusé
@@ -56,10 +56,10 @@ export class Autopilot {
   }
   // remise de gaz : pleine poussée, montée à la vitesse d'approche dans l'axe, puis accélération
   remise(mini = 0) {
-    const f = this.f, d = f.d, s = f.s, e = (this.ils ? this.ils.elev : d.gnd) / FT, l = s.id === 'dr400'; if (f.onGround || d.ra < 1) return 'La remise de gaz se fait avant de toucher la piste'; if (f.crashed) return null;
-    this.app = this.gsCap = this.gere = false; this.land = null; this.set = {}; this.latOn = this.altOn = this.athr = true; this.vsOn = false; this.vs = 0; this.lat = 'GA'; this.ver = 'TOGA'; this.hdg = Math.round(this.ils ? this.ils.hdg : d.hdg) % 360; this.alt = Math.ceil(Math.max(e + (l ? 1000 : s.id === 'tbm930' ? 2000 : 3000), mini, d.alt / FT + 300) / 100) * 100; this.spd = l ? s.vy : s.vref + 10; this.acc = e + (l ? 500 : 1500); f.spoil = 0; f.armed = false; return null;
+    const f = this.f, d = f.d, s = f.s, e = (this.ils ? this.ils.elev : d.gnd) / FT, l = s.fam === 'dr400'; if (f.onGround || d.ra < 1) return 'La remise de gaz se fait avant de toucher la piste'; if (f.crashed) return null;
+    this.app = this.gsCap = this.gere = false; this.land = null; this.set = {}; this.latOn = this.altOn = this.athr = true; this.vsOn = false; this.vs = 0; this.lat = 'GA'; this.ver = 'TOGA'; this.hdg = Math.round(this.ils ? this.ils.hdg : d.hdg) % 360; this.alt = Math.ceil(Math.max(e + (l ? 1000 : s.fam === 'tbm930' || s.fam === 'dhc6' ? 2000 : 3000), mini, d.alt / FT + 300) / 100) * 100; this.spd = l ? s.vy : s.vref + 10; this.acc = e + (l ? 500 : 1500); f.spoil = 0; f.armed = false; return null;
   }
-  palierFinal() { return Math.ceil(((this.ils ? this.ils.elev : 0) / FT + (this.f.s.id === 'dr400' ? 1000 : this.f.s.id === 'tbm930' ? 1800 : 3000)) / 100) * 100; }
+  palierFinal() { return Math.ceil(((this.ils ? this.ils.elev : 0) / FT + (this.f.s.fam === 'dr400' ? 1000 : this.f.s.fam === 'tbm930' || this.f.s.fam === 'dhc6' ? 1800 : 3000)) / 100) * 100; }
   approche() {
     if (!this.ils) return "Pas d'approche aux instruments sur ce terrain"; this.app = !this.app; if (this.app && !this.full) { const L = this.lat; if (this.engage()) { this.app = false; return 'Pilote auto disponible au-dessus de 100 ft'; } if (L === 'NAV') this.lat = L; }
     if (!this.app) { this.gsCap = false; if (this.lat === 'LOC') { this.lat = 'HDG'; this.hdg = this.now('hdg'); } } return null;
@@ -89,7 +89,7 @@ export class Autopilot {
         let tgt = this.spd; const mk = s.mmo ? d.cas * (s.mmo - 0.02) / Math.max(0.1, d.mach) : 1e9;
         tgt = Math.min(tgt, mk, s.vmo - 5, f.vmaxConf - 5);
         const err = (tgt - d.cas) * KT, want = clamp(err * 0.12, -0.9, 1.4);
-        const rate = s.fbw && !s.supersonic ? 0.11 : 0.16;
+        const rate = s.ligne && !s.supersonic ? 0.11 : 0.16;
         // avions de ligne : poussée de montée, réduite en bas et complète vers 33 000 ft
         const clb = s.clb && f.flap < .5 ? Math.max(f.in.thr - .04 * dt, s.clb + (1 - s.clb) * clamp(d.alt / FT / 33000, 0, 1)) : 1;
         f.in.thr = clamp(f.in.thr + clamp((want - (d.dV || 0)) * 0.09, -rate, rate) * dt, 0, clb);
@@ -108,7 +108,7 @@ export class Autopilot {
     } else if (this.lat === 'VOR' && this.radio) { // axe VOR, cap tenu dans le cône de silence au-dessus de la balise
       const r = this.radio.r[0]; if (!r.b || !r.ok) { this.lat = 'HDG'; this.hdg = this.now('hdg'); this.msg = 'VOR perdu : le pilote auto garde le cap'; } else trkT = r.crs - (r.cone ? 0 : clamp(r.d * Math.sin(r.ecart * RAD) / Math.max(600, V * 12) * DEG, -45, 45));
     }
-    if (trkT !== null) { const m = ff && s.fbw ? 30 : ff ? 27 : 25; bankC = clamp(ff + wrap180(trkT - d.trk) * 1.3, -m, m); }
+    if (trkT !== null) { const m = ff && s.ligne ? 30 : ff ? 27 : 25; bankC = clamp(ff + wrap180(trkT - d.trk) * 1.3, -m, m); }
     else bankC = clamp(wrap180(this.hdg - d.hdg) * 1.2, -25, 25);
     if (d.cas < s.vs1 * 1.15) bankC = clamp(bankC, -15, 15);
     this.bankCmd = bankC;
@@ -129,7 +129,7 @@ export class Autopilot {
       vsC = clamp(e * 0.11, -lim, lim);
     } else if (this.altOn && this.ver === 'TOGA') { // la pente tient la vitesse
       vsC = clamp(d.vs + V * (d.dV || 0) / G + (d.cas - this.spd) * KT * .6, d.ra < 60 ? 2.5 : clamp(2.5 + (d.cas - this.spd + 8) * .6, -4, 2.5), Math.min(s.supersonic ? 60 : 22, V * (s.supersonic ? .25 : .2))); const a = d.alt / FT;
-      if (a > Math.min(this.acc, this.alt - 200) && (d.cas > this.spd - 6 || a > this.alt - 200)) { const h = a > this.alt - 200; this.ver = h ? 'ALT' : 'VS'; this.vsOn = !h; this.vs = h ? 0 : s.id === 'dr400' ? 500 : 1500; this.spd = s.id === 'dr400' ? s.vy + 10 : Math.min(200, s.cruise); if (this.suite && this.plan.length) { this.lat = 'NAV'; this.tr.part(); } this.suite = false; this.msg = 'Remise de gaz : rentre les volets par étapes'; }
+      if (a > Math.min(this.acc, this.alt - 200) && (d.cas > this.spd - 6 || a > this.alt - 200)) { const h = a > this.alt - 200; this.ver = h ? 'ALT' : 'VS'; this.vsOn = !h; this.vs = h ? 0 : s.fam === 'dr400' ? this.rate : 1500; this.spd = s.fam === 'dr400' ? s.vy + 10 : Math.min(200, s.cruise); if (this.suite && this.plan.length) { this.lat = 'NAV'; this.tr.part(); } this.suite = false; this.msg = 'Remise de gaz : rentre les volets par étapes'; }
     } else if (this.altOn && this.ver === 'DES') {
       const h = this.tr.profil(), e = h - d.alt, k = clamp(1 - e / (300 * FT), 0, 1); if (!this.latOn || this.lat === 'HDG' || !this.tr.T) { this.ver = 'VS'; this.vsOn = true; this.vs = Math.min(-500, this.now('vs')); } // hors de la route, plus de profil
       vsC = Math.max(-20, lerp(this.tot && !this.tr.enAttente ? -1000 * FT / 60 : clamp(((this.pal ?? d.alt) - d.alt) * .11, -3, 3), -d.gs * this.tr.pente + clamp(e * .08, -6, 6), k)); { const x = d.cas - this.spd - 15; if (this.athr && x > 0) vsC *= clamp(1 - x / 60, .35, 1); } // trop vite : pente adoucie, à rattraper avec les aérofreins
@@ -159,9 +159,9 @@ export class Autopilot {
     // protection de basse vitesse
     if (d.cas < s.vs0 * 1.12 && !this.land) vsC = Math.min(vsC, -1);
     // volets rentrés, la montée demandée est réduite quand la vitesse approche du décrochage : l'avion garde sa vitesse au lieu de grimper jusqu'à décrocher
-    const vMin = s.vs1 * (s.fbw ? 1.06 : 1.2); this.lent = !f.flap && !this.land && vsC > 0 && d.cas < vMin + 6; if (this.lent) { vsC = Math.min(vsC, Math.max(-1.5, (d.cas - vMin) * .7)); if (!this.lent0) this.msg = 'Vitesse basse : le pilote automatique réduit la montée'; } this.lent0 = this.lent;
+    const vMin = s.fam === 'dr400' ? s.vy * .86 : s.vs1 * (s.fbw ? 1.06 : 1.2); this.lent = !f.flap && !this.land && vsC > 0 && d.cas < vMin + 6; if (this.lent) { vsC = Math.min(vsC, Math.max(-1.5, (d.cas - vMin) * .7)); if (!this.lent0) this.msg = 'Vitesse basse : le pilote automatique réduit la montée'; } this.lent0 = this.lent;
     const gC = Math.asin(clamp(vsC / V, -0.35, 0.35)), g = Math.asin(clamp(d.vs / V, -1, 1));
-    const cp = Math.cos(d.bank * RAD), lim = (this.land ? 0.4 : s.fbw ? 0.25 : 0.3) * gv;
+    const cp = Math.cos(d.bank * RAD), lim = (this.land ? 0.4 : s.ligne ? 0.25 : 0.3) * gv;
     const qT = gv * Math.sin(d.bank * RAD) ** 2 / Math.max(this.latOn ? 0.5 : 0.3, cp);
     const q = clamp((gC - g) * (this.land ? 1.5 : 0.75), -lim, lim) + qT;
     const p = clamp((bankC - d.bank) * 0.7, -6, 6) * RAD;

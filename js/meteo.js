@@ -25,6 +25,9 @@ export function toWx(d, elev = 0) {
 export function fromWx(w, elev = 0) { // pour partir d'un préréglage
   const f = w.fog, wa = w.wa || alt(w); return clean({ dir: w.w[0], kt: w.w[1], gust: w.gust || 0, dir2: Math.round(wa[0] / 10) * 10 % 360, kt2: Math.round(wa[1] / 5) * 5, turb: TB.reduce((b, v, i) => Math.abs(v - w.turb) < Math.abs(TB[b] - w.turb) ? i : b, 0), shear: w.shear || 0, vis: w.vis, fog: f ? f.vis : 2500, fogh: f ? f.h : 95, fogp: f ? f.patch || 0 : .3, c1: Math.round(w.cover * 8), b1: (w.b0 ?? w.base) / FT, h1: (w.top - w.base) / FT, c2: Math.round((w.c2 || 0) * 8), b2: Math.round((w.b2 || 3600) / FT / 500) * 500, ci: w.ci || 0, rain: +w.rain || 0, snow: w.snow || 0, storm: w.storm || 0, ice: w.ice ?? 1, T: Math.round(w.T ?? w.dT + 15 - elev * .0065), qnh: Math.round(w.qnh), rwy: w.rwy || 0 });
 }
+// Aux Antilles, les mêmes temps types avec la chaleur, l'alizé d'est et ses petits cumulus bas ; neige et verglas restent tels quels, pour qui les demande
+const TROP = { beau: { cover: .22, base: 650, top: 1500, w: [80, 12], wa: [90, 15], dT: 13, qnh: 1016 }, nuages: { cover: .5, base: 600, top: 2300, w: [80, 15], wa: [90, 20], dT: 12, qnh: 1015 }, voile: { w: [90, 11], wa: [100, 15], dT: 13, qnh: 1014, base: 650, top: 1300, cover: .15 }, couvert: { w: [100, 16], wa: [110, 25], dT: 10, qnh: 1012 }, tempete: { w: [70, 40], wa: [80, 75], dT: 11, qnh: 992 }, orage: { w: [110, 14], wa: [110, 30], dT: 12, qnh: 1011 }, chaleur: { w: [120, 5], dT: 17, qnh: 1014 } };
+export const tropical = k => { const w = WX[k] || WX.beau; return { ...w, ...(TROP[k] || (WX[k] ? {} : TROP.beau)) }; };
 const alt = w => [(w.w[0] + 25) % 360, w.w[1] * 2 + 12]; // en altitude le vent tourne à droite et forcit
 export const describe = w => { const L = [`${dg(w.w[0])} ${Math.round(w.w[1])}${w.gust ? ' à ' + Math.round(w.w[1] + w.gust) : ''} kt`, w.fog ? 'brouillard, ' + dist(w.fog.vis) : dist(w.vis)]; if (w.storm) L.push('orage'); if (w.snow) L.push('neige'); else if (w.rain) L.push('pluie'); return L.join(', '); };
 
@@ -44,7 +47,7 @@ export class Meteo {
   }
   // Prépare une description : p = plan de vol, elev = altitude du terrain. doux = changement progressif en vol.
   set(p, elev, doux) {
-    const a = this.a, src = p.wx === 'perso' && p.wxp ? toWx(p.wxp, elev) : typeof p.wxd === 'object' && p.wxd ? p.wxd : WX[p.wx] || WX.beau, w = { gust: 0, shear: 0, c2: 0, b2: 3600, ci: 0, rain: 0, snow: 0, storm: 0, ice: 1, rwy: 0, ...src }; this.src = p.wind ? { ...src, w: p.wind } : src; this.el = elev; w.w = [...(p.wind || w.w)]; w.wa = [...(w.wa || alt(w))]; w.fog = w.fog ? { ...w.fog } : null; w.T = w.T ?? w.dT + 15 - elev * .0065;
+    const a = this.a, src = p.wx === 'perso' && p.wxp ? toWx(p.wxp, elev) : typeof p.wxd === 'object' && p.wxd ? p.wxd : a.tropiques ? tropical(p.wx) : WX[p.wx] || WX.beau, w = { gust: 0, shear: 0, c2: 0, b2: 3600, ci: 0, rain: 0, snow: 0, storm: 0, ice: 1, rwy: 0, ...src }; this.src = p.wind ? { ...src, w: p.wind } : src; this.el = elev; w.w = [...(p.wind || w.w)]; w.wa = [...(w.wa || alt(w))]; w.fog = w.fog ? { ...w.fog } : null; w.T = w.T ?? w.dT + 15 - elev * .0065;
     // la pluie et la neige cachent aussi le paysage
     w.vis = Math.min(w.vis, w.snow ? lerp(5000, 450, w.snow ** .6) : w.rain ? lerp(20000, 2600, w.rain) : 1e9); w.b0 = w.base; w.t0 = w.top; w.base += elev; w.top += elev; w.b2 += elev;
     w.piste = w.rwy || (w.snow > .25 ? 4 : w.T <= 0 && w.rain ? 5 : w.rain > .75 ? 3 : w.rain || w.snow ? 2 : 1);
@@ -73,7 +76,7 @@ export class Meteo {
   }
   icing(dt, w, f) { // givre entre 0 et −20 °C dans les nuages ou sous les précipitations
     const T = w.T - Math.max(0, f.pos.y - f.d.gnd) * .0065, c1 = f.pos.y > w.base && f.pos.y < w.top && w.cover > .85, wet = c1 || this.a.sky.puff > .3 || w.fog && f.d.agl < w.fog.h || (w.rain || w.snow * .3) && f.pos.y < w.base, on = w.ice && T < 1 && T > -22 && T + f.d.tas ** 2 / 2230 < 2 && wet && f.d.cas > 40, k = on ? (f.antiIce ? -1 / 40 : 1 / 150 * (w.rain ? 2.5 : 1)) : T > 2 ? -1 / 25 : f.antiIce ? -1 / 40 : -1 / 900;
-    f.ice = clamp((f.ice || 0) + k * dt, 0, 1); if (f.ice > .05 && !f.antiIce && f.s.id !== 'dr400' && f.s.id !== 'rafale' && this.a.atc.o.copilote) { f.antiIce = true; this.a.ui.toast('Givrage : le copilote allume l\'antigivrage'); } const n = f.ice > .6 ? 2 : f.ice > .15 ? 1 : 0; if (n > (this.in || 0)) this.a.ui.toast(n > 1 ? 'Givrage fort : descends vers un air plus chaud' : f.s.id === 'dr400' ? "Du givre se forme : le DR400 n'a pas d'antigivrage, sors du nuage" : 'Du givre se forme : allume l\'antigivrage (Pause, Météo)', 1); this.in = n;
+    f.ice = clamp((f.ice || 0) + k * dt, 0, 1); if (f.ice > .05 && !f.antiIce && f.s.fam !== 'dr400' && f.s.id !== 'rafale' && this.a.atc.o.copilote) { f.antiIce = true; this.a.ui.toast('Givrage : le copilote allume l\'antigivrage'); } const n = f.ice > .6 ? 2 : f.ice > .15 ? 1 : 0; if (n > (this.in || 0)) this.a.ui.toast(n > 1 ? 'Givrage fort : descends vers un air plus chaud' : f.s.fam === 'dr400' ? "Du givre se forme : cet avion n'a pas d'antigivrage, sors du nuage" : 'Du givre se forme : allume l\'antigivrage (Pause, Météo)', 1); this.in = n;
   }
   storm(dt, w, run) {
     const a = this.a, m = this.bolt.material; this.flash = Math.max(0, this.flash - dt * 5); if (this.re && (this.re -= dt) <= 0) { this.flash = Math.max(this.flash, .7); this.re = 0; } m.opacity = clamp(this.flash * 1.4, 0, 1); this.bolt.visible = this.flash > .05 && this.vu;
