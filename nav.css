@@ -6,3 +6,5 @@
 .tel #mapf{left:var(--sl);top:calc(8px + var(--T));max-height:calc(var(--H,100vh) - 24px)}
 #mapv:has(#mapf:not([hidden])) #mapi{left:auto;right:12px;max-width:calc(100vw - min(440px,56vw) - 36px)}.tel #mapv:has(#mapf:not([hidden])) #mapi{right:var(--sr);max-width:calc(100vw - min(440px,56vw) - var(--sl) - var(--sr) - 12px)}
 .des{width:100%;margin-top:8px}
+
+.pu{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;margin:0 0 8px}.pu select{min-height:42px}

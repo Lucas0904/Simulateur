@@ -51,7 +51,7 @@ export class Atc {
     if (sol) {
       if (this.vfr) { const k = service(A); this.u = organe(A, k); this.ph = 'aligne'; }
       else { this.cl.alt = this.premier; this.u = organe(A, 'tour', this.rwD) || organe(A, 'afis') || organe(A, 'auto'); this.ph = 'aligne'; }
-      if (a.poste) { this.ph = 'prevol'; this.u = null; } else if (!this.vfr) this.note(`Clairance reçue avant l'alignement : ${nomDe(B)}${this.sid ? `, départ ${this.sid.id}` : ''}, piste ${this.rwD}, montée initiale {n${this.premier}}, transpondeur ${this.sq}.`);
+      if (a.poste) { this.ph = 'prevol'; this.u = null; } else if (!this.vfr) this.note(`Clairance reçue avant l'alignement : ${nomDe(B)}${this.sid ? `, départ ${this.sid.dn || this.sid.id}` : ''}, piste ${this.rwD}, montée initiale {n${this.premier}}, transpondeur ${this.sq}.`);
     } else if (p.start === 'air') { this.ph = this.vfr ? 'vol' : 'croisiere'; this.cl.alt = Math.round(f.d.alt / FT / 1000) * 1000; if (this.vfr) this.u = organe(A, 'auto'); else { this.u = centre(f.lat, f.lon); this.rfl = this.cl.alt; } }
     else { const d = +p.start.slice(1) || 10; this.ph = 'finale'; this.cl.app = this.rwA; this.cl.alt = null; if (this.vfr) { this.u = organe(B, service(B)); this.ph = 'integre'; this.pos = 'finale'; } else if (d > 6 && (organe(B, 'fin', this.rwA) || organe(B, 'app', this.rwA))) { this.u = organe(B, 'fin', this.rwA) || organe(B, 'app', this.rwA); this.note(`Autorisé approche ILS piste ${this.rwA}.`); } else { this.u = organe(B, service(B), this.rwA); this.av.tour = 1; } }
     this.maj = 1;
@@ -62,7 +62,7 @@ export class Atc {
     const TD = A && TERRAINS[A.id], TB = TERRAINS[B.id]; if (TD && !loc) { const L = A.id === 'LFPG' ? TD.sid[cote(A, this.rwD)] : TD.sid.sud; this.sid = meilleur(A, L, B.x, B.y); } if (TB && (!loc || !A) && D.d > 45 * NM) this.iaf = meilleur(B, TB.iaf, o.x, o.y);
     const n = D.d / NM, impair = D.brg >= 90 && D.brg < 270; let r = n < 60 ? 9000 : n < 100 ? 14000 : n < 160 ? 20000 : n < 260 ? 28000 : n < 400 ? 34000 : 38000; r = Math.min(r, s.cruiseAlt, s.ceil - 2000); r = Math.floor(r / 1000) * 1000; if ((r / 1000 % 2 === 1) !== impair) r -= 1000; if (loc && A) r = Math.max(mille((A.elev / FT) + 4000), 5000);
     this.rfl = A ? Math.max(r, this.mva(A.x, A.y)) : r; const base = A ? Math.max(mille(A.elev / FT + 4000), this.mva(A.x, A.y)) : 0; this.premier = A ? Math.min(this.rfl, A.id === 'LFPO' && /^2/.test(this.rwD) ? 7000 : TD ? 8000 : Math.max(6000, base)) : 0;
-    if (a.ap.plan.length && !loc) planifie(a, { nav: 1, sid: this.sid, iaf: this.iaf }); a.ap.rfl = this.rfl;
+    if (a.ap.plan.length && !loc) { planifie(a, { nav: 1, sid: this.sid, iaf: this.iaf }); const P = a.ap.plan, pr = a.ap.proc || {}, e = (g, f) => { const L = P.filter(p => p[g]); return L[f ? 0 : L.length - 1]; }; if (pr.sid && A) this.sid = { ...e('sd'), dn: pr.sid }; if (pr.star && !TB) this.iaf = e('st'); } a.ap.rfl = this.rfl;
   }
   mva(x, y, r = 6) { // altitude minimale de guidage, d'après le relief chargé
     const T = this.a.terrain; let m = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = r * NM / 2 / scaleAt(y), X = x + i * k, Y = y + j * k, t = T.best(9, X, Y, false); if (t) m = Math.max(m, T.sample(t, X, Y)); } return Math.max(3000, mille((m / FT) + (m > 1500 ? 2000 : 1000)));
@@ -202,9 +202,9 @@ export class Atc {
     }
     if (ph === 'depart' && this.calme()) {
       const up = organe(A, 'dep', this.rwD) || organe(A, 'app', this.rwD) || centre(f.lat, f.lon), h = (d.alt - A.elev) / FT;
-      if (!this.av.dep && h > 900) { this.av.dep = 1; this.vers(up, { contact: () => { const n = Math.round(d.alt / FT / 100) * 100; this.moi(this.salut(`{z${n}} en montée vers {n${c.alt}}${this.sid ? `, départ {p${this.sid.id}}` : ''}`, `passing {z${n}} climbing {n${c.alt}}${this.sid ? `, {p${this.sid.id}} departure` : ''}`)); const v = A === B ? c.alt : Math.min(this.rfl, 14000); this.av.d0 = this.t; if (v > c.alt) this.ordre({ alt: v }, { avant: ['bonjour, identifié, ', 'hello, identified, '] }); else this.ctl(['{i}, bonjour, identifié, continuez', '{i}, hello, identified, continue'], ['bien reçu', 'roger']); } }); }
+      if (!this.av.dep && h > 900) { this.av.dep = 1; this.vers(up, { contact: () => { const n = Math.round(d.alt / FT / 100) * 100; this.moi(this.salut(`{z${n}} en montée vers {n${c.alt}}${this.sid ? `, départ {p${this.sid.dn || this.sid.id}}` : ''}`, `passing {z${n}} climbing {n${c.alt}}${this.sid ? `, {p${this.sid.dn || this.sid.id}} departure` : ''}`)); const v = A === B ? c.alt : Math.min(this.rfl, 14000); this.av.d0 = this.t; if (v > c.alt) this.ordre({ alt: v }, { avant: ['bonjour, identifié, ', 'hello, identified, '] }); else this.ctl(['{i}, bonjour, identifié, continuez', '{i}, hello, identified, continue'], ['bien reçu', 'roger']); } }); }
       else if (this.av.d0 && !this.av.dir && !this.sid && A !== B && h > 2500 && this.t - this.av.d0 > 20) { this.av.dir = 1; this.ordre({ direct: this.iaf || { id: B.id, nom: nomDe(B), x: B.x, y: B.y } }); }
-      else if (this.av.d0 && !this.av.dir && h > 5000 && this.sid && this.t - this.av.d0 > 25 && between(f.x, f.y, this.sid.x, this.sid.y).d > 8 * NM) { this.av.dir = 1; this.ordre({ direct: this.sid }); }
+      else if (this.av.d0 && !this.av.dir && h > (this.sid && this.sid.dn ? 12000 : 5000) && this.sid && this.t - this.av.d0 > 25 && between(f.x, f.y, this.sid.x, this.sid.y).d > 8 * NM) { this.av.dir = 1; this.ordre({ direct: this.sid }); }
       else if (this.av.d0 && A === B) { this.ph = 'local'; }
       else if (this.av.d0 && this.t - this.av.d0 > 20 && (alt > 11500 || between(f.x, f.y, A.x, A.y).d > 28 * NM || c.alt >= this.rfl && Math.abs(alt - c.alt) < 300)) { this.ph = 'croisiere'; const u = centre(f.lat, f.lon); if (this.rfl > 14000 || this.dist() > 70) this.vers(u, { contact: () => this.bonjourAcc(1) }); }
     }
@@ -320,7 +320,7 @@ export class Atc {
   clairance() {
     const A = this.A, B = this.B, u = organe(A, 'del', this.rwD) || organe(A, 'sol', this.rwD) || organe(A, 'tour', this.rwD), p = this.a.poste, sid = this.sid; if (!u) { this.u = organe(A, 'auto'); this.ph = 'repousse'; this.av.push = 1; return; } this.u = u; this.court = false;
     this.moi(this.salut(`${TYPE[this.a.f.s.id]}${p ? ` poste {d${posteCourt(p)}}` : ''}, information {e${this.lettre}}, demandons clairance IFR ${nomDe(B)}`, `${TYPE[this.a.f.s.id]}${p ? ` stand {d${posteCourt(p)}}` : ''}, information {e${this.lettre}}, request IFR clearance to ${nomDe(B)}`));
-    const F = `${nomDe(B)}, départ ${sid ? `{p${sid.id}}` : 'omnidirectionnel'}, piste {r${this.rwD}}, montée initiale {n${this.premier}}, transpondeur {x${this.sq}}`, E = `${nomDe(B)}, ${sid ? `{p${sid.id}} departure` : 'omnidirectional departure'}, runway {r${this.rwD}}, initial climb {n${this.premier}}, squawk {x${this.sq}}`;
+    const F = `${nomDe(B)}, départ ${sid ? `{p${sid.dn || sid.id}}` : 'omnidirectionnel'}, piste {r${this.rwD}}, montée initiale {n${this.premier}}, transpondeur {x${this.sq}}`, E = `${nomDe(B)}, ${sid ? `{p${sid.dn || sid.id}} departure` : 'omnidirectional departure'}, runway {r${this.rwD}}, initial climb {n${this.premier}}, squawk {x${this.sq}}`;
     this.ctl([`{i}, bonjour, autorisé ${F}`, `{i}, hello, cleared to ${E}`], [`autorisé ${F}`, `cleared to ${E}`], () => { this.cl.alt = this.premier; this.ph = 'repousse'; const n = organe(A, 'tfc', this.rwD, p && p.nom) || organe(A, 'sol', this.rwD); if (n && n.f !== u.f) { this.ctl([`{i}, collationnement correct, rappelez ${n.nom[0]} {f${n.f}} pour le repoussage`, `{i}, readback correct, call ${n.nom[1]} {f${n.f}} for push-back`], [`{f${n.f}} pour le repoussage`, `{f${n.f}} for push-back`], () => { this.prochain = { u: n }; this.pw = 0; }); } });
   }
   repousser() {

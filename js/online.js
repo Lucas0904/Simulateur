@@ -120,7 +120,7 @@ export class Online {
   join(id) { if (this.F.has(id) || this.F.size >= MAX - 1) return; const used = [...this.F.values()].map(f => f.col); this.F.set(id, new Friend(id, COL.find(c => !used.includes(c)) || COL[0])); this.net.hello(this.card()); this.redraw(); }
   leave(id) { const f = this.F.get(id); if (!f) return; this.F.delete(id); f.drop(); if (f.told) this.app.ui.toast(`${f.name} a quitté la partie`); this.redraw(); }
   hello(id, o) {
-    if (!this.F.has(id)) this.join(id); const f = this.F.get(id); if (!f) return; const was = f.fly; f.hello(o); const T = m => this.app.ui.toast(m);
+    if (!this.F.has(id)) this.join(id); const f = this.F.get(id); if (!f) return; const was = f.fly; f.hello(o); if (o && o.d && !f.old) this.app.defi.recu(f.name, o.d); const T = m => this.app.ui.toast(m);
     if (f.old) { if (!f.told) this.app.ui.toast("Un ami n'a pas la même version. Fermez et rouvrez l'appli tous les deux.", 1, 7000); f.told = 1; f.name = 'Ami, autre version'; } else if (!f.told) { f.told = 1; this.note = ''; T(`${f.name} est dans la partie`); } else if (!was && f.fly && f.plane) T(`${f.name} vole en ${PLANES[f.plane].short}`);
     if (f.lead && f.plan && !this.lead) this.follow(f.plan); this.redraw();
   }
@@ -132,7 +132,7 @@ export class Online {
     else if (c === 'peer-connect-failed') { if (!this.F.size) { this.note = 'Un ami est là. Liaison par un serveur de relais en cours…'; this.redraw(); } } // le relais prend la suite, rien à faire pour les joueurs
     else if (c === 'relay-failed' && !this.F.size) { this.note = 'Les relais de mise en relation ne répondent pas. Vérifie Internet, puis réessaie.'; this.redraw(); }
   }
-  card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead, t: a.set.trafic === false ? 0 : 1 }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', ...(P.wx === 'perso' ? { wxp: P.wxp } : {}), hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; return o; }
+  card() { const a = this.app, fly = a.phase === 'fly', P = fly && a.args || a.plan, o = { v: PROTO, n: this.me || 'Ami', a: fly ? a.f.s.id : a.plan.plane, f: fly && !a.pending, l: this.lead, t: a.set.trafic === false ? 0 : 1 }; if (this.lead) o.p = { from: fly ? a.cur.A.id : P.from, wx: P.wx || 'beau', ...(P.wx === 'perso' ? { wxp: P.wxp } : {}), hour: fly ? Math.round((a.hour % 24) * 4) / 4 : P.hour ?? 11, day: P.day ?? 170 }; { const d = a.defi.carte(); if (d) o.d = d; } return o; }
   tick() { if (!this.on) return; const c = this.card(), k = JSON.stringify(c); if (k !== this.last && this.st === 'ok') { this.last = k; this.net.hello(c); } if (this.app.phase !== 'fly') this.redraw(); else { this.pill(); if (this.app.ui.pk === 'ami') this.list(); } }
   act(o, id) {
     const a = this.app, name = () => { const i = $('o-n'); if (i) { this.me = pseudo(i.value); a.store.set('pseudo', this.me); } if (!this.me) { this.note = 'Choisis d’abord un pseudo.'; this.redraw(1); $('o-n').focus(); return false; } return true; };

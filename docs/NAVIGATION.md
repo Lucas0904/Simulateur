@@ -20,7 +20,7 @@
 - Les voies aériennes et une partie des points et des ILS datent de 2013. Certains ont changé ou disparu depuis. À ne jamais utiliser pour un vrai vol.
 - Un ILS n'est gardé que si son axe correspond à une piste actuelle.
 - Les caps et radiales sont en nord vrai, sans déclinaison magnétique (0 à 3° en France).
-- Les départs et arrivées passent par les points publiés que le contrôle aérien connaît à Roissy et Orly (voir `ATC.md`). Ailleurs, l'arrivée est construite par l'appli : vent arrière (VA), base (BA), interception (CI) et début de finale (FF). Ces noms ne sont pas des points publiés.
+- Départs et arrivées publiés : voir la section suivante. Après l'arrivée publiée, ou sans elle, la fin est construite par l'appli : vent arrière (VA), base (BA), interception (CI) et début de finale (FF). Ces noms ne sont pas des points publiés.
 
 ## Essais
 `node tests/formes.mjs [nombre] [graine]` : forme de routes tirées au hasard (angles, virages serrés, demi-tours, détours).
@@ -28,3 +28,12 @@
 `node tests/attente.mjs [avion]` : circuits d'attente et remises de gaz.
 
 `node tests/route.mjs [0 à 8]` : neuf vols du décollage à la finale, écart à la courbe, inclinaison et axe de piste contrôlés.
+
+## Départs et arrivées publiés (SID et STAR)
+
+- `data/procedures.json` : 1 708 procédures RNAV de 63 terrains, lues dans les tableaux « DATA » de l'AIP France (SIA, cycle du 24 décembre 2026) par `tools/procedures.py`. Chaque branche est contrôlée avec la distance (0,25 NM) et la route (1,6°) publiées ; une procédure qui ne passe pas le contrôle, ou dont un point est introuvable, n'est pas gardée. Cela touche surtout Le Bourget, Villacoublay et Orly.
+- `js/procedures.js` choisit, pour la piste en service, le départ et l'arrivée qui allongent le moins la route. Le pilote peut en prendre d'autres, ou aucun, dans la liste de la carte (`publies`, `js/plan-ui.js`).
+- Altitudes : le profil prévu respecte minimums et maximums ; en descente, le pilote automatique ne passe pas sous un minimum d'arrivée encore à venir. Les maximums ne sont pas imposés au pilote automatique.
+- Vitesses : l'automanette respecte la vitesse publiée, en mode NAV (`limite`, `js/autopilot.js`).
+- Simplifié : premières branches vers une altitude (CA), attentes, montée minimale et points à survoler (virages anticipés partout). Les procédures sur instruction du contrôle ne sont proposées que s'il n'y en a pas d'autre.
+- Les points VA, BA, CI et FF restent calculés par l'appli.

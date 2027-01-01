@@ -1,4 +1,5 @@
 // Plan de vol à l'écran : tracé et balises sur la carte, liste des étapes, fiche d'un point, réglage des récepteurs VOR et ADF.
+import { contrainte } from './procedures.js';
 import { FT, KT, NM, RAD, between, offset, wrap360 } from './geo.js';
 import { famille } from './planes.js';
 import { GENRE, approcheBalise, etape, freq, planifie, texteRoute, p3 } from './nav.js';
@@ -17,7 +18,7 @@ export function symbole(c, x, y, k, r, col) {
 
 export class PlanUI {
   constructor(app) {
-    this.a = app; const mv = this.mv = app.ui.mv; mv.pdv = this; $('mapf').onclick = e => this.clic(e); $('mapp').onclick = () => { $('mapf').hidden = !$('mapf').hidden; this.liste(1); };
+    this.a = app; const mv = this.mv = app.ui.mv; mv.pdv = this; $('mapf').onclick = e => this.clic(e); $('mapf').onchange = e => { if (e.target.dataset.pr) this.choisit(e.target); }; $('mapp').onclick = () => { $('mapf').hidden = !$('mapf').hidden; this.liste(1); };
   }
 
   // ---------- carte ----------
@@ -51,12 +52,19 @@ export class PlanUI {
     const a = this.a, ap = a.ap, c = a.atc, ok = () => { if (!ap.tr.attend(p, sg)) return a.ui.toast('Attente impossible ici', 1); if (ap.latOn && ap.lat !== 'LOC') ap.lat = 'NAV'; a.ui.toast(`Attente sur ${p.id}, virages à ${sg > 0 ? 'droite' : 'gauche'}, ${a.f.d.alt > 14000 * FT ? 'branches de 1 min 30' : "branches d'une minute"}`); this.liste(1); }; if (c.on && !c.vfr && !a.f.onGround) { const m = c.attente(p, sg, ok); if (m) a.ui.toast(m, 1); } else ok();
   }
 
+  // ---------- départ et arrivée publiés ----------
+  publies() {
+    const a = this.a, ap = a.ap, s = a.f.s, pr = a.proc, d = ap.tr.dep; if (!pr || !a.arr || s.fam === 'dr400') return ''; const sol = a.f.onGround && !a.f.touch, B = a.arr.A, c = ap.proc || {}, sel = (g, L, v, t) => L.length ? `<label class="pu"><span>${t}</span><select data-pr="${g}"><option value="">Aucun, route du simulateur</option>${[...new Map(L.map(p => [p.n, p])).values()].sort((x, y) => x.n < y.n ? -1 : 1).map(p => `<option ${p.n === v ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select></label>` : '';
+    const h = (sol && d && d.ap !== B.id ? sel('sid', pr.possibles(d.ap, 'sid', d.rw, s), c.sid, `Départ, piste ${esc(d.rw)}`) : '') + (ap.plan.slice(ap.wp).some(p => p.k !== 'A') ? sel('star', pr.possibles(B.id, 'star', a.arr.t.name, s), c.star, `Arrivée, piste ${esc(a.arr.t.name)}`) : ''); return h && h + `<p>Procédures publiées par le SIA, cycle du ${pr.date()}. Ne pas utiliser pour un vrai vol.</p>`;
+  }
+  choisit(e) { const a = this.a, ap = a.ap, c = a.atc, sol = a.f.onGround && !a.f.touch; ap.choix[e.dataset.pr] = e.value; if (sol) ap.perso = false; if (c.on && !c.vfr) c.route(); else planifie(a, { nav: 1 }); a.ui.toast(e.value ? `${e.dataset.pr === 'sid' ? 'Départ' : 'Arrivée'} ${e.value}` : 'Route calculée par le simulateur'); ap.tr.part(); this.liste(1); this.mv.draw(a.f, ap); }
+
   // ---------- liste des étapes ----------
   liste(force) {
     const e = $('mapf'), a = this.a, ap = a.ap; if (e.hidden) return; const L = ap.tr.etapes(), B = a.arr && a.arr.A;
-    if (!$('pdL') || force) e.innerHTML = `<h2>Plan de vol</h2><p id="pdT"></p><div id="pdL"></div>${ap.plan.some((p, i) => p.k === 'A' && i < ap.plan.length - 1) ? '<p>Les étapes VT, VA, BA, CI et FF sont calculées par le simulateur. Ce ne sont pas les procédures publiées.</p>' : ''}${this.manuelle()}${this.radios()}<p>Touche une balise ou un point sur la carte pour l'ajouter, le retirer ou y aller directement.</p>`; if (!$('pdL')) return;
+    if (!$('pdL') || force) e.innerHTML = `<h2>Plan de vol</h2><p id="pdT"></p>${this.publies()}<div id="pdL"></div>${ap.plan.some((p, i) => p.k === 'A' && i < ap.plan.length - 1) ? '<p>Les étapes VT, VA, BA, CI et FF sont calculées par le simulateur. Ce ne sont pas les procédures publiées.</p>' : ''}${this.manuelle()}${this.radios()}<p>Touche une balise ou un point sur la carte pour l'ajouter, le retirer ou y aller directement.</p>`; if (!$('pdL')) return;
     $('pdT').textContent = L.length ? `Vers ${B ? B.name + ', piste ' + a.arr.t.name : 'la destination'}. ${Math.round(L[L.length - 1].d / NM)} NM, virages compris. ${texteRoute(ap.plan)}` : 'Aucune route. Choisis un terrain sur la carte.';
-    const H = ap.tr.hold, pas = a.f.s.fuel > 5000 ? 100 : a.f.s.fuel > 400 ? 10 : 1; $('pdL').innerHTML = L.map(({ i, p, d, c, h, t, u }) => { const ref = p.k === 'P' && a.nav && a.nav.ref(p.x, p.y), der = i === ap.plan.length - 1; return `<button data-i="${i}" class="et${i === ap.wp ? ' on' : ''}"><b>${esc(p.id)}</b><span>${p3(c)}°</span><span>${dec(d / NM)} NM</span><span>${der ? 'piste ' + esc(a.arr ? a.arr.t.name : '') : niveau(h)}</span><span>${hh(a.hour + t / 3600)}</span><small>${H && H.p === p ? `Attente à ${H.sg > 0 ? 'droite' : 'gauche'}, axe ${p3(H.crs)}°. ` : ''}${p.f ? `${GENRE[p.k]} ${esc(p.nom)}, ${freq(p)}` : ref ? `Radiale ${p3(ref.r)} de ${esc(ref.b.id)} à ${dec(ref.d / NM)} NM` : der ? this.piste() : QUOI[p.id.slice(0, 2)] || 'Point de report'}${p.via ? '. Voie ' + esc(p.via) : ''}. Reste ${Math.max(0, Math.round((a.f.fuel - u) / pas) * pas).toLocaleString('fr-FR')} kg</small></button>`; }).join(''); this.lis();
+    const H = ap.tr.hold, pas = a.f.s.fuel > 5000 ? 100 : a.f.s.fuel > 400 ? 10 : 1; $('pdL').innerHTML = L.map(({ i, p, d, c, h, t, u }) => { const ref = p.k === 'P' && a.nav && a.nav.ref(p.x, p.y), der = i === ap.plan.length - 1; return `<button data-i="${i}" class="et${i === ap.wp ? ' on' : ''}"><b>${esc(p.id)}</b><span>${p3(c)}°</span><span>${dec(d / NM)} NM</span><span>${der ? 'piste ' + esc(a.arr ? a.arr.t.name : '') : niveau(h)}</span><span>${hh(a.hour + t / 3600)}</span><small>${H && H.p === p ? `Attente à ${H.sg > 0 ? 'droite' : 'gauche'}, axe ${p3(H.crs)}°. ` : ''}${p.f ? `${GENRE[p.k]} ${esc(p.nom)}, ${freq(p)}` : ref ? `Radiale ${p3(ref.r)} de ${esc(ref.b.id)} à ${dec(ref.d / NM)} NM` : der ? this.piste() : p.k === 'A' && QUOI[p.id.slice(0, 2)] || (p.sd || p.st ? 'Point publié' : 'Point de report')}${p.sd ? '. Départ ' + esc(p.sd) : p.st ? '. Arrivée ' + esc(p.st) : ''}${contrainte(p) ? ' : ' + contrainte(p) : ''}${p.via ? '. Voie ' + esc(p.via) : ''}. Reste ${Math.max(0, Math.round((a.f.fuel - u) / pas) * pas).toLocaleString('fr-FR')} kg</small></button>`; }).join(''); this.lis();
   }
   clic(e) { const b = e.target.closest('button'); if (!b) return; if (b.dataset.i !== undefined) { const p = this.a.ap.plan[+b.dataset.i]; if (!p) return; this.mv.follow = false; this.mv.z = Math.max(this.mv.z, 9); this.mv.x = p.x - $('mapf').offsetWidth / 2 * this.mv.res(); this.mv.y = p.y - (document.documentElement.classList.contains('tel') ? 70 : 0) * this.mv.res(); // au milieu de la partie visible
      this.fiche(this.a.nav && this.a.nav.b.find(q => q.id === p.id && q.k === p.k) || p); } else this.radioClic(b); }
