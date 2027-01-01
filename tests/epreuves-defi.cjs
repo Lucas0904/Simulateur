@@ -1,0 +1,4 @@
+module.exports = async ({ p }) => { // appelée sur la mission feu ; contrôle le tirage, les scores reçus et l'écran
+  console.log(await p.evaluate(() => { const D = app.defi, L = {}; for (let i = 0; i < 60; i++) { const j = new Date(Date.UTC(2027, 0, 2 + i)).toISOString().slice(0, 10), m = D.mission(j); L[m.t] = (L[m.t] || 0) + 1; if (JSON.stringify(m) !== JSON.stringify(D.mission(j))) throw Error('tirage instable'); } app.mission = D.mission(); D.note(72); D.note(60); const r = [D.recu('Zoé', [D.jour, 88]), D.recu('<b>', [D.jour, 300]), D.colle('Fais mieux ! https://x/#defi=' + D.jour + '.64.L%C3%A9o'), D.colle('bonjour'), D.recu('__proto__', [D.jour, 9])]; app.ui.tab = 'mis'; app.preview(); app.ui.home(); return JSON.stringify([L, r, D.tout(), document.querySelector('.cls').textContent]); }));
+  await p.screenshot({ path: (process.env.OUT || '/tmp') + '/defi.jpg', type: 'jpeg', quality: 82 });
+};

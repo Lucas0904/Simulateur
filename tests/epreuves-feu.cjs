@@ -1,0 +1,8 @@
+module.exports = async ({ p, im, dit, charge }) => {
+  await im('depart'); await p.evaluate(() => { const c = app.jeu.s.F[2]; amene(c[0], c[1], 340, 3000, 250, 110); app.cams.set('cockpit'); }); await charge(); await im('loin');
+  for (let k = 0; k < 3; k++) { // trois passages dans l'axe, largage à 45 m du sol, 60 m avant le premier foyer
+    const r = await p.evaluate(k => { const J = app.jeu, ar = J.arrose.bind(J); window.IM = []; J.arrose = p => { const q = J.s.F.find(q => q[2] > 0) || J.s.F[0], s = G.scaleAt(p.y); IM.push([Math.round((p.x - q[0]) * s), Math.round((p.y - q[1]) * s), Math.round(p.t * 10) / 10, Math.round(p.l), Math.round(p.h0)]); ar(p); }; const V = app.jeu.s.F.filter(q => q[2] > 0); if (!V.length) return; const q = V[0]; amene(q[0], q[1], 70, 260, 55, 95); if (k === 0) { app.jeu.s.eau = 1500; } va(96); app.jeu.agit(); va(50); return 0; }, k); if (!k) { await p.evaluate(() => app.cams.set('cine')); await im('largage'); } if (k === 1) { await p.evaluate(() => { const q = app.jeu.s.F[4]; amene(q[0], q[1], 340, 700, 130, 100); app.cams.set('cockpit'); }); await im('pres'); await p.evaluate(() => { const q = app.jeu.s.F.find(q => q[2] > 0); amene(q[0], q[1], 70, 20, 90, 95); }); } await p.evaluate(() => va(260)); console.log(await p.evaluate(() => JSON.stringify(IM) + JSON.stringify(app.jeu.s.F.map(q => q[2].toFixed(2))))); await dit('passage ' + k);
+  }
+  await p.evaluate(() => { const B = app.byId.get('LFTZ'), r = B.rw[0]; app.f.placeOnGround(B.x, B.y, 60); va(300); }); await dit('plein'); 
+  await p.evaluate(() => { for (const q of app.jeu.s.F) { q[2] = 0; q[3] = app.jeu.s.t; } va(200); }); await dit('fin'); await im('fin');
+};
