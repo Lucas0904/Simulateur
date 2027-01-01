@@ -1,5 +1,5 @@
 rules_version = '2';
-// À coller dans Firebase : Firestore Database, onglet Règles. Remplacer UID_ADMIN par l'identifiant du compte administrateur.
+// À coller dans Firebase : Firestore Database, onglet Règles. La page admin.html les copie avec le bon identifiant à la place de UID_ADMIN.
 service cloud.firestore {
   match /databases/{db}/documents {
     function admin() { return request.auth != null && request.auth.uid == 'UID_ADMIN'; }
@@ -20,6 +20,31 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['app'])
         && (request.auth.uid in resource.data.app ? request.resource.data.app == resource.data.app
           : request.resource.data.app == resource.data.app.concat([request.auth.uid]) && request.resource.data.app.size() <= resource.data.max);
+    }
+    // classement du défi du jour. membres : quel code ouvre quel appareil, jamais lisible par les joueurs
+    function code(c) { return get(/databases/$(db)/documents/codes/$(c)).data; }
+    function mien() { return code(get(/databases/$(db)/documents/membres/$(request.auth.uid)).data.c); }
+    function membre() { return request.auth != null && mien().ok == true && request.auth.uid in mien().app; }
+    match /membres/{uid} {
+      allow read, delete: if admin();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['c']) && request.resource.data.c is string && request.resource.data.c.matches('^[A-Z0-9]{8}$')
+        && code(request.resource.data.c).ok == true && uid in code(request.resource.data.c).app;
+    }
+    match /defis/{jour}/scores/{uid} {
+      // score de 0 à 100, à une date proche, sous le pseudo du code ; il ne peut que monter
+      function juste() {
+        let d = request.resource.data;
+        return request.auth.uid == uid && d.keys().hasOnly(['p', 's']) && d.p is string && d.p.size() >= 1 && d.p.size() <= 24
+          && d.s is int && d.s >= 0 && d.s <= 100 && jour.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')
+          && timestamp.date(int(jour[0:4]), int(jour[5:7]), int(jour[8:10])) > request.time - duration.value(3, 'd')
+          && timestamp.date(int(jour[0:4]), int(jour[5:7]), int(jour[8:10])) < request.time + duration.value(1, 'd')
+          && (admin() || membre() && d.p == mien().pseudo);
+      }
+      allow read: if admin() || membre();
+      allow create: if juste();
+      allow update: if juste() && request.resource.data.s > resource.data.s;
+      allow delete: if admin();
     }
   }
 }
