@@ -158,8 +158,9 @@ export class Autopilot {
     }
     // protection de basse vitesse
     if (d.cas < s.vs0 * 1.12 && !this.land) vsC = Math.min(vsC, -1);
-    // volets rentrés, la montée demandée est réduite quand la vitesse approche du décrochage : l'avion garde sa vitesse au lieu de grimper jusqu'à décrocher
-    const vMin = s.fam === 'dr400' ? s.vy * .86 : s.vs1 * (s.fbw ? 1.06 : 1.2); this.lent = !f.flap && !this.land && vsC > 0 && d.cas < vMin + 6; if (this.lent) { vsC = Math.min(vsC, Math.max(-1.5, (d.cas - vMin) * .7)); if (!this.lent0) this.msg = 'Vitesse basse : le pilote automatique réduit la montée'; } this.lent0 = this.lent;
+    // la montée demandée est réduite quand la vitesse approche du décrochage, volets rentrés ou sortis : l'avion garde sa vitesse au lieu de grimper jusqu'à décrocher
+    const vsF = s.vs1 * Math.sqrt(s.CLmax / (s.CLmax + f.flapVal('CLm'))); // décrochage avec les volets réellement sortis
+    const vMin = f.flapPos > .1 ? vsF * (s.fbw ? 1.06 : 1.3) : s.fam === 'dr400' ? s.vy * .86 : s.vs1 * (s.fbw ? 1.06 : 1.2); this.lent = !this.land && this.ver !== 'TOGA' && !this.gsCap && vsC > 0 && d.cas < vMin + 6; if (this.lent) { vsC = Math.min(vsC, Math.max(s.ligne ? -1.5 : -4, (d.cas - vMin) * .7)); if (!this.lent0) this.msg = 'Vitesse basse : le pilote automatique réduit la montée'; } this.lent0 = this.lent;
     const gC = Math.asin(clamp(vsC / V, -0.35, 0.35)), g = Math.asin(clamp(d.vs / V, -1, 1));
     const cp = Math.cos(d.bank * RAD), lim = (this.land ? 0.4 : s.ligne ? 0.25 : 0.3) * gv;
     const qT = gv * Math.sin(d.bank * RAD) ** 2 / Math.max(this.latOn ? 0.5 : 0.3, cp);
