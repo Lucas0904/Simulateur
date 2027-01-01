@@ -51,7 +51,7 @@ export const PLANES = {
     hull: [[-14, 1.3, 0.6, 'w'], [14, 1.3, 0.6, 'w'], [0, -1.6, 8.2, 't'], [0, -1.6, -7.9], [0, 6.1, 11], [0, -2.2, 0.4]],
     flot: [{ p: [0, -1.55, -7.7], K: 45e3, a: 0.5 }, { p: [0, -2.05, -3.8], K: 95e3, a: 1 }, { p: [0, -2.2, 0.3], K: 130e3, a: 1.7 }, { p: [0, -1.65, 7.6], K: 62e3, a: 0.6, dir: 1 }, { p: [-13.2, -0.76, 0.4], K: 16e3, a: 0.12, w: 1 }, { p: [13.2, -0.76, 0.4], K: 16e3, a: 0.12, w: 1 }], // coque et ballonnets : raideur de flottaison (N/m), surface de planage (m²)
     eau: { l: 6137, n: 2 }, ecope: true,
-    vr: 75, v2: 92, vref: 84, vy: 120, cruise: 175, vmo: 190, vs0: 68, vs1: 84, ceil: 20000, toFlap: 1, toTrim: 0.03, cruiseAlt: 8500, glass: false, ils: true, autobrake: false, piste: 1000, rate: 1000,
+    vr: 75, v2: 92, vref: 84, vy: 120, cruise: 175, vmo: 190, vs0: 68, vs1: 76, ceil: 20000, toFlap: 1, toTrim: 0.03, cruiseAlt: 8500, glass: false, ils: true, autobrake: false, piste: 1000, rate: 1000,
   },
   atr72: {
     ...base, ...liner, id: 'atr72', name: 'ATR 72-600', short: 'ATR 72', cat: 'Avion de ligne régional', from: 'Biturbopropulseur de 72 places, assemblé à Toulouse. Il dessert les îles et les petites pistes.',

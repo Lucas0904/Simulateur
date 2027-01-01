@@ -16,7 +16,9 @@ for (const id in PLANES) {
   const s = PLANES[id], last = s.flaps.length - 1; console.log(s.name);
   const g0 = s.fixedGear ? 1 : 0;
   if (!s.fixedGear) { // train : ralentit nettement, assiette presque inchangée à la sortie
-    const a = air(s, s.vs1 * 1.35, 0, 0), b = air(s, s.vs1 * 1.35, 0, 0), p = a.d.pitch; run(a, 40); b.gear = 1; run(b, 6); check('assiette, train en sortie °', b.d.pitch - p, -1.5, 1.5); run(b, 34);
+    const a = air(s, s.vs1 * 1.35, 0, 0), b = air(s, s.vs1 * 1.35, 0, 0), p = a.d.pitch; a.vitTenue = b.vitTenue = true; run(a, 40); // assiette tenue : sinon l'avion compensé garde sa vitesse et descend plus vite
+    if (!s.fbw) { const L = [0, 1].map(g => { const f = air(s, s.vs1 * 1.35, 0, 0), h = f.pos.y; f.gear = g; run(f, 40); return h - f.pos.y; }); check('commandes libres : descente en plus avec le train en 40 s (m)', L[1] - L[0], 20, 400); }
+    b.gear = 1; run(b, 6); check('assiette, train en sortie °', b.d.pitch - p, -1.5, 1.5); run(b, 34);
     check('vitesse perdue avec le train en 40 s (kt)', a.d.cas - b.d.cas, 5, 45); check('train verrouillé', b.gearPos, 1, 1);
   }
   // chaque cran : assiette plus basse à la même vitesse, plus de traînée, décrochage plus lent (CONF 1 d'Airbus, becs seuls : assiette inchangée)
