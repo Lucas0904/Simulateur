@@ -182,12 +182,19 @@ export class AirportView {
         for (const e of [0, 1]) quad(r, e ? L - 1.2 : 0, e ? L : 1.2, -h, h, W, .9, 1);
       }
       if (r.lit) {
-        for (let u = 0; u <= L; u += 60) for (const sg of [-1, 1]) light(r, u, sg * (h + 1.5), .4, L - u < 600 || u < 600 ? (u > L / 2 ? am : wh) : wh, 0, 1.1);
+        const B = [this.bal(r, 0), this.bal(r, 1)], axe = Math.max(B[0].axe, B[1].axe), pb = B[0].bord || 60;
+        { const n = Math.round(L / pb), j = Math.min(600, L / 3); for (let k = 0; k <= n; k++) for (const sg of [-1, 1]) { const u = k * L / n, w = sg * (h + 1.5); if (u >= j && u <= L - j) light(r, u, w, .4, wh, 0, 1.1); else { light(r, u, w, .4, u < r.d0 ? rd : u > L - j ? am : wh, 1, 1.1); light(r, u, w, .4, u > L - r.d1 ? rd : u < j ? am : wh, -1, 1.1); } } } // jaune sur les 600 derniers mètres, rouge avant un seuil décalé
         for (let w = -h; w <= h; w += r.w / 12) { light(r, r.d0, w, .3, gr, 1, 1.4); light(r, L - r.d1, w, .3, gr, -1, 1.4); light(r, L + 1, w, .3, rd, 1, 1.4); light(r, -1, w, .3, rd, -1, 1.4); }
-        if (L > 1700) for (let u = 15; u < L; u += 30) { light(r, u, 0, .1, L - u < 300 ? rd : L - u < 900 && (u / 30 | 0) % 2 ? rd : wh, 1, .7); light(r, u, 0, .1, u < 300 ? rd : u < 900 && (u / 30 | 0) % 2 ? rd : wh, -1, .7); }
-        if (L > 1700) for (const e of [1, -1]) for (let k = 1; k <= (L > 2300 ? 28 : 14); k++) { const u = e > 0 ? r.d0 - k * 30 : L - r.d1 + k * 30; if (e > 0 ? u > 0 : u < L) continue; for (const w of k === 10 ? [-15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15] : [-1.6, 0, 1.6]) light(r, u, w, 1, wh, e, 1.8); if (L > 2300 && k < 10) for (const w of [-9, 9]) light(r, u, w, 1, rd, e, 1.5); }
+        if (axe) for (let u = axe / 2; u < L; u += axe) { const alt = (u / axe | 0) % 2; light(r, u, 0, .1, L - u < 300 ? rd : L - u < 900 && alt ? rd : wh, 1, .7); light(r, u, 0, .1, u < 300 ? rd : u < 900 && alt ? rd : wh, -1, .7); }
+        for (const e of [0, 1]) { // approche : D, distance au seuil d'atterrissage vue de l'avion
+          const q = B[e], D = e ? r.d1 : r.d0, at = (d, w, c, z, t, y = 1) => { const u = D - d; if (d > 0 && u > 0) y = .1; light(r, e ? L - u : u, e ? -w : w, y, c, e ? -1 : 1, z, t); };
+          if (q.ap >= 400) { const grand = q.ap >= 700, pas = q.cat || grand ? 30 : 60; for (let d = pas; d <= q.ap; d += pas) { for (const w of d === 300 ? [-15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15] : grand || q.cat ? [-1.6, 0, 1.6] : [0]) at(d, w, wh, 1.8); if (q.cat > 1 && d <= 270) for (const w of [-10.5, -9, 9, 10.5]) at(d, w, rd, 1.5); if (q.cat > 1 && d === 150) for (const w of [-6, -4.5, 4.5, 6]) at(d, w, wh, 1.6); } }
+          else if (q.ap) for (let d = 60; d <= q.ap; d += 60) at(d, 0, wh, 1.8);
+          if (q.ecl) for (const w of [-h - 12, h + 12]) at(0, w, wh, 3.4);
+          if (q.tdz) for (let d = 60; d <= Math.min(900, L / 2); d += 60) for (const w of [-12, -10.5, -9, 9, 10.5, 12]) at(-d, w, wh, .8, 0, .1);
+        }
       }
-      if (hard && L > 900) for (const e of [0, 1]) { const D = e ? r.d1 : r.d0, u = D + (L > 1700 ? 330 : 220), ix = []; for (let k = 0; k < 4; k++) { const w = -(h + 14 + (3 - k) * 9); const n = light(r, e ? L - u : u, e ? -w : w, .8, wh, e ? -1 : 1, 3.2); ld[n * 3 + 2] = 2; ix.push(n); } const p = pt(r, e ? L - u : u, 0); papis.push({ ix, p, last: -1 }); }
+      if (hard) for (const e of [0, 1]) { const q = this.bal(r, e); if (!q.papi) continue; const D = e ? r.d1 : r.d0, u = D + q.pd, ix = []; for (let k = 0; k < 4; k++) { const w = -(h + 14 + (3 - k) * 9); const n = light(r, e ? L - u : u, e ? -w : w, .8, wh, e ? -1 : 1, 5); ld[n * 3 + 2] = 2; ix.push(n); } const p = pt(r, e ? L - u : u, 0); papis.push({ ix, p, pente: q.papi, last: -1 }); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); geo.setAttribute('gm', new THREE.Float32BufferAttribute(GM, 1)); geo.setAttribute('rw', new THREE.Float32BufferAttribute(RW, 4)); geo.setIndex(I); const nn = new Float32Array(P.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
     const m = new THREE.Mesh(geo, this.mat); m.renderOrder = 2; geo.computeBoundingSphere(); geo.boundingSphere.radius += 300; g.add(m); // hors du champ : pas dessinée
@@ -204,10 +211,15 @@ export class AirportView {
     for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.42 - k * .055, .42 - (k + 1) * .055, .62, 14, 1, true), M(k % 2 ? 0xf2efe8 : 0xe0451f)); c.rotation.z = Math.PI / 2; const q = new THREE.Group(); q.position.x = k * .6 + .35; c.position.set(0, 0, 0); q.add(c); sk.add(q); } o.position.set(...p); o.add(pole, sk); g.add(o); return sk;
   }
   wind(dir, kt, t) { for (const v of this.live.values()) if (v.sock) { const f = Math.min(1, kt / 15); v.sock.rotation.set(0, (dir + 180 + Math.sin(t * .9) * 6) * -RAD + Math.PI / 2, -(1 - f) * 1.25 + Math.sin(t * 3.1) * .05 * f, 'YZX'); } }
+  // balisage publié par le SIA (data/balisage.json, tools/balisage.py), sinon supposé d'après la longueur
+  bal(r, e) {
+    const b = this.pub && this.pub[r.ap.id], q = b && b[e ? r.he : r.le], L = r.len, pd = L > 1700 ? 330 : 220; if (!q) return { ap: b || !r.lit || L <= 1700 ? 0 : L > 2300 ? 840 : 420, cat: !b && L > 2300 ? 2 : 0, ecl: 0, papi: !b && L > 900 ? 3 : 0, pd, tdz: 0, axe: !b && L > 1700 ? 30 : 0, bord: 60 };
+    const [ap, cat, ecl, papi, meht, tdz, axe, bord] = q; return { ap, cat: tdz && ap >= 800 ? 3 : cat, ecl, papi, pd: meht ? clamp(meht / Math.tan((papi - .2) * RAD), 120, 560) : pd, tdz, axe, bord };
+  }
   papi(v, cam) {
     for (const p of v.papis) {
       const d = Math.hypot(cam.x - v.g.position.x - p.p[0], cam.z - v.g.position.z - p.p[2]); if (d > 15000) continue;
-      const an = Math.atan2(cam.y - p.p[1], d) / RAD, st = [2.5, 2.83, 3.17, 3.5].reduce((n, x) => n + (an > x ? 1 : 0), 0);
+      const an = Math.atan2(cam.y - p.p[1], d) / RAD, st = [-.5, -.17, .17, .5].reduce((n, x) => n + (an > p.pente + x ? 1 : 0), 0);
       if (st === p.last) continue; p.last = st; // blancs du côté extérieur
       p.ix.forEach((i, k) => { const white = k < st; v.col.setXYZW(i, 1, white ? 1 : .08, white ? .95 : .05, 1); }); v.col.needsUpdate = true;
     }
