@@ -47,6 +47,7 @@ import { Reperes } from './reperes.js';
 import { Monuments } from './monuments.js';
 import { Villes } from './villes.js';
 import { Controls } from './controls.js';
+import { Manette } from './manette.js';
 import { WX } from './content.js';
 import { BR } from './brume.js';
 import { PareBrise } from './pluie.js';
@@ -78,7 +79,7 @@ class App {
     { const n = 1100, p = new Float32Array(n * 6); this.rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xc8d6e2, transparent: true, opacity: .32, depthWrite: false })); this.rain.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.rd = Array.from({ length: n }, () => [Math.random() * 30 - 15, Math.random() * 20 - 10, Math.random() * 30 - 15]); this.rain.frustumCulled = false; this.rain.visible = false; this.near.add(this.rain); }
     const self = this; this.wx = { ...WX.beau, w: [250, 6], wa: [275, 24], piste: 1 }; this.met = new Meteo(this); this.reel = new MeteoReelle(this);
     this.env = { eau: (x, y) => { const h = self.terrain.rawHeight(x, y); return !self.flat.onRunway(x, y) && (h < .3 || !!self.terrain.sol && self.terrain.sol.eauA(x, y)); }, height: (x, y) => self.terrain.height(x, y), normal: (x, y, o) => self.terrain.normal(x, y, o), surface: (x, y) => { const q = self.flat.onRunway(x, y); if (q) return q.r.surf === 'H' ? 1 : 0; const c = self.flat.cell(x, y)[0]; return c && c.ap.rw.some(r => r.surf === 'H') && Math.hypot(c.ap.x - x, c.ap.y - y) * c.s < 2500 ? 1 : 0; }, windAt: (h, o) => self.met.wind(h, o), turb: .2, dT: 0, qnh: 1013 };
-    this.snd = new Sound(); this.pn = new Pannes(); this.sys = new Systemes(); this.syu = new SystemesUi(this); this.pnu = new PannesUi(this); this.snd.on = this.set.sound; this.snd.voice = this.set.voice; this.ctl = new Controls(); this.ctl.sens = this.set.sens; this.S = { ndRange: 20 }; this.view = 'cockpit'; this.cams = new Cameras(this); this.tch = new Toucher(this); this.grand = new EcranGrand(this); this.fmu = new FmsUi(this); this.ligne = new Ligne(this); this.car = new Carriere(this); this.rep = new Replay(this); this.phase = 'home'; this.orb = { a: 2.5, e: .16 }; this.t = 0; this.camP = new THREE.Vector3(); this.ts = 1; this.bank = 0;
+    this.snd = new Sound(); this.pn = new Pannes(); this.sys = new Systemes(); this.syu = new SystemesUi(this); this.pnu = new PannesUi(this); this.snd.on = this.set.sound; this.snd.voice = this.set.voice; this.ctl = new Controls(); this.man = new Manette(this); this.ctl.man = this.man.out; this.ctl.sens = this.set.sens; this.S = { ndRange: 20 }; this.view = 'cockpit'; this.cams = new Cameras(this); this.tch = new Toucher(this); this.grand = new EcranGrand(this); this.fmu = new FmsUi(this); this.ligne = new Ligne(this); this.car = new Carriere(this); this.rep = new Replay(this); this.phase = 'home'; this.orb = { a: 2.5, e: .16 }; this.t = 0; this.camP = new THREE.Vector3(); this.ts = 1; this.bank = 0;
     this.terrCv = document.createElement('canvas'); this.terrCv.width = this.terrCv.height = 96;
   }
   async init() {
@@ -209,8 +210,9 @@ class App {
   frame(dt, raw = dt) {
     const f = this.f, ap = this.ap; if (!f) return; this.t += dt; this.fr = (this.fr || 0) + 1; this.settle(); const fly = this.phase === 'fly', run = fly && !this.paused && !this.over && !this.pending && !this.rep.on;
     if (this.rep.on) this.rep.play(dt);
+    this.man.tic(dt);
     if (run) {
-      const k = this.ctl.read(f.in, dt); if (k) this.thr = clamp(this.thr + k * dt * .5, 0, 1); if (ap.athr) this.thr = f.in.thr; else { const s = f.s; f.in.thr = s.supersonic ? Math.min(1, this.thr / .85) : this.thr; { const n = this.fms.reduit(this.thr); if (n !== null) f.in.thr = n; } if (f.reverse) f.in.thr = Math.max(this.thr, .55); f.ab = s.supersonic ? smooth(.87, 1, this.thr) : 0; }
+      const k = this.ctl.read(f.in, dt); if (k) this.thr = clamp(this.thr + k * dt * .5, 0, 1); { const g = this.man.out.abs; if (g !== null || k && this.man.out.gaz) { if (ap.athr) { ap.athr = false; this.ui.toast('Automanette débrayée'); } if (g !== null) this.thr = g; } } if (ap.athr) this.thr = f.in.thr; else { const s = f.s; f.in.thr = s.supersonic ? Math.min(1, this.thr / .85) : this.thr; { const n = this.fms.reduit(this.thr); if (n !== null) f.in.thr = n; } if (f.reverse) f.in.thr = Math.max(this.thr, .55); f.ab = s.supersonic ? smooth(.87, 1, this.thr) : 0; }
       if (ap.on && !ap.land) this.manche(ap, f, dt); if (this.ab && f.onGround && f.touch && f.d.gs > 3 && f.in.thr < .1 | f.reverse) f.in.brake = Math.max(f.in.brake, [0, .3, .55, 1][this.ab]);
       { const m = this.pn.pas(f, ap, dt); if (m) this.ui.toast(m, 1); }
       { const m = this.sys.pas(f, this, dt * this.ts); if (m) this.ui.toast(m, 1); }
