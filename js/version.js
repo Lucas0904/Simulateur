@@ -1,2 +1,2 @@
 // Change à chaque mise en ligne, avec version.json (tools/version.sh).
-export const VERSION = '2027.01.01.3';
+export const VERSION = '2027.01.01.4';
