@@ -50,6 +50,8 @@ export class Autopilot {
     r.auto = false; this.lat = 'VOR'; this.latOn = true; this.app = this.gsCap = false; return null;
   }
   // descente gérée : palier jusqu'au début de descente, puis pente constante jusqu'à l'altitude choisie. tout : descente déjà autorisée, à 1000 ft/min avant le profil
+  // vitesse publiée à respecter : jusqu'au point pour un départ, à partir du point pour une arrivée
+  limite() { let b = null; for (let i = 0; i < this.plan.length; i++) { const p = this.plan[i]; if (p.v && (p.sd ? i >= this.wp - (this.tr.T && this.tr.T.S[this.tr.k] && this.tr.T.S[this.tr.k].arc ? 1 : 0) : p.st && (i < this.wp || i === this.wp && between(this.f.x, this.f.y, p.x, p.y).d < 5000)) && !(b && b.v < p.v)) b = p; } return b; }
   descente(but, tout) {
     const d = this.f.d, alt = d.alt / FT; if (this.altOn && this.ver === 'DES') { this.ver = 'ALT'; this.vs = 0; this.alt = this.now('alt'); return null; } if (!this.plan.length || !this.tr.T) return 'Choisis une destination sur la carte'; if (d.ra < 30) return 'Pilote auto disponible au-dessus de 100 ft'; if (this.gsCap) return 'Plan de descente ILS déjà suivi';
     but = but ?? this.palierFinal(); if (but > alt - 300) return "Déjà à l'altitude d'approche"; if (this.lat !== 'LOC') this.lat = 'NAV'; this.latOn = this.altOn = true; this.vsOn = false; this.vs = 0; this.ver = 'DES'; this.alt = but; this.pal = d.alt; this.tot = !!tout; this.set = {}; this.land = null; return null;
@@ -86,7 +88,7 @@ export class Autopilot {
      
       else if (flare) f.in.thr = Math.max(0, f.in.thr - dt * 0.25);
       else {
-        let tgt = this.spd; const mk = s.mmo ? d.cas * (s.mmo - 0.02) / Math.max(0.1, d.mach) : 1e9;
+        let tgt = this.spd; if (this.latOn && this.lat === 'NAV') { const p = this.limite(); if (p && p.v < tgt) { tgt = Math.max(p.v, s.vs1 * 1.25); if (this.lp !== p.id) this.msg = `${p.v} kt au plus (${p.id})`; } this.lp = p ? p.id : null; } const mk = s.mmo ? d.cas * (s.mmo - 0.02) / Math.max(0.1, d.mach) : 1e9;
         tgt = Math.min(tgt, mk, s.vmo - 5, f.vmaxConf - 5);
         const err = (tgt - d.cas) * KT, want = clamp(err * 0.12, -0.9, 1.4);
         const rate = s.ligne && !s.supersonic ? 0.11 : 0.16;
@@ -135,6 +137,7 @@ export class Autopilot {
       vsC = Math.max(-20, lerp(this.tot && !this.tr.enAttente ? -1000 * FT / 60 : clamp(((this.pal ?? d.alt) - d.alt) * .11, -3, 3), -d.gs * this.tr.pente + clamp(e * .08, -6, 6), k)); { const x = d.cas - this.spd - 15; if (this.athr && x > 0) vsC *= clamp(1 - x / 60, .35, 1); } // trop vite : pente adoucie, à rattraper avec les aérofreins
       if (!(Math.abs(f.time - this.tr0) < 2)) { this.tr0 = f.time; this.mini = 0; if (this.carreau && this.tr.T) for (let q = 0; q <= 12; q += 2) if (this.tr.reste - q * NM > 16 * NM) { const p = this.tr.a(this.tr.s + q * NM); this.mini = Math.max(this.mini, this.carreau(p.x, p.y)); }
         if (this.tr.T) for (let q = 0; q <= 12; q += .3) { const r = this.tr.reste - q * NM; if (r < 3 * NM) break; if (r > 16 * NM) continue; const p = this.tr.a(this.tr.s + q * NM); this.mini = Math.max(this.mini, f.world.height(p.x, p.y) / FT + 500); } } // relief sur la route à venir : carreaux jusqu'à l'approche, puis 500 ft au-dessus du sol survolé jusqu'à 3 NM de la piste
+      for (let i = this.wp; i < this.plan.length; i++) { const p = this.plan[i]; if (p.st && p.a0) this.mini = Math.max(this.mini, p.a0); } // minimums publiés de l'arrivée
       const z = this.mini * FT; this.bute = vsC < 0 && z > 0 && d.alt - z < Math.max(3, Math.abs(vsC)) * 9 && this.mini > this.alt + 50; if (this.bute) vsC = clamp((z - d.alt) * .11, vsC, 2);
       if (this.athr && !s.supersonic && this.spd > 250 && d.alt < 10300 * FT) this.spd = 250; // limite sous 10 000 ft
       if (k > .5) this.pal = d.alt; // en attente, l'avion garde l'altitude atteinte

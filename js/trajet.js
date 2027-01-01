@@ -75,7 +75,7 @@ export class Trajet {
   part() {
     const ap = this.ap, f = ap.f, P = ap.plan, sol = f.onGround && !f.touch && this.dep; this.P = P; this.n = P.length; this.w = ap.wp; this.k = 0; this.s = this.xt = 0; if (this.hold) this.hold.tour = this.hold.fin = 0; if (ap.wp >= P.length || f.onGround && f.touch) { this.T = null; this.crs = null; return; }
     const o = this.o = sol ? { ...this.dep } : { x: f.x, y: f.y, hdg: f.d.gs > 15 ? f.d.trk : f.d.hdg, v: Math.max(30, f.d.gs) }, R = P.slice(ap.wp), d = R.map((p, i) => i ? between(R[i - 1].x, R[i - 1].y, p.x, p.y).d : between(o.x, o.y, p.x, p.y).d), tot = d.reduce((a, b) => a + b, 0); let a = 0; this.V = []; this.H = [];
-    R.forEach((p, i) => { a += d[i]; const q = this.prevu(a, tot - a, sol); this.V[ap.wp + i] = q.v; this.H[ap.wp + i] = q.h; }); if (sol) o.v = Math.max(f.s.vy * .85, f.s.vr + 15) * KT; else this.V[ap.wp] = this.vers(this.V[ap.wp], d[0]); this.w0 = ap.wp; this.bati();
+    R.forEach((p, i) => { a += d[i]; const q = this.prevu(a, tot - a, sol), h = Math.min(Math.max(q.h, p.st && p.a0 || 0), p.a1 || 1e6); this.V[ap.wp + i] = p.v ? Math.min(q.v, tasFromCas(p.v * KT, atmosphere(h * FT))) : q.v; this.H[ap.wp + i] = h; }); if (sol) o.v = Math.max(f.s.vy * .85, f.s.vr + 15) * KT; else this.V[ap.wp] = this.vers(this.V[ap.wp], d[0]); this.w0 = ap.wp; this.bati();
   }
   vers(v, d) { const g = this.ap.f.d.gs, k = clamp((40 * NM - d) / (25 * NM), 0, 1); return g < 30 ? v : lerp(v, Math.max(g, this.ap.f.s.vref * KT * .9), k); } // plus le point est proche, plus la vraie vitesse compte
   bati() {

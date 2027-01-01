@@ -399,14 +399,14 @@ export class Flight {
     });
     if (wheels && !this.wheels && this.time > 1 && !this.settle) this.touch = { sink: Math.max(0, -this.vel.y), sinkRel: sinkMax, cas: d.cas, pitch: d.pitch, bank: d.bank, g: 0, x: this.x, y: this.y, t: this.time, new: true };
     if (this.touch && this.time - this.touch.t < 1.2) this.touch.g = Math.max(this.touch.g, this.gLoad || 1);
-    if (sinkMax > s.maxSink && !this.settle) this.crash('Impact trop violent : train cassé à ' + Math.round(sinkMax / FT * 60) + ' ft/min');
+    if (sinkMax > s.maxSink * (this.pont ? 1.3 : 1) && !this.settle) this.crash('Impact trop violent : train cassé à ' + Math.round(sinkMax / FT * 60) + ' ft/min');
     this.wheels = wheels; this.onGround = wheels > 0;
     if (this.settle) this.settle = Math.max(0, this.settle - dt);
 
     // --- hydravion : coque et ballonnets dans l'eau
     this.surEau = false; if (eau) this.coque(dt);
     // --- structure : toute autre partie qui touche
-    for (const h of s.hull) {
+    for (const h of s.hull) { if (this.pont && h[3] === 't') continue; // appontage cabré, sans arrondi : la tuyère passe au ras du pont
       if (eau && (h[1] < 0 || h[3] === 'w') && this.enfonce < 2.2) continue; // l'eau porte la coque
       _p.set(h[0], h[1], h[2]).applyQuaternion(this.q);
       const dep = w.height(this.x + _p.x / sc, this.y - _p.z / sc) - (this.pos.y + _p.y);
