@@ -198,7 +198,7 @@ export class Flight {
   // Turbulence de Dryden (MIL-F-8785C) : tourbillons petits et vifs près du sol, longs plus haut. Forte sous les cumulus, faible au-dessus de la couche brassée par le soleil.
   souffle(dt, agl) {
     const g = this.gust, W = this.gustW, V = Math.max(20, this.vel.length()), b = this.s.b, h = clamp(agl, 3, 305), n = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
-    const L = agl < 305 ? h / Math.pow(0.177 + 0.0027 * h, 1.2) : 533, Lw = Math.max(15, lerp(h, 533, smooth(305, 610, agl))), sig = this.world.turb * (agl < 900 ? lerp(1.6, 2, agl / 900) : lerp(2, 0.5, smooth(900, 3000, agl))) * (1 - 0.4 * smooth(6000, 11000, agl));
+    const L = agl < 305 ? h / Math.pow(0.177 + 0.0027 * h, 1.2) : 533, Lw = Math.max(15, lerp(h, 533, smooth(305, 610, agl))), sig = Math.max((this.world.meca || 0) * (1 - smooth(150, 600, agl)), (this.world.turb + (this.world.rotor || 0)) * (agl < 900 ? lerp(1.6, 2, agl / 900) : lerp(2, 0.5, smooth(900, 3000, agl))) * (1 - 0.4 * smooth(6000, 11000, agl))); // près du sol, au moins un dixième du vent
     const kh = Math.sqrt(2 * dt * V / L), kw = Math.sqrt(2 * dt * V / Lw); g.x += -g.x * dt * V / L + sig * kh * n(); g.z += -g.z * dt * V / L + sig * kh * n(); g.y += -g.y * dt * V / Lw + sig * kw * n();
     // tourbillons plus petits que l'avion : ils le font rouler, cabrer et lacet, d'autant plus que ses ailes sont courtes
     const wb = Math.PI * V / (4 * b), sp = sig * clamp(Math.sqrt(agl / 60), 0.35, 1) * Math.sqrt(0.8 * Math.PI ** 2 / (8 * b)) * Math.pow(Math.PI / (4 * b), 1 / 6) / Math.cbrt(Lw), kp = Math.sqrt(2 * dt * wb); W.z += -W.z * dt * wb + sp * kp * n(); W.x += -W.x * dt * wb + sp * 0.5 * kp * n(); W.y += -W.y * dt * wb + sp * 0.5 * kp * n();
@@ -332,7 +332,7 @@ export class Flight {
     _f.set(Y - D * Math.sin(be), L * ca + D * sa, -(L * sa - D * ca * Math.cos(be)));
     const loss = 1 - 0.75 * c.sg;
     const drop = c.sg * s.wingDrop * (Math.sin(this.time * 1.7) * 0.5 + be * 6 + p * 0.6);
-    const Cl = s.Clb * be + (s.Clp * loss) * pg * b2 + s.Clr * CLt * rg * b2 + s.Clda * S.a * loss + s.Cldr * S.r + drop;
+    const Cl = s.Clb * be + (s.Clp * loss) * pg * b2 + s.Clr * CLt * rg * b2 + s.Clda * S.a * loss + s.Cldr * S.r + drop + (this.ice || 0) * 0.0035 * Math.sin(this.time * 0.07 + 1); // givre jamais égal sur les deux ailes
     const Cm = s.Cm0 + s.Cma * al + c.dCm + s.Cmq * qg * c2 + s.Cmde * S.e * (1 - 0.3 * c.sg) - c.sg * 0.12;
     const Cn = s.Cnb * be + s.Cnr * rg * b2 - s.Cnda * S.a * CLt + s.Cndr * S.r + s.Cnp * CLt * pg * b2;
     const Mx = Q * s.S * s.b * Cl, My = Q * s.S * s.c * Cm, Mz = Q * s.S * s.b * Cn; // roulis, tangage, lacet
