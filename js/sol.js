@@ -26,6 +26,11 @@ export class Sol {
   constructor(terrain) { this.t = terrain; terrain.sol = this; this.map = new Map(); this.vide = new Set(); this.max = 1024; }
   get(z, x, y) { const s = 2 ** (z - 15); return z < 15 ? null : this.map.get(Math.floor(x / s) + '/' + Math.floor(y / s)); }
   drop(k) { const m = this.map.get(k); if (!m) return; this.map.delete(k); m.tex.dispose(); m.ton && m.ton.dispose(); this.t.remask(k); }
+  // Vrai si ce point (Mercator) est dans un plan d'eau de la carte : lacs, étangs, grands fleuves. Sert aux hydravions.
+  eauA(mx, my) {
+    const S = WORLD / 2 ** 15, X = (mx + WORLD / 2) / S, Y = (WORLD / 2 - my) / S, m = this.map.get(Math.floor(X) + '/' + Math.floor(Y)); if (!m || !m.lacs) return false; const x = X % 1, y = Y % 1;
+    for (const G of m.lacs) { let d = false; for (const r of G) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) d = !d; if (d) return true; } return false;
+  }
   // chemins d'un élément, en pixels
   path(c, G, N, close) { c.beginPath(); for (const r of G) { c.moveTo(r[0] * N, r[1] * N); for (let i = 2; i < r.length; i += 2) c.lineTo(r[i] * N, r[i + 1] * N); if (close) c.closePath(); } }
   build(t, F, flat) {
@@ -47,7 +52,7 @@ export class Sol {
         const A = calque(tx, 26), B = calque(gros, 38), q = A.getContext('2d'); q.globalCompositeOperation = 'source-in'; q.drawImage(B, 0, 0); c.drawImage(A, 0, 0, N, N); A.width = B.width = 1; } }
     c.globalCompositeOperation = 'destination-out'; for (const f of bois) { const n = f.P.nature || ''; c.fillStyle = `rgba(0,0,0,${/conif/i.test(n) ? .24 : /mixte/i.test(n) ? .31 : .4})`; this.path(c, f.G, N, 1); c.fill('evenodd'); } // bois dans l'opacité : .76 résineux, .69 mixtes, .6 feuillus
     const x = new THREE.CanvasTexture(cv); x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.onUpdate = () => { cv.width = cv.height = 1; x.onUpdate = null; };
-    const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx, eau: eau.length > 0 }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
+    const key = t.x + '/' + t.y; this.map.set(key, { tex: x, taxi: tx, eau: eau.length > 0, lacs: eau.length ? eau.map(f => f.G) : null }); this.t.remask(key); if (tx.length) this.teinte(t, tx, key);
   }
   // Teinte propre des aires et des voies : la photo aérienne y porte des ombres et des avions figés. On garde, par carreau d'environ
   // 9 m, la couleur médiane du revêtement dans un rayon de 28 m ; le terrain s'en sert à la place des taches.
