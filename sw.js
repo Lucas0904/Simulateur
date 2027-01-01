@@ -4,6 +4,7 @@ const APP = ['./', 'index.html', 'style.css', 'online.css', 'vendor/trystero.min
 APP.push('js/ecrans-415.js', 'js/cabine-415.js', 'js/ecume.js'); // Canadair
 APP.push('js/antilles.js', 'js/antilles-index.js');
 APP.push('js/manette.js');
+APP.push('data/procedures.json', 'js/procedures.js');
 APP.push('nav.css', 'data/nav.json', 'js/nav.js', 'js/trajet.js', 'js/plan-ui.js');
 APP.push('js/pannes.js', 'js/pannes-ui.js'); // pannes et procédures
 APP.push('js/plafonnier.js', 'js/fms.js', 'js/fms-ui.js', 'js/systemes.js', 'js/systemes-ui.js'); // circuits de bord
