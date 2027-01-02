@@ -10,6 +10,7 @@ export const CAS = { // masse (kg), montée : [vitesse, Mach, palier ft], croisi
   atr72: { m: 21850, monte: [170, 9, 17000], croise: [[17000, 0], [24000, 0]], plane: 140, desc: [240, .55, 17000, 1500] },
   b737: { m: 72000, monte: [290, .79, 35000], croise: [[35000, .79]], plane: 220, desc: [300, .79, 35000, 1500] },
   a320: { m: 70000, monte: [290, .78, 35000], croise: [[35000, .78]], plane: 220, desc: [300, .78, 35000, 1500], ralenti: [[250, 10000], [220, 5000]] }, a350: { m: 220000, monte: [300, .85, 37000], croise: [[37000, .85]], plane: 250, desc: [300, .85, 37000, 1500] },
+  a380: { m: 500000, monte: [300, .85, 35000], croise: [[35000, .85]], plane: 240, desc: [300, .85, 35000, 1500] },
   falcon8x: { m: 20900, monte: [260, .78, 41000], croise: [[41000, .8], [41000, 0]], plane: 220, desc: [280, .8, 41000, 1500] }, rafale: { m: 14500, monte: [450, .9, 36000], croise: [[36000, .9]], plane: 230 },
 };
 const vol = (s, m, h, v) => { const f = new Flight(s, monde()); f.fuel = Math.min(s.fuel, Math.max(s.fuel * .1, m - s.empty - s.payload)); f.payload = m - s.empty - f.fuel; f.placeInAir(0, Y, h * FT, 90, v); return f; }, cas = (f, v, M) => Math.min(v, f.d.cas * M / Math.max(.05, f.d.mach)), L = (n, v, u, d = 0) => console.log(`  ${n} : ${v.toFixed(d)} ${u}`);

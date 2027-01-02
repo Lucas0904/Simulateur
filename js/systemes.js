@@ -12,7 +12,7 @@ const AIRBUS = [['bat', 'Batteries 1 et 2', AU, 1, 'elec'], ['ext', 'Prise de pa
 // Boeing : mêmes circuits, commandes à leur nom
 const BOEING = (gen, irs, hyd) => [['bat', 'BATTERY', ON, 1, 'elec'], ['ext', 'Prise de parc GRD PWR', ON, 0, 'elec'], ['gen', gen, ON, 1, 'elec'], ['apum', 'APU, sélecteur sur ON', ON, 0, 'apu'], ['apus', 'APU, sélecteur sur START', ON, 0, 'apu'], ['abl', 'APU BLEED', ON, 0, 'apu'], ['irs', irs, ['OFF', 'NAV'], 1, 'nav'],
   ['pg', 'FUEL PUMPS, réservoir gauche', ON, 1, 'carb'], ['pc', 'FUEL PUMPS, réservoir central', ON, 1, 'carb'], ['pd', 'FUEL PUMPS, réservoir droit', ON, 1, 'carb'], ['xf', 'CROSSFEED', ['Fermé', 'Ouvert'], 0, 'carb'], ['balise', 'ANTI COLLISION', ON, 1, 'feux'], ...hyd];
-const LIGNE3 = { a320: 1, a350: 1, b737: 1, b777: 1 }; // trois réservoirs, APU et air de lancement
+const LIGNE3 = { a320: 1, a350: 1, b737: 1, b777: 1, a380: 1 }; // trois réservoirs, APU et air de lancement
 const otter = id => id === 'dhc6' || id === 'cl415'; // deux turbines, mêmes règles de circuits
 export const DEF = {
   dr400: { cmd: [['bat', 'Batterie', ON, 1, 'elec'], ['gen', 'Alternateur', ON, 1, 'elec'], ['ess', 'Robinet d\'essence', ['Fermé', 'Ouvert'], 1, 'carb'], ['pompe', 'Pompe électrique', ON, 0, 'carb'], ['mel', 'Mélange', ['Étouffoir', 'Pauvre', 'Appauvri', 'Riche', 'Réglé par l\'aide'], 4, 'mot'], ['rech', 'Réchauffage carburateur', ['Froid', 'Chaud'], 0, 'mot'], ['mag', 'Magnétos', ['Coupées', 'Droite', 'Gauche', 'Les deux'], 3, 'mot'], ['balise', 'Feu anticollision', ON, 1, 'feux']],
@@ -27,7 +27,7 @@ export const DEF = {
     res: [['Gauche', 2313], ['Droit', 2313]], bar: 3000, tension: [24, 28] },
   b737: { cmd: [...BOEING('GEN 1 et GEN 2', 'IRS L et R', [['hg', 'Pompes SYSTEM A', ON, 1, 'hyd'], ['hj', 'Pompes SYSTEM B', ON, 1, 'hyd'], ['hb', 'STANDBY HYD', ['OFF', 'AUTO'], 1, 'hyd']]), ['mode', 'ENGINE START', ['CONT', 'GRD'], 0, 'mot']], res: [['Gauche', 3900], ['Central', 13000], ['Droit', 3900]], apu: 60, bar: 3000, tension: [25, 28], air: 'BLEED APU', start: 'ENGINE START sur GRD', hyd: { G: 'SYSTEM A', J: 'SYSTEM B', B: 'STANDBY' } },
   b777: { cmd: [...BOEING('GEN CTRL L et R', 'ADIRU', [['hg', 'Pompes LEFT', ON, 1, 'hyd'], ['hj', 'Pompes RIGHT', ON, 1, 'hyd'], ['hb', 'Pompes CENTER', ['OFF', 'AUTO'], 1, 'hyd']]), ['mode', 'ENGINE START', ['NORM', 'START'], 0, 'mot']], res: [['Gauche', 31000], ['Central', 83500], ['Droit', 31000]], apu: 60, bar: 3000, tension: [25, 28], air: 'BLEED APU', start: 'ENGINE START sur START', hyd: { G: 'LEFT', J: 'RIGHT', B: 'CENTER' } },
-  a380: { cmd: [...AIRBUS, ['hg', 'Pompes GREEN', ON, 1, 'hyd'], ['hj', 'Pompes YELLOW', ON, 1, 'hyd']], res: [['Ailes gauches', 117600], ['Compensateur', 18900], ['Ailes droites', 117600]], apu: 60, bar: 5000, tension: [25.8, 28] },
+  a380: { cmd: [...AIRBUS.map(c => ({ bat: ['bat', 'Batteries BAT 1, 2 et ESS', ...c.slice(2)], gen: ['gen', 'Générateurs GEN 1 à 4', ...c.slice(2)], pg: ['pg', 'Pompes de l\'aile gauche', ...c.slice(2)], pc: ['pc', 'Pompes TRIM TK, dans l\'empennage', ...c.slice(2)], pd: ['pd', 'Pompes de l\'aile droite', ...c.slice(2)] })[c[0]] || c), ['hg', 'Pompes GREEN', ON, 1, 'hyd'], ['hj', 'Pompes YELLOW', ON, 1, 'hyd']], res: [['Ailes gauches', 120300], ['Compensateur', 18900], ['Ailes droites', 120300]], apu: 60, bar: 5000, tension: [25.8, 28] },
   tbm930: { cmd: [['src', 'SOURCE', ['OFF', 'BATT', 'GPU'], 1, 'elec'], ['gen', 'GENERATOR', ['OFF', 'MAIN', 'ST-BY'], 1, 'elec'], ['sel', 'Réservoir FUEL SEL', ['OFF', 'AUTO', 'Gauche', 'Droit'], 1, 'carb'], ['pompe', 'Pompe AUX BP', ['OFF', 'AUTO', 'ON'], 1, 'carb'], ['ign', 'IGNITION', ['OFF', 'AUTO', 'ON'], 1, 'mot'], ['cond', 'Débit carburant', ['CUT OFF', 'LO-IDLE', 'HI-IDLE'], 2, 'mot'], ['balise', 'Feu anticollision', ON, 1, 'feux']],
     res: [['Gauche', 1], ['Droit', 1]], tension: [24.4, 28] },
   a320: { cmd: [...AIRBUS, ['hg', 'Pompe GREEN, moteur 1', ON, 1, 'hyd'], ['hb', 'Pompe BLUE, électrique', AU, 1, 'hyd'], ['hj', 'Pompe YELLOW, moteur 2', ON, 1, 'hyd'], ['he', 'Pompe YELLOW, électrique', ON, 0, 'hyd'], ['ptu', 'Transfert PTU', AU, 1, 'hyd']], res: [['Gauche', 6200], ['Central', 6500], ['Droit', 6200]], apu: 55, bar: 3000, tension: [25.8, 28] },
@@ -38,7 +38,7 @@ export const DEF = {
 export const GROUPES = { elec: 'Électricité', apu: 'Groupe auxiliaire', nav: 'Navigation', carb: 'Carburant', mot: 'Moteurs', hyd: 'Hydraulique', feux: 'Feux' };
 const jet = f => f.s.engines[0].type === 'jet', airbus = f => LIGNE3[f.s.fam] === 1;
 // durée du lancement au sol (s) ; en vol, rallumage plus court
-const DUREE = { atr72: 45, dhc6: 26, cl415: 34, b737: 48, b777: 58, dr400: 2.2, tbm930: 25, a320: 55, a350: 55, falcon8x: 28, rafale: 26 };
+const DUREE = { atr72: 45, dhc6: 26, cl415: 34, b737: 48, b777: 58, dr400: 2.2, tbm930: 25, a320: 55, a350: 55, a380: 60, falcon8x: 28, rafale: 26 };
 
 export class Systemes {
   constructor() { this.auto = 0; this.dit = new Set(); }
@@ -88,8 +88,8 @@ export class Systemes {
     if (otter(id)) { go('B', w.hb && y.niv ? 1 : 0); f.hyd = { train: id === 'dhc6' ? 1 : p.B, volets: p.B, frein: p.B > .4 ? 1 : 0 }; }
     let G, J; if (id === 'atr72' || otter(id)) ; else if (id === 'a320') { const g = w.hg && E[0], j = w.hj && E[1] || w.he && y.niv === 2; y.pt = w.ptu && !!g !== !!j && (E[0] || E[1] || w.he); G = g || y.pt; J = j || y.pt; go('B', w.hb && y.niv === 2 && (E.some(Boolean) || !f.onGround) || y.rat ? 1 : 0); }
     else if (id === 'b737') { G = w.hg && (E[0] || y.niv === 2); J = w.hj && (E[1] || y.niv === 2); go('B', w.hb && y.niv ? 1 : 0); }
-    else if (id === 'a350' || id === 'b777') { if (id === 'b777') go('B', w.hb && (E.some(Boolean) || y.niv === 2 || y.rat) ? 1 : 0); G = w.hg && E.some(Boolean); J = w.hj && E.some(Boolean); } else if (id === 'falcon8x') { ['A', 'B', 'C'].forEach((n, i) => go(n, E[i] ? 1 : 0)); const v = Math.max(p.A, p.B, p.C); f.hyd = { train: v, volets: v, frein: v > .4 ? 1 : 0 }; } else { ['G', 'D'].forEach((n, i) => go(n, E[i] ? 1 : 0)); const v = Math.max(p.G, p.D); f.hyd = { train: v, volets: v, frein: v > .4 ? 1 : 0 }; }
-    if (airbus(f)) { go('G', G ? 1 : 0); go('J', J ? 1 : 0); f.hyd = { train: p.G, volets: Math.min(1, (p.G + p.J) / 2 + (id === 'a350' || id === 'b777' ? .5 * Math.max(p.G, p.J) : 0)), frein: Math.max(p.G, p.J) > .4 ? 1 : 0 }; }
+    else if (/^(a350|a380|b777)$/.test(id)) { if (id === 'b777') go('B', w.hb && (E.some(Boolean) || y.niv === 2 || y.rat) ? 1 : 0); G = w.hg && E.some(Boolean); J = w.hj && E.some(Boolean); } else if (id === 'falcon8x') { ['A', 'B', 'C'].forEach((n, i) => go(n, E[i] ? 1 : 0)); const v = Math.max(p.A, p.B, p.C); f.hyd = { train: v, volets: v, frein: v > .4 ? 1 : 0 }; } else { ['G', 'D'].forEach((n, i) => go(n, E[i] ? 1 : 0)); const v = Math.max(p.G, p.D); f.hyd = { train: v, volets: v, frein: v > .4 ? 1 : 0 }; }
+    if (airbus(f)) { go('G', G ? 1 : 0); go('J', J ? 1 : 0); f.hyd = { train: p.G, volets: Math.min(1, (p.G + p.J) / 2 + (/^(a350|a380|b777)$/.test(id) ? .5 * Math.max(p.G, p.J) : 0)), frein: Math.max(p.G, p.J) > .4 ? 1 : 0 }; }
     // accumulateur : environ sept coups de frein sans pression
     if (f.hyd.frein) y.acc = Math.min(1, y.acc + dt / 20); else { const b = f.in.brake > .15; if (b && !y.fr) y.acc = Math.max(0, y.acc - 1 / 7); y.fr = b; f.hyd.frein = y.acc > .01 || y.fr && y.acc > 0 ? .8 : 0; }
   }
@@ -135,7 +135,7 @@ export class Systemes {
     else if (id === 'atr72') { if (Math.min(t[0], t[1]) < 160) L.push('FUEL LO LVL : réservoir bas'); if (Math.abs(t[0] - t[1]) > 730) L.push('Déséquilibre de carburant : X FEED ouvert, pompe du côté léger arrêtée'); }
     else if (id === 'dhc6') { if (t[0] < 50) L.push('AFT FUEL LOW LEVEL : réservoir arrière bas'); if (t[1] < 34) L.push('FWD FUEL LOW LEVEL : réservoir avant bas'); } else if (id === 'cl415') { if (t[0] < 200) L.push('LH FUEL LOW : réservoir gauche bas'); if (t[1] < 200) L.push('RH FUEL LOW : réservoir droit bas'); }
     else if (id === 'b737' && Math.abs(t[0] - t[2]) > 453) L.push('IMBAL : CROSSFEED ouvert, pompes du côté léger arrêtées'); else if (id === 'b777' && Math.abs(t[0] - t[2]) > 2000) L.push('FUEL IMBALANCE : CROSSFEED ouvert, pompes du côté léger arrêtées');
-    else if (id === 'a320' && Math.abs(t[0] - t[2]) > 1500 || id === 'a350' && Math.abs(t[0] - t[2]) > 3000) L.push('Déséquilibre de carburant : X FEED ouvert, pompes du côté léger arrêtées'); else if (id === 'falcon8x' && Math.abs(t[0] - t[2]) > 680) L.push('FUEL: WINGS QTY MISMATCH');
+    else if (id === 'a320' && Math.abs(t[0] - t[2]) > 1500 || /^a3[58]0$/.test(id) && Math.abs(t[0] - t[2]) > 3000) L.push('Déséquilibre de carburant : X FEED ouvert, pompes du côté léger arrêtées'); else if (id === 'falcon8x' && Math.abs(t[0] - t[2]) > 680) L.push('FUEL: WINGS QTY MISMATCH');
     const N = DEF[f.s.id].hyd || { G: 'GREEN', J: 'YELLOW', B: 'BLUE' }; if (vol && (airbus(f) || id === 'atr72')) for (const k in y.p) if (y.p[k] < .5) L.push(`HYD ${N[k]} : pression basse`); return L;
   }
   pas(f, app, dt) {
@@ -186,10 +186,10 @@ DEPART.dr500 = DEPART.dr400.map(q => /Réchauffage/.test(q[0]) ? ['Hélice plein
 export const regime = (type, x) => type === 'piston' ? Math.min(1, x) : type === 'turboprop' ? (x < .3 ? x / .3 * .2 : .2 + (x - .3) / .7 * .8) : x < .12 ? x / .12 * .3 : x < .42 ? .3 + (x - .12) * .1 : .33 + (x - .42) / .58 * .67;
 export const chaleur = (e, x0 = .42) => { const a = clamp((e.dem - x0) / .12, 0, 1), b = clamp((e.dem - x0 - .18) / .4, 0, 1); return a * (1.12 - .12 * b); }; // température pendant le lancement : pointe à l'allumage
 // Écran éteint, en essai ou en marche. n : nom ou rang de l'écran
-const SECOURS = { a320: ['pfd1.screen', 'uecam.screen', 'mcdu1.screen', 'iesi.screen'], a350: [1, 2], falcon8x: [0], rafale: [2], tbm930: null, dr400: null, atr72: [0, 2, 5], dhc6: null, cl415: null, b737: [0, 1, 4], b777: [0, 2, 5] };
+const SECOURS = { a320: ['pfd1.screen', 'uecam.screen', 'mcdu1.screen', 'iesi.screen'], a350: [1, 2], falcon8x: [0], rafale: [2], tbm930: null, dr400: null, atr72: [0, 2, 5], dhc6: null, cl415: null, b737: [0, 1, 4], b777: [0, 2, 5], a380: [1, 3, 8] };
 export function ecran(s, S, n) {
   const y = S.f && S.f.sys, c = s.c, w = s.cv.width, h = s.cv.height, id = S.f && S.f.s.fam; if (!y || id === 'dr400') return s.draw(c, w, h, S); const q = SECOURS[id], vif = y.niv === 2 || y.niv === 1 && (!q || q.includes(n) || s.draw.name === 'secours');
   if (!vif) { c.fillStyle = '#020303'; c.fillRect(0, 0, w, h); return; } if (y.ecr > 0 && y.niv === 2 && !(q && q.includes(n)) && s.draw.name !== 'secours') { c.fillStyle = '#020303'; c.fillRect(0, 0, w, h); if (y.ecr < 22) { c.fillStyle = '#25d04a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${Math.round(Math.min(w, h) * .055)}px Arial`; c.fillText(airbusId(id) ? 'SELF TEST IN PROGRESS' : 'INITIALISATION', w / 2, h * .47); if (airbusId(id)) c.fillText('(MAX 40 SECONDS)', w / 2, h * .55); } return; } s.draw(c, w, h, S);
   if (y.irs > 0 && id === 'a320' && /^(pfd|ND)/.test(n)) { const P = n[0] === 'p'; c.fillStyle = '#000'; P ? c.fillRect(w * .2, h * .17, w * .52, h * .6) : c.fillRect(0, h * .1, w, h * .8); if (P) c.fillRect(w * .2, h * .84, w * .52, h * .16); c.fillStyle = '#ff2f2f'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${Math.round(h * .07)}px Arial`; c.fillText(P ? 'ATT' : 'HDG', w * (P ? .46 : .5), h * .46); if (P) c.fillText('HDG', w * .46, h * .92); } // centrales pas encore alignées
 }
-const airbusId = id => id === 'a320' || id === 'a350'; // écrans d'attente des Airbus
+const airbusId = id => id === 'a320' || id === 'a350' || id === 'a380'; // écrans d'attente des Airbus

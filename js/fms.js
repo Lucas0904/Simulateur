@@ -7,6 +7,7 @@ import { etape } from './nav.js';
 const AV = {
   a320: { ci: 30, clb: [270, .5, 310], m: [.76, .0004, .80], des: [265, .7, 330], rec: m => 39000 - (m - 65000) * .285, max: 39800, taxi: 200, fin: 1050, alt: 530, vmin: 118, ff: 2400 },
   a350: { ci: 50, clb: [280, .4, 320], m: [.84, .0002, .87], des: [275, .5, 320], rec: m => 41000 - (m - 200000) * .08, max: 43000, taxi: 450, fin: 2800, alt: 1150, vmin: 125, ff: 5600 },
+  a380: { ci: 80, clb: [290, .35, 325], m: [.84, .0001, .87], des: [280, .5, 320], rec: m => 41000 - (m - 400000) * .05, max: 43000, taxi: 900, fin: 4700, alt: 1900, vmin: 125, ff: 11500 },
 };
 const TA = 5000, CLES = 'L1 L2 L3 L4 L5 L6 R1 R2 R3 R4 R5 R6'.split(' ');
 const p3 = v => String(Math.round(wrap360(v)) || 360).padStart(3, '0'), hm = t => { const m = Math.round(t / 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + String(m % 60).padStart(2, '0'); }, t1 = kg => (kg / 1000).toFixed(1), niv = h => h > TA ? 'FL' + String(Math.round(h / 100)).padStart(3, '0') : String(Math.round(h / 10) * 10);
@@ -133,14 +134,14 @@ export class Fms {
   }
   pInitB() {
     const f = this.a.f, e = this.arrivee(), D = this.D, z = this.zfw, b = this.bloc, pr = z && b && e, rsv = pr ? e.u * .05 : 0, mini = this.min ?? D.fin + D.alt, ex = pr ? b - D.taxi - e.u - rsv - mini : 0, w = this.ventRoute(), T = '--.-', bon = this.moteurs();
-    return { t: this.id === 'a350' ? 'FUEL&LOAD' : b ? 'INIT FUEL PREDICTION' : 'INIT', d: b ? '' : '←→', l: {
-      L1: ['TAXI', t1(D.taxi), 'c', 1], R1: ['ZFW/ZFWCG', z ? `${t1(z)}/25.0` : (this.id === 'a350' ? '###.#' : '##.#') + '/##.#', z ? 'c' : 'a'], L2: ['TRIP/TIME', pr ? `${t1(e.u)}/${hm(e.t)}` : T + '/----', pr ? 'g' : 'w', 1], R2: ['BLOCK', b ? t1(b) : '##.#', b ? 'c' : 'a'],
+    return { t: /^a3[58]0$/.test(this.id) ? 'FUEL&LOAD' : b ? 'INIT FUEL PREDICTION' : 'INIT', d: b ? '' : '←→', l: {
+      L1: ['TAXI', t1(D.taxi), 'c', 1], R1: ['ZFW/ZFWCG', z ? `${t1(z)}/25.0` : (/^a3[58]0$/.test(this.id) ? '###.#' : '##.#') + '/##.#', z ? 'c' : 'a'], L2: ['TRIP/TIME', pr ? `${t1(e.u)}/${hm(e.t)}` : T + '/----', pr ? 'g' : 'w', 1], R2: ['BLOCK', b ? t1(b) : '##.#', b ? 'c' : 'a'],
       L3: ['RTE RSV/%', pr ? `${t1(rsv)}/5.0` : T + '/5.0', pr ? 'c' : 'w', 1], L4: ['ALTN/TIME', `${t1(D.alt)}/0015`, 'c', 1], R4: ['TOW/LW', pr ? `${t1(z + b - D.taxi)}/${t1(z + b - D.taxi - e.u)}` : '---.-/---.-', pr ? 'g' : 'w', 1], L5: ['FINAL/TIME', `${t1(D.fin)}/0030`, 'c', 1], R5: ['TRIP WIND', w, 'c', 1],
       L6: ['MIN DEST FOB', t1(mini), 'c', 1], R6: ['EXTRA/TIME', pr ? `${t1(ex)}/${hm(Math.max(0, ex) / D.ff * 3600)}` : T + '/----', pr ? ex < 0 ? 'a' : 'g' : 'w', 1] },
     act: {
-      R1: x => { if (bon) return this.dit(NON); if (!x) return t1(this.zfwReel()) + '/25.0'; const v = this.nombre(x.split('/')[0], 10, 300); if (v === false) return false; if (Math.abs(v * 1000 - this.zfwReel()) > this.zfwReel() * .1) return this.dit(HORS); this.zfw = v * 1000; if (!this.v[0] && this.froid) this.msg = ''; },
+      R1: x => { if (bon) return this.dit(NON); if (!x) return t1(this.zfwReel()) + '/25.0'; const v = this.nombre(x.split('/')[0], 10, 400); if (v === false) return false; if (Math.abs(v * 1000 - this.zfwReel()) > this.zfwReel() * .1) return this.dit(HORS); this.zfw = v * 1000; if (!this.v[0] && this.froid) this.msg = ''; },
       R2: x => { if (bon) return this.dit(NON); if (!x) return t1(f.fuel); const v = this.nombre(x, .5, f.s.fuel / 1000); if (v === false) return false; if (Math.abs(v * 1000 - f.fuel) > 350) return this.dit('CHECK FOB'); this.bloc = v * 1000; },
-      L6: x => { const v = this.nombre(x || 'x', 0, 50); if (v === false) return false; this.min = v * 1000; } } };
+      L6: x => { const v = this.nombre(x || 'x', 0, 90); if (v === false) return false; this.min = v * 1000; } } };
   }
   ventRoute() { const a = this.a, B = a.arr && a.arr.t, w = a.S.wind; if (!B || !w) return 'HD000'; const c = Math.round(w.v * Math.cos(wrap180(w.d - between(a.f.x, a.f.y, B.x, B.y).brg) / DEG)); return (c >= 0 ? 'HD' : 'TL') + String(Math.abs(c)).padStart(3, '0'); }
   pFuel() {
@@ -148,7 +149,7 @@ export class Fms {
     return { t: 'FUEL PRED', l: { L1: ['AT    ' + (sol ? 'TIME' : 'UTC '), `${B ? B.id : '----'}  ${pr ? hm(sol ? e.t : this.a.hour * 3600 + e.t) : '----'}`, pr ? 'g' : 'w'], R1: ['EFOB', pr ? t1(x) : '--.-', pr ? x < mini ? 'a' : 'g' : 'w'], L2: ['', '----  ----', 'w'], R2: ['', '--.-', 'w'],
       L3: ['RTE RSV/%', pr && sol ? `${t1(rsv)}/5.0` : '--.-/-.-', 'c', 1], R3: ['ZFW/ZFWCG', this.zfw ? `${t1(this.zfw)}/25.0` : '##.#/##.#', this.zfw ? 'c' : 'a'], L4: ['ALTN/TIME', `${t1(D.alt)}/0015`, 'c', 1], R4: ['FOB', on ? t1(fob) + '/FF+FQ' : '--.-/-----', on ? 'c' : 'w', 1], L5: ['FINAL/TIME', `${t1(D.fin)}/0030`, 'c', 1], R5: ['GW/CG', on ? `${t1(this.masse())}/25.0` : '--.-/--.-', on ? 'g' : 'w', 1],
       L6: ['MIN DEST FOB', t1(mini), 'c', 1], R6: ['EXTRA/TIME', pr ? `${t1(ex)}/${hm(Math.max(0, ex) / D.ff * 3600)}` : '--.-/----', pr ? ex < 0 ? 'a' : 'g' : 'w', 1] },
-    act: { R3: x => { if (!x) return t1(this.zfwReel()) + '/25.0'; const v = this.nombre(x.split('/')[0], 10, 300); if (v === false) return false; if (Math.abs(v * 1000 - this.zfwReel()) > this.zfwReel() * .1) return this.dit(HORS); this.zfw = v * 1000; }, L6: x => { const v = this.nombre(x || 'x', 0, 50); if (v === false) return false; this.min = v * 1000; } } };
+    act: { R3: x => { if (!x) return t1(this.zfwReel()) + '/25.0'; const v = this.nombre(x.split('/')[0], 10, 400); if (v === false) return false; if (Math.abs(v * 1000 - this.zfwReel()) > this.zfwReel() * .1) return this.dit(HORS); this.zfw = v * 1000; }, L6: x => { const v = this.nombre(x || 'x', 0, 90); if (v === false) return false; this.min = v * 1000; } } };
   }
 
   // plan de vol : le point quitté, puis les étapes avec heure, vitesse et altitude prévues
@@ -229,7 +230,7 @@ export class Fms {
     act: { L1: x => { const m = /^(?:FL)?(\d{2,3})$/.exec(x || ''); if (!m) return this.dit(FORM); return this.niveau(m[1] * 100); }, R4: (x, clr) => { if (clr) { this.cherche = null; return; } const p = this.trouve(x || ''); if (!p) return this.dit(INC); this.cherche = p; } } };
   }
   pData() { return { t: 'DATA INDEX', l: { L1: ['POSITION', '←MONITOR', 'w'], L4: ['', '←A/C STATUS', 'w'] }, act: { L1: this.va_('POS'), L4: this.va_('STATUS') } }; }
-  pStatus() { return { t: this.id === 'a350' ? 'A350-900' : 'A320-251N', l: { L1: ['ENG', this.id === 'a350' ? 'TRENT XWB-84' : 'LEAP-1A26', 'g'], L2: ['NAV DATA', 'FRANCE 2013', 'c'], L6: ['', '←RETURN', 'w'] }, act: { L6: this.va_('DATA') } }; }
+  pStatus() { return { t: { a350: 'A350-900', a380: 'A380-841' }[this.id] || 'A320-251N', l: { L1: ['ENG', { a350: 'TRENT XWB-84', a380: 'TRENT 970-84' }[this.id] || 'LEAP-1A26', 'g'], L2: ['NAV DATA', 'FRANCE 2013', 'c'], L6: ['', '←RETURN', 'w'] }, act: { L6: this.va_('DATA') } }; }
   pPos() {
     const f = this.a.f, y = f.sys, on = !y || !y.irs; return { t: 'POSITION MONITOR', l: { L1: ['FMGC', on ? coord(f) : '----.--/-----.--', on ? 'g' : 'w'], L2: ['GPIRS', on ? coord(f) : '----.--/-----.--', on ? 'g' : 'w'], L3: ['IRS 1+2+3', on ? 'NAV' : y.sw.irs ? `ALIGN ${Math.round((1 - y.irs) * 100)}%` : 'OFF', on ? 'g' : 'a'], R3: ['GS/TRK', on ? `${Math.round(f.d.gs / KT)}/${p3(f.d.trk)}°` : '---/---°', on ? 'g' : 'w'], L6: ['', '←RETURN', 'w'] }, act: { L6: this.va_('INIT') } };
   }

@@ -13,10 +13,13 @@ import { moteurAtr } from './ecrans-atr.js';
 import { cabineAtr } from './cabine-atr.js';
 import { moteur415 } from './ecrans-415.js';
 import * as B from './ecrans-boeing.js';
+import { ewd380, sd380 } from './ecrans-a380.js';
 import { cabine415 } from './cabine-415.js';
 import { Lots } from './lots.js';
 
 const lcd = v => Object.assign((c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }, { cle: S => [S.f && S.f.sys ? S.f.sys.niv + '/' + (S.f.sys.ecr > 0) + '/' + (S.f.sys.ecr < 22) : '', ...v(S)].join() }); // fenêtres du FCU
+const H380 = [-2.0266, -20.3988, -2.2102, -20.3468], B380 = [-2.2583, -20.3079, -2.381, -20.1586]; // rangées d'écrans de l'A380 : haut puis bas (y, z)
+const utc = S => { const u = Math.floor((S.utc % 24 + 24) % 24 * 3600), q = v => String(v).padStart(2, '0'); return `${q(Math.floor(u / 3600))} ${q(Math.floor(u / 60) % 60)} ${q(u % 60)}`; };
 const a350ND = I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot);
 // Calage de chaque modèle dans le repère du simulateur et place du pilote.
 export const FG = {
@@ -55,6 +58,21 @@ export const FG = {
       [[-.215, 1.008, -17.938], [-.13, 1.008, -17.938], [-.215, .94, -17.9197], B.secours, 384],
       ...[-.2527, .1108].map(x => [[x, .7087, -17.8401], [x + .0995, .7087, -17.8401], [x, .6638, -17.7609], B.cduBoeing, 512]),
       ...[[-.2305, -.2097, 'crs'], [-.1466, -.1026, 'ias'], [-.0626, -.0408, 'hdg'], [.0014, .0445, 'alt'], [.054, .0962, 'vs'], [.1874, .2092, 'crs']].map(([a, b, k]) => [[a, 1.147, -17.7915], [b, 1.147, -17.7915], [a, 1.1372, -17.7889], B.MCP[k], 128]),
+    ] },
+  a380: { url: 'assets/a380/', off: [0, 3.6, -10.2], eye: [-.54, 2.003, -29.73], pitch: -14, fov: 60, gloss: /^(liveries-f-wwdd|wing|tail)$/, props: a380Props, prop: [], hemi: 6.5, noOut: true,
+    lights: { nav: [[-39.7, 3.3, 18.4, 'r'], [39.7, 3.3, 18.4, 'g'], [0, 1.9, 39.7, 'w']], strobe: [[-39.7, 3.3, 18.7, 'w'], [39.7, 3.3, 18.7, 'w']], beacon: [[0, 5.1, -4, 'r'], [0, -3.6, 0, 'r']], land: [[-5.2, -1.9, -11.5], [5.2, -1.9, -11.5], [0, -3.2, -27.5]], k: 3.6 },
+    // huit écrans identiques de 15 x 20 cm, deux tablettes, deux horizons de secours, puis fenêtres du bandeau et montre
+    quads: [
+      [[-1.0084, -2.1003, -20.2483], [-.7967, -2.1012, -20.3373], [-.9908, -2.2701, -20.21], Object.assign(I.marge(I.ois, .012, .015), { ms: 300 })],
+      ...[[-.607, H380, Object.assign(I.port(I.airbusPFD, I.pfdFoot), { ms: 66 })], [-.4194, H380, Object.assign(I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot), { ms: 110 })], [-.0713, H380, ewd380], [.2776, H380, Object.assign(I.port((c, w, h, S) => I.nd(c, w, h, S, { terrain: 1 }), I.ndFoot), { ms: 170 })], [.4641, H380, Object.assign(I.port(I.airbusPFD, I.pfdFoot), { ms: 130 })],
+        [-.2424, B380, Object.assign(I.marge(I.mfdFms, .012, .012), { fms: 1, ms: 400 })], [-.0716, B380, sd380], [.1018, B380, Object.assign(I.marge(I.mfdPerf, .012, .012), { ms: 400 })]].map(([x, [y, z, v, w], d]) => [[x, y, z], [x + .157, y, z], [x, v, w], d]),
+      [[1.0224, -2.1003, -20.2483], [.8107, -2.1012, -20.3373], [1.0048, -2.2701, -20.21], Object.assign(I.marge(I.ois, .012, .015), { ms: 400 })],
+      [[-.1677, -2.0247, -20.4045], [-.1088, -2.0247, -20.4045], [-.1677, -2.0787, -20.3904], B.secours, 384],
+      [[-.1673, -2.1062, -20.3817], [-.1068, -2.1062, -20.3817], [-.1673, -2.1623, -20.367], Object.assign((c, w, h, S) => I.nd(c, w, h, S, { rose: 1 }), { ms: 400 }), 384],
+      [[-.1071, -1.784, -20.2344], [-.0181, -1.784, -20.2344], [-.1071, -1.8028, -20.2294], lcd(S => [['SPD', Math.round(S.ap.spd)], ['HDG', String(Math.round(S.ap.hdg) % 360).padStart(3, '0')]]), 384],
+      [[.0335, -1.784, -20.2344], [.1228, -1.784, -20.2344], [.0335, -1.8028, -20.2294], lcd(S => [['ALT', Math.round(S.ap.alt / 100) * 100], ['V/S', S.ap.ver === 'VS' ? (S.ap.vs < 0 ? '-' : '+') + Math.abs(Math.round(S.ap.vs / 100) * 100) : '-----']]), 384],
+      [[.1965, -2.1648, -20.3671], [.2397, -2.1648, -20.3671], [.1965, -2.1747, -20.3644], Object.assign((c, w, h, S) => { c.fillStyle = '#050606'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8e4ea'; c.font = `600 ${h * .86}px Menlo, Consolas, monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(utc(S), w / 2, h * .55, w * .94); }, { ms: 500, cle: S => utc(S) + (S.f.sys ? S.f.sys.niv : 2) }), 192],
+      ...[[-.2921, -.2641]].map(([a, b]) => [[a, -1.7859, -20.2392], [b, -1.7859, -20.2392], [a, -1.8032, -20.2348], lcd(S => [['', S.std ? 'STD' : Math.round(S.qnh || 1013)]]), 96]),
     ] },
   // Rafale : extérieur seulement, la cabine reste celle de js/cockpit.js
   rafale: { url: 'assets/rafale/', ext: true, masque: i => i < 14 && i !== 11 || i > 14 && i < 32 || i === 55 || i === 57, creux: (x, y, z) => Math.abs(x) < .385 && y > .2 && y < 1.46 && z > -6.1 && z < -2.62, scale: 1.1746, off: [0, -.365, -1.05], eye: [0, 1, -3], pitch: -5, fov: 60, gloss: /^$/, tint: { escadron17: .42 }, glassC: 0x6b5a34, glassO: .34, ab: [[-.66, .48, 5.05], [.66, .48, 5.05]], props: rafaleProps, prop: [], hemi: 2,
@@ -244,6 +262,18 @@ function a350Props(P, f, S, dt) {
   const w = gd ? d.gs * 1.36 : 0; P[G + '[5]'] = w * 1.23; P[G + '[6]'] = P[G + '[7]'] = w; P[G + '[3]'] = f.spoilPos * (gd ? 1 : .6);
   const n = f.flapPos, i = Math.min(3, Math.floor(n)), F = [0, .29, .596, .645, 1]; P['surface-positions/flap-pos-norm'] = lerp(F[i], F[i + 1], n - i); P['surface-positions/left-aileron-pos-norm'] = clamp(f.sf.a, -1, 1); P['surface-positions/rudder-pos-norm'] = clamp(f.sf.r, -1, 1);
   P[c + 'flight/elevator'] = -clamp(f.sf.e, -1, 1); P[c + 'flight/aileron'] = clamp(f.in.roll || 0, -1, 1); P[c + 'flight/rudder'] = clamp(f.sf.r, -1, 1); slew(P, c + 'flight/flaps', F[f.flap] ?? 1, dt * 5); slew(P, c + 'flight/speedbrake-lever', f.armed ? 0 : 1 + f.spoil, dt * 5); slew(P, c + 'gear/gear-down', f.gear ? 1 : 0, dt * 5); P[c + 'gear/brake-parking'] = f.park ? 1 : 0; P[c + 'gear/brake-left'] = P[c + 'gear/brake-right'] = f.in.brake || 0; P['engines/apu/serviceable'] = 0;
+}
+function a380Props(P, f, S, dt) { // quatre moteurs (inverseurs sur les deux du milieu), seize aérofreins, six ailerons qui s'abaissent avec les volets
+  const d = f.d, gp = f.gearPos, gd = f.onGround, c = 'controls/', G = k => `sim/multiplay/generic/float[${k}]`, a = clamp(f.sf.a, -1, 1), e = -clamp(f.sf.e, -1, 1), sp = f.spoilPos;
+  f.eng.forEach((m, i) => { const on = m.on && f.fuel > 0; P[`engines/engine[${i}]/n1`] = on ? 19.5 + m.n ** .8 * 79 : Math.max(Math.min(12, d.tas * .08), 19.5 * m.r); P[c + `engines/engine[${i}]/throttle`] = f.reverse ? 0 : f.in.thr; }); slew(P, 'engines/engine[1]/reverser-pos-norm', f.reverse ? 1 : 0, dt);
+  for (let i = 0; i < 9; i++) { if (i < 7) P[`gear/gear[${i}]/position-norm`] = gp; P[`gear/gear[${i}]/rollspeed-ms`] = gd ? d.gs : 0; } for (let i = 0; i < 5; i++) P[i ? `fdm/jsbsim/gear/unit[${i}]/pos-norm` : 'fdm/jsbsim/gear/unit/pos-norm'] = gp;
+  for (const [k, v] of [[0, 1.28], [1, 2.05], [2, 2.05], [3, .35], [4, .35]]) slew(P, G(k), gd ? v : 0, dt * 6);
+  for (const [k, s] of [[9, 1], [34, 1], [10, 1], [13, 1], [12, 1], [11, 1]]) P[G(k)] = a * s; for (const k of [14, 15, 16, 17]) P[G(k)] = e;
+  const n = f.flapPos, i = Math.min(3, Math.floor(n)), F = [0, 8, 17, 24, 30], vol = lerp(F[i], F[i + 1], n - i) * (n <= 1 ? f.flapF : 1), bec = Math.min(1, n) * 20; P['fdm/jsbsim/fcs/flap-pos-deg'] = vol; P['fdm/jsbsim/fcs/leading-edge-slat-pos-deg'] = bec; P['fdm/jsbsim/fcs/leading-edge-flap-pos-deg'] = bec; const dr = vol * .33 * RAD; for (const k of [35, 36, 37]) P[G(k)] = dr;
+  for (let k = 0; k < 8; k++) { const q = sp * (gd ? .87 : .5), r = k > 1 ? .5 : 0; P[G(18 + k)] = Math.min(.87, q + Math.max(0, -a - .1) * r); P[G(26 + k)] = Math.min(.87, q + Math.max(0, a - .1) * r); }
+  P[c + 'flight/aileron'] = clamp(f.in.roll || 0, -1, 1); P[c + 'flight/elevator'] = -clamp(f.in.pitch || 0, -1, 1); P[c + 'flight/rudder'] = clamp(f.sf.r, -1, 1) * (gd ? clamp(1 - d.gs / 30, .12, 1) : .3); P['fdm/jsbsim/fcs/rudder-pos-rad'] = -clamp(f.sf.r, -1, 1) * .52; P[c + 'flight/elevator-trim'] = -(f.trim || 0);
+  slew(P, c + 'flight/flaps', f.flap / 4, dt * 5); slew(P, c + 'flight/spoilers', f.spoil, dt * 5); slew(P, c + 'gear/gear-down', f.gear ? 1 : 0, dt * 5); slew(P, c + 'gear/brake-parking', f.park ? 1 : 0, dt * 6); const b = P[c + 'gear/brake-left'] = P[c + 'gear/brake-right'] = f.in.brake || 0, h = f.hyd ? f.hyd.frein : 1;
+  P['hydraulics/brakes/accumulator-pressure-psi'] = 2000; P['hydraulics/brakes/pressure-left-psi'] = P['hydraulics/brakes/pressure-right-psi'] = Math.max(b, f.park ? .8 : 0) * h * 2200; slew(P, 'hydraulics/brakes/autobrake-setting', [0, 2, 3, 5][S.ab || 0], dt * 8); P['hydraulics/brakes/autobrake-rto'] = 0;
 }
 function rafaleProps(P, f, S, dt) {
   const q = 'surface-positions/', e = -clamp(f.sf.e, -1, 1), a = clamp(f.sf.a, -1, 1); for (const i of [0, 1, 2]) { P[`gear/gear[${i}]/position-norm`] = f.gearPos; slew(P, `gear/gear[${i}]/compression-norm`, f.onGround ? .3 : 0, dt * 6); }

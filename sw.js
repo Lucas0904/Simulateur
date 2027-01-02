@@ -3,6 +3,7 @@ const V = 'app-1', T = 'tuiles-1', MAX = 6000;
 const APP = ['./', 'index.html', 'style.css', 'online.css', 'vendor/trystero.min.js', 'manifest.webmanifest', 'data/airports.json', 'assets/ciel/nuages.webp', 'data/ouvrages.json', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'icons/icon-180.png', 'icons/icon-192.png', ...['main', 'cadence', 'champ', 'lots', 'manettes', 'ui', 'map', 'geo', 'physics', 'planes', 'autopilot', 'terrain', 'airports', 'sky', 'aircraft3d', 'cockpit', 'instruments', 'cabine-kit', 'toucher', 'ligne', 'carriere', 'epreuve', 'porte-avions', 'defi', 'image', 'approches', 'portes', 'ecran-grand', 'cabine-tbm', 'cabine-falcon', 'cabine-rafale', 'ecrans-g3000', 'ecrans-atr', 'cabine-atr', 'ecrans-easy', 'ecrans-rafale', 'sound', 'controls', 'content', 'buildings', 'dehors', 'scenery', 'grade', 'fgmodel', 'cameras', 'replay', 'net', 'online', 'brume', 'pluie', 'sol', 'maj', 'ecran', 'meteo', 'meteo-reelle', 'cours', 'evenements', 'trace', 'trafic', 'hub', 'escale', 'engins', 'peinture', 'voitures', 'bateaux', 'reperes', 'monuments', 'villes', 'version'].map(f => `js/${f}.js`), ...['arbres', 'brins', 'herbe'].map(f => `assets/sol/${f}.webp`)];
 APP.push('js/ecrans-415.js', 'js/cabine-415.js', 'js/ecume.js'); // Canadair
 APP.push('js/ecrans-boeing.js'); // Boeing
+APP.push('js/ecrans-a380.js'); // A380
 APP.push('js/antilles.js', 'js/antilles-index.js');
 APP.push('js/manette.js');
 APP.push('data/balisage.json', 'data/procedures.json', 'js/procedures.js');
