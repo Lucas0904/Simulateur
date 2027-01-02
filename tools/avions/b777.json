@@ -1,0 +1,109 @@
+{
+ "alias": {
+  "Aircraft/777": "777",
+  "Models/": "777/Models/"
+ },
+ "skip": [
+  "Lights/",
+  "Effects/",
+  "Services",
+  "Autopush",
+  "Ground",
+  "marker.xml",
+  "jetway",
+  "contrail",
+  "UEICAS/(N1|EGT|flap)"
+ ],
+ "skipobj": [
+  "^MFD.screen",
+  "^Power.off",
+  "^Stby(AI|Asi|Alt).screenoff$"
+ ],
+ "const": {
+  "sim/yokes-visible": 1,
+  "controls/air/lpack": 1,
+  "controls/air/rpack": 1,
+  "controls/air/ltrim": 1,
+  "controls/air/rtrim": 1,
+  "controls/air/islationl": 1,
+  "controls/air/islationc": 1,
+  "controls/air/islationr": 1,
+  "controls/air/bleedengl": 1,
+  "controls/air/bleedengr": 1,
+  "controls/air/equip-cool": 1,
+  "controls/engines/b-autostart": 1,
+  "controls/engines/engine/b-eec-switch": 1,
+  "controls/engines/engine[1]/b-eec-switch": 1,
+  "controls/flight/thrust-asym": 1,
+  "controls/anti-ice/window-heat-ls": 1,
+  "controls/anti-ice/window-heat-lf": 1,
+  "controls/anti-ice/window-heat-rf": 1,
+  "controls/anti-ice/window-heat-rs": 1,
+  "controls/electric/b-lbugen": 1,
+  "controls/electric/b-rbugen": 1,
+  "controls/electric/b-apugen": 1,
+  "controls/electric/b-lbus-tie": 1,
+  "controls/electric/b-rbus-tie": 1,
+  "controls/hydraulics/system/LACMP-switch": 1,
+  "controls/hydraulics/system[1]/C1ADP-switch": 1,
+  "controls/hydraulics/system[1]/C2ADP-switch": 1,
+  "controls/hydraulics/system[2]/RACMP-switch": 1,
+  "controls/anti-ice/wing-antiice-knob": 1,
+  "controls/anti-ice/engin/antiice-knob": 1,
+  "controls/anti-ice/engin[1]/antiice-knob": 1,
+  "systems/hydraulics/LACMP-NORMAL": 1,
+  "systems/hydraulics/RACMP-NORMAL": 1,
+  "systems/hydraulics/C1ADP-NORMAL": 1,
+  "systems/hydraulics/C2ADP-NORMAL": 1
+ },
+ "inside": "flightdeck|pedestal|OHpanel|APpanel|Panel3|MidSide|gear-ctl|Instruments|panel.xml",
+ "simplifie": [
+  {
+   "name": "Telephone_Chord",
+   "err": 0.0012
+  },
+  {
+   "name": "[Ss]crew",
+   "err": 0.0007
+  },
+  {
+   "src": "flightdeck|pedestal|OHpanel|APpanel|Panel3|MidSide|gear-ctl|Instruments",
+   "err": 0.0004
+  }
+ ],
+ "maxtex": 1024,
+ "tex": {
+  "liveries-300-paint1": 2048
+ },
+ "knob": 1,
+ "heirs": 1,
+ "gz": 1,
+ "groupes": 1,
+ "live": [
+  "^gear/",
+  "^engines/",
+  "^surface-positions/",
+  "^controls/gear/",
+  "^controls/engines/engine(\\[1\\])?/(throttle|cutoff)",
+  "^sim/multiplay/generic/float",
+  "^fcs/(?!pfc)",
+  "^controls/APU/",
+  "^controls/electric/(b_batt|b_ext_power_p|b-[lr]idg)$",
+  "^controls/fuel/(tank|b-xfdfwd)(?!.*nozzle)",
+  "^controls/air/bleedapu",
+  "^controls/flight/adiru",
+  "^systems/hydraulics/([LR]EDP|C[12]ACMP)",
+  "^controls/lighting/(strobe|taxi|landing)"
+ ],
+ "garde": [
+  {
+   "src": "/(PFD|ND)_[LR]\\.ac|UEICAS\\.ac",
+   "name": "^(Bezel|Logo)"
+  }
+ ],
+ "replace": {
+  "liveries-300-paint1": "tools/avions/b777-peinture.png",
+  "liveries-300-jal": "tools/avions/b777-peinture.png"
+ },
+ "uvfixe": 1
+}

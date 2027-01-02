@@ -5,7 +5,7 @@ Usage : fgmodel.py <dossier Aircraft contenant l'avion> <model.xml relatif> <sor
 Sortie : <sortie>/model.json, model.bin et les textures en WebP.
 config : {"alias": {"Aircraft/X": "chemin"}, "const": {prop: valeur}, "maxtex": 2048, "tex": {nom: taille}, "skip": [motifs]}
 """
-import gzip, json, math, os, re, sys, xml.etree.ElementTree as ET
+import gzip, hashlib, json, math, os, pickle, re, sys, xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 
@@ -15,7 +15,7 @@ const, skip = cfg.get('const', {}), [re.compile(s) for s in cfg.get('skip', [])]
 os.makedirs(out, exist_ok=True)
 
 def locate(path, here):
-    path = path.strip()
+    path = path.strip().replace('\\', '/')
     for a, b in cfg.get('alias', {}).items():
         if path.startswith(a): path = b + path[len(a):]; break
     for p in (os.path.join(here, path), os.path.join(root, path), path):
@@ -104,7 +104,14 @@ def fold(c):
     return [c[0]] + [x if isinstance(x, list) else ['v', x] for x in a]
 
 # --- AC3D
+LU = {} # FGCACHE=<dossier> : garde les fichiers .ac déjà lus, pour reconvertir vite
 def load_ac(path):
+    c = os.environ.get('FGCACHE') and os.path.join(os.environ['FGCACHE'], hashlib.md5(path.encode()).hexdigest() + '.pkl')
+    if c and os.path.exists(c): return pickle.load(open(c, 'rb'))
+    r = lit_ac(path)
+    if c: LU[c] = r
+    return r
+def lit_ac(path):
     L = open(path, 'r', errors='replace').read().split('\n'); i = 1; mats = []; objs = []
     def tok(s): return re.findall(r'"[^"]*"|\S+', s)
     def obj(i, T):
@@ -155,6 +162,7 @@ def load_ac(path):
 
 def tris(o):
     """Triangles avec normales lissées sous l'angle de pli ; renvoie {matière: (pos, nrm, uv)}"""
+    if '_t' in o: return o['_t']
     V = o['v']; F = []; 
     for mt, fl, f in o['f']:
         idx = [a[0] for a in f]; p = V[idx]; n = np.zeros(3)
@@ -175,6 +183,7 @@ def tris(o):
             vs.append((V[i], nn, (u * o['rep'][0] + o['off'][0], v * o['rep'][1] + o['off'][1])))
         for k in range(1, len(vs) - 1):
             for w in (vs[0], vs[k], vs[k + 1]): P.append(w[0]); N.append(w[1]); U.append(w[2])
+    o['_t'] = res = {k: tuple(np.array(x) for x in v) for k, v in res.items()}
     return res
 
 # --- animations
@@ -230,6 +239,7 @@ def anims(e, V={}):
             if ty == 'translate': M[:3, 3] = np.array(o['a']) * v
             else: M = rot(o['a'], v); M[:3, 3] = np.array(o['c']) - M[:3, :3] @ np.array(o['c'])
             r.append((names, {'t': 'fix', 'M': M})); continue
+        if cfg.get('uvfixe') and ty == 'textranslate' and fixed(prop) is not None and cd is True and 'i' not in o: r.append((names, {'t': 'uv', 'd': [x * fixed(prop) * o['f'] for x in o['a']]})); continue # texture décalée une fois pour toutes
         if ty in ('textranslate', 'texrotate', 'scale') and fixed(prop) is not None and not isinstance(cd, list): continue
         if ty == 'material' and 'e' in o and live is not None and fixed(o['p']) == 0 and 'tex' not in o: continue
         if ty == 'select': o['q'] = cd
@@ -260,6 +270,7 @@ def model(path, chain, over={}):
             if any(isinstance(x, dict) and x['t'] == 'select' and x['q'] is False for x in ch): continue
             if ob['name'] in cfg.get('screens', []): screens.append((ob['name'], ch, ob['v'])); continue
             if any(x.search(ob['name']) for x in skipobj): continue
+            if any(re.search(r['src'], ac) and not re.search(r['name'], ob['name']) for r in cfg.get('garde', [])): continue # d'un fichier, ne garder que certains objets
             tex = ob['tex']
             for x in ch:
                 if isinstance(x, dict) and x.get('tex'): tex = x['tex']
@@ -287,12 +298,25 @@ def model(path, chain, over={}):
 # repère du simulateur : droite, haut, arrière
 Q = np.eye(4); Q[:3, :3] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]; texts = []
 model(locate(main, root), [])
+def allege(P, U, tex, err):
+    """Réduit une pièce trop détaillée (soupe de triangles) sans bouger la surface de plus de `err` mètres, puis refait les normales."""
+    import meshoptimizer as mo
+    W = np.c_[np.round(P, 5), np.round(U, 4)] if tex else np.round(P, 5)
+    uq, I = np.unique(W, axis=0, return_inverse=True); I = I.ravel().astype(np.uint32); V = uq[:, :3].astype(np.float32) - uq[:, :3].mean(0).astype(np.float32); V = np.ascontiguousarray(V)
+    out_ = np.zeros(len(I), np.uint32); n = mo.simplify(out_, I, V, target_index_count=3, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE | mo.SIMPLIFY_PRUNE); I = out_[:n]
+    P = uq[I, :3]; U = uq[I, 3:] if tex else np.zeros((n, 2)); T = P.reshape(-1, 3, 3); F = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ok = np.linalg.norm(F, axis=1) > 1e-14; k = np.repeat(ok, 3); P, U, F = P[k], U[k], F[ok]
+    if not len(P): return P, P, U
+    d = F / np.linalg.norm(F, axis=1, keepdims=True); _, g = np.unique(np.round(P, 5), axis=0, return_inverse=True); g = g.ravel(); o = np.argsort(g, kind='stable'); c = np.bincount(g); deb = np.r_[0, np.cumsum(c)[:-1]] # lissage entre faces à moins de 40°
+    i = np.repeat(np.arange(len(P)), c[g]); m = np.arange(len(i)) - np.repeat(np.cumsum(c[g]) - c[g], c[g]); j = o[deb[g[i]] + m]; fi, fj = i // 3, j // 3; v = (d[fi] * d[fj]).sum(1) > .766
+    N = np.zeros_like(P); [np.add.at(N[:, q], i[v], F[fj[v], q]) for q in range(3)]; return P, N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12), U
+avant = apres = 0
 groups = {}; inside = re.compile(cfg['inside']) if 'inside' in cfg else None
 for p in parts:
     ops, M = [], Q.copy(); emis = None
     for x in p['ch']:
         if isinstance(x, np.ndarray): M = M @ x
         elif x['t'] == 'fix': M = M @ x['M']
+        elif x['t'] == 'uv': p['U'] = p['U'] + np.array(x['d'])
         elif x['t'] == 'mat':
             if 'e' in x: emis = {'e': x['e'], 'p': x['p'], **({'q': x['q']} if 'q' in x else {})}
         elif x['t'] == 'select' and x['q'] is True: pass
@@ -318,6 +342,11 @@ for p in parts:
             m = np.repeat(P[:, 2].reshape(-1, 3).mean(1) > r['z'], 3)
             if m.any():
                 k = json.dumps([r, p['two']]); g = groups.setdefault(k, dict(tex=None, mat=r['mat'], two=p['two'], ops=[], em=None, inn=False, names=[r['as']], P=[], N=[], U=[])); g['P'].append(P[m]); g['N'].append(N[m]); g['U'].append(p['U'][m]); P, N, p['U'] = P[~m], N[~m], p['U'][~m]
+    if not len(P): continue
+    for r in cfg.get('simplifie', []): # première règle qui convient : {name, src, err (m), min (triangles)}
+        if re.search(r.get('name', ''), p['name']) and re.search(r.get('src', ''), p['src']):
+            if len(P) // 3 > r.get('min', 40) and r['err']: avant += len(P) // 3; P, N, p['U'] = allege(P, p['U'], p['tex'], r['err']); apres += len(P) // 3
+            break
     if not len(P): continue
     tn = None
     if p['tex']:
@@ -364,4 +393,6 @@ for p, n in texs.items():
     im.save(f'{out}/{n}.webp', quality=cfg.get('q', 86), method=6); T[n] = dict(a=a, s=size)
 open(f'{out}/model.bin', 'wb').write(bin_) if not cfg.get('gz') else open(f'{out}/model.bin.gz', 'wb').write(gzip.compress(bytes(bin_), 9, mtime=0)); json.dump(dict(parts=J, tex=T, screens=SC, **({'texts': texts} if texts else {}), **({'gz': 1} if cfg.get('gz') else {})), open(f'{out}/model.json', 'w'), separators=(',', ':'))
 print(len(parts), 'objets ->', len(J), 'pièces ;', sum(g['i'] for g in J) // 3, 'triangles ;', len(bin_) // 1024, 'Ko ;', len(T), 'textures', sum(os.path.getsize(f'{out}/{n}.webp') for n in T) // 1024, 'Ko')
+avant and print('simplifié :', avant, '->', apres, 'triangles')
 print('manquants :', sorted(x for x in miss if x)); print('propriétés :'); [print('  ', p) for p in sorted(props)]
+for c, r in LU.items(): pickle.dump(r, open(c, 'wb'))

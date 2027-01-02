@@ -83,6 +83,13 @@ Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux c
 - **Modèle 3D** : A380 « Omega » de FlightGear (GPL-2), 272 000 triangles. Livrée France Sim inventée. Les deux écrans centraux, les deux écrans des passeports de bord (OIS) et les instruments de secours sont dessinés par `js/ecrans-a380.js`, d'après les écrans de l'A350.
 - **Simplifié** : le pilote automatique et le calculateur de vol sont ceux de l'A350 ; pas de page VD sous la carte ; les circuits suivent ceux de l'A320, avec quatre moteurs et deux circuits hydrauliques ; au plafonnier, un seul interrupteur de la page « Systèmes » commande parfois plusieurs boutons du vrai panneau.
 
+## Boeing 777-300ER
+
+- **Publié** : envergure 64,80 m, longueur 73,90 m, 351 530 kg au décollage, V2 168 kt, croisière Mach 0,84, approche 149 kt, montée 3 000, puis 2 500, puis 2 000 ft/min ([Skybrary](https://skybrary.aero/aircraft/b77w)) ; volets 265, 245, 230, 200 et 180 kt, train 270 kt, 43 100 ft ([fiches de révision, 300ER](https://brainscape.com/flashcards/limitations-14855158/packs/21807953)) ; volets 20 à 225 kt et Mach 0,89 ([fiches du 777F](https://www.brainscape.com/flashcards/777f-limitations-10867737/packs/19378396)). Ces fiches ne sont pas officielles. Masses à vide (167,8 t) et de carburant (145,5 t), poussée de 513 kN par moteur et surface de 436,8 m² : valeurs courantes de Boeing, non relues dans sa fiche.
+- **Estimé** : traînée, portance des volets, consommation (7,6 t/h au niveau 330 à 290 t), moments de commande, amortissement, VMO 330 kt. Finesse simulée : 20,8.
+- **Modèle 3D** : 777 de FlightGear (GPL-2), allégé de 1,1 million à 263 000 triangles par l'option `simplifie` de `tools/fgmodel.py`. Livrée France Sim inventée. Les écrans et les trois instruments de secours sont dessinés par `js/ecrans-boeing.js`.
+- **Simplifié** : le calculateur affiche la route mais ne se remplit pas touche par touche ; les lois de vol sont celles des Airbus du simulateur, alors que le vrai 777 demande de compenser en vitesse ; circuits semblables à ceux de l'A320.
+
 ## ATR 72-600
 - **[Fiche ATR](https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf)** : 27,17 × 27,05 m, 61 m² ; deux PW127M de 2 475 ch au décollage ; 23 000 kg au décollage, 22 350 kg à l'atterrissage, 21 000 kg sans carburant ; 13 450 kg à vide ; 5 000 kg de carburant ; décollage 1 304 m, atterrissage 915 m, 1 355 ft/min, croisière 275 kt.
 - **[Fiches de limites d'un pilote](https://www.brainscape.com/flashcards/atr72-600-limitations-4622991/packs/6835170)**, non officielles : VMO 250 kt, volets 185 et 150 kt, train 170, 160 et 185 kt, 25 000 ft, 35 kt de vent de travers.
