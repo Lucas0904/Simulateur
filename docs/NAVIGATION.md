@@ -31,7 +31,7 @@
 
 ## Départs et arrivées publiés (SID et STAR)
 
-- `data/procedures.json` : 1 708 procédures RNAV de 63 terrains, lues dans les tableaux « DATA » de l'AIP France (SIA, cycle du 24 décembre 2026) par `tools/procedures.py`. Chaque branche est contrôlée avec la distance (0,25 NM) et la route (1,6°) publiées ; une procédure qui ne passe pas le contrôle, ou dont un point est introuvable, n'est pas gardée. Cela touche surtout Le Bourget, Villacoublay et Orly.
+- `data/procedures.json` : 1831 procédures RNAV de 63 terrains, lues dans les tableaux « DATA » de l'AIP France (SIA, cycle du 24 décembre 2026) par `tools/procedures.py`. Chaque branche est contrôlée avec la distance (0,25 NM ou 2 %) et la route (1,6°) publiées ; une procédure qui ne passe pas le contrôle, ou dont un point est introuvable, n'est pas gardée. Un point sans coordonnées publiées est retrouvé par la branche suivante quand elle donne route et distance ; sinon le tout premier virage, dans l'axe de piste, est laissé de côté (piste 25 du Bourget, 27 de Villacoublay).
 - `js/procedures.js` choisit, pour la piste en service, le départ et l'arrivée qui allongent le moins la route. Le pilote peut en prendre d'autres, ou aucun, dans la liste de la carte (`publies`, `js/plan-ui.js`).
 - Altitudes : le profil prévu respecte minimums et maximums ; en descente, le pilote automatique ne passe pas sous un minimum d'arrivée encore à venir. Les maximums ne sont pas imposés au pilote automatique.
 - Vitesses : l'automanette respecte la vitesse publiée, en mode NAV (`limite`, `js/autopilot.js`).

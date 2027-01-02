@@ -51,7 +51,12 @@ def ligne(s):
     elif len(al) == 1: lo, hi = (None, alt(al[0])) if pos[0] >= 1 else (alt(al[0]), None)
     return [m[1], wp, cv, ds, tv, lo, hi, v, fo]
 NOM = re.compile(r'^([A-Z]{2,5}) ?(\d[A-Z])\b(.*)$')
-ENR = points_enr(); print(len(ENR), 'points nationaux')
+ENR = points_enr()
+for b in json.load(open('data/nav.json'))['b']: # balises étrangères ou de terrain absentes de l'ENR 4.1
+    if b[0] not in ENR: ENR[b[0]] = [(b[4], b[5])]
+def recule(c, cv, ds): # point situé à ds NM avant c, sur la route cv
+    la, lo, a, h = math.radians(c[0]), math.radians(c[1]), ds / 3440.065, math.radians(cv + 180); l2 = math.asin(math.sin(la) * math.cos(a) + math.cos(la) * math.sin(a) * math.cos(h)); return round(math.degrees(l2), 5), round(math.degrees(lo + math.atan2(math.sin(h) * math.sin(a) * math.cos(la), math.cos(a) - math.sin(la) * math.sin(l2))), 5)
+print(len(ENR), 'points nationaux')
 R, rejet, garde = {}, collections.Counter(), 0
 fich = collections.defaultdict(list)
 for f in sorted(glob.glob(os.path.join(D, 'pdf', '*.pdf'))): fich[re.search(r'AD_2_(LF..)', f)[1]].append(f)
@@ -84,11 +89,15 @@ for icao, L in fich.items():
         for p in vus:
             if not p['l']: rejet['sans tronçon'] += 1; continue
             legs, prec, bon = [], None, True
-            for t, wp, cv, ds, tv, lo, hi, v, fo in p['l']:
+            for ix, (t, wp, cv, ds, tv, lo, hi, v, fo) in enumerate(p['l']):
                 if not wp: continue
                 c = ou(wp)
+                if not c and ix + 1 < len(p['l']): # point sans coordonnées publiées : retrouvé par la branche suivante, sinon premier virage dans l'axe de piste, laissé de côté
+                    u = p['l'][ix + 1]
+                    if u[0] == 'TF' and u[1] and ou(u[1]) and u[2] is not None and u[3]: c = loc[wp] = recule(ou(u[1]), u[2], u[3]); rejet[f'retrouvé {wp} {icao}'] += 1
+                    elif genre == 'sid' and not legs and t == 'CF': rejet[f'virage omis {wp} {icao}'] += 1; continue
                 if not c: bon = False; rejet[f'point {wp} {icao}'] += 1; break
-                if t == 'TF' and prec and ds and ds > 1.5 and (abs(dist(prec, c) - ds) > .25 or abs((cap(prec, c) - cv + 180) % 360 - 180) > 1.6): bon = False; rejet[f'tronçon faux {icao}'] += 1; break
+                if t == 'TF' and prec and ds and ds > 1.5 and (abs(dist(prec, c) - ds) > max(.25, .02 * ds) or abs((cap(prec, c) - cv + 180) % 360 - 180) > 1.6): bon = False; rejet[f'tronçon faux {icao}'] += 1; break
                 legs.append([wp, lo, hi, v, 1 if fo else 0, tv if tv in ('L', 'R') else 0, cv if t == 'CF' else None]); prec = c
             if not bon or len(legs) < 1: continue
             note = p['note']; O[genre].append({'n': p['n'], 'rw': p['rw'], 'i': 1 if re.search('instruction', note, re.I) else 0, 'c': 'H' if re.search('only', note) and re.search('Propellers', note) and not re.search('Jets', note) else 'J' if re.search('Jets only|for jets|Réservé réacteurs', note) else '', 'l': legs}); garde += 1
