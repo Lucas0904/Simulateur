@@ -40,7 +40,8 @@ def ile(src, k):
     # terre d'après le relief préparé (niveau 13 : un point pour deux)
     a0, b0 = x0 // 2, y0 // 2; R = np.concatenate([np.concatenate([lit_relief(13, x, y) for x in range(a0, (x1 - 1) // 2 + 1)], 1) for y in range(b0, (y1 - 1) // 2 + 1)], 0)
     T = (R > .3).repeat(2, 0).repeat(2, 1)[(y0 - 2 * b0) * 256:, (x0 - 2 * a0) * 256:][:H, :W]
-    Z = R.repeat(2, 0).repeat(2, 1)[(y0 - 2 * b0) * 256:, (x0 - 2 * a0) * 256:][:H, :W]; S, nb = nuages(S, Z); print(k, 'nuages retirés :', nb, 'points')
+    # Montserrat : les cendres claires du volcan seraient prises pour des nuages
+    Z = R.repeat(2, 0).repeat(2, 1)[(y0 - 2 * b0) * 256:, (x0 - 2 * a0) * 256:][:H, :W]; S, nb = (S, 0) if k == 'MNI' else nuages(S, Z); print(k, 'nuages retirés :', nb, 'points')
     px = 40075016.7 / n / 256 * math.cos(math.radians((b[1] + b[3]) / 2)); d = distance_transform_edt(~T) * px
     O = np.stack([np.interp(S[c], np.r_[0, C[c][0], C[c][0][-1] * 1.8], np.r_[max(0, C[c][1][0] - 8), C[c][1], 250]) for c in range(3)], 2).astype(np.float32)
     # eau : lissée (vagues et reflets de la mosaïque), puis blanche au large, où le simulateur dessine sa propre mer ; le blanc pur veut dire « pas de photo »
