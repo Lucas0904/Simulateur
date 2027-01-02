@@ -96,6 +96,10 @@ export class Sound {
     for (let i = 0; i < n; i++) { const t = i / a.sampleRate; let e = 0; for (const [t0, g, k] of P) if (t > t0) e += g * Math.min(1, (t - t0) * lerp(90, 8, r)) * Math.exp(-(t - t0) / k); z = .97 * z + .03 * (Math.random() * 2 - 1); d[i] = (z * 5 + (Math.random() - .5) * (1 - r) * .5) * e * Math.min(1, (L - t) * 3); }
     const s = a.createBufferSource(), F = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; F.type = 'lowpass'; F.frequency.value = lerp(2600, 160, Math.sqrt(r)); g.gain.value = lerp(.9, .16, Math.sqrt(r)) * .8; s.connect(F); F.connect(g); g.connect(this.out); s.start();
   }
+  bip(pl, on, t) { // variomètre sonore : bips d'autant plus aigus et rapides que le planeur monte, son continu et grave quand il descend
+    const a = this.a; if (!this.vb) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); this.vb = { o, g, p: 0 }; } const q = this.vb, v = pl.vario.te, dt = Math.min(.1, t - (q.t || t)); q.t = t; let k = 0;
+    if (v > .1) { q.p = (q.p + dt * (1.6 + v * 1.1)) % 1; k = q.p < .5 ? 1 : 0; q.o.frequency.setTargetAtTime(430 + Math.min(6, v) * 130, t, .03); } else if (v < -2.2) { k = .5; q.o.frequency.setTargetAtTime(Math.max(150, 330 + v * 28), t, .05); } q.g.gain.setTargetAtTime(on ? k * .05 : 0, t, .012);
+  }
   clic() { this.ready && this.play('clic', .45, 1.1); }
   thud(v) { if (!this.a) return; if (this.ready) { this.play('toucher', clamp(v * 1.1, .15, 1), .9 + Math.random() * .15); if ((this.gs || 0) > 15) this.play('pneu', clamp(this.gs / 90, .1, .6), .8 + Math.random() * .3); if (v < 1) return; } const a = this.a, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(95, a.currentTime); o.frequency.exponentialRampToValueAtTime(32, a.currentTime + .25); g.gain.setValueAtTime(clamp(v, .1, .9), a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .35); o.connect(g); g.connect(this.out); o.start(); o.stop(a.currentTime + .4); }
   synth(f, view, paused) {
@@ -136,8 +140,8 @@ export class Sound {
       const B = SOUFFLANTE[id]; if (B) E.eng.forEach((e, i) => { const q = e.on && E.fuel > 0 ? 19.5 + e.n ** .8 * 79 : 0; S.loop('scie' + i, B[2] * T(q, 76, 0, 86, .6, 98, 1) / Math.sqrt(E.eng.length) * (inn ? (view === 'aile' ? .2 : .045) : k * nose * .34), q / 100 * (1 + i * .0032) * dop, !inn, 'scie'); });
       S.loop('air', inn ? .07 : 0); if (!inn) this.souffle(f, E, k, dop, view); if (inn) S.loop('vent', clamp((d.cas / 330) ** 1.6, 0, 1.1) * (id === 'rafale' ? .6 : .42), clamp(.75 + d.cas / 900, .7, 1.4)); S.loop('train', gear ? (inn ? .5 : .25 * k) : 0); S.loop('volets', flaps ? (inn ? .16 : .12 * k) : 0);
     } else if (id === 'dr400') {
-      const e = E.eng[0], on = e.on && E.fuel > 0, rpm = on || !e.dem ? tours(s.engines[0], e, d.tas, on, f.tr) : 260, a = on ? .45 + e.n * .55 : rpm > 100 ? .12 : 0; if (P.on && !on) S.play('dr-arret', .8); P.on = on;
-      S.loop('dr-int', inn ? a : 0, rpm / 1828); S.loop('dr-ext', inn ? 0 : a * k * 1.1, rpm / 2097 * dop, true); S.loop('dr-helice', inn ? a * e.n * .14 : a * k * e.n * .8, rpm / 2400 * dop, true); S.loop('dr-vent', clamp((d.cas / 120) ** 2 * (inn ? .45 + Math.min(.4, Math.abs(d.beta) * .035) + Math.min(.25, Math.abs((f.gLoad || 1) - 1) * .5) : .15 * k), 0, .9), .6 + d.cas * .004); S.loop('dr-decro', f.stall > .35 && !f.onGround && inn ? .5 : 0); S.loop('dr-volets', flaps && inn ? .5 : 0); S.loop('dr-lance', e.dem ? (inn ? .6 : .5 * k) : 0);
+      const e = E.eng[0], on = e.on && E.fuel > 0 && !s.planeur, rpm = on || !e.dem ? tours(s.engines[0], e, d.tas, on, f.tr) : 260, a = on ? .45 + e.n * .55 : rpm > 100 ? .12 : 0; if (P.on && !on) S.play('dr-arret', .8); P.on = on;
+      S.loop('dr-int', inn ? a : 0, rpm / 1828); S.loop('dr-ext', inn ? 0 : a * k * 1.1, rpm / 2097 * dop, true); S.loop('dr-helice', inn ? a * e.n * .14 : a * k * e.n * .8, rpm / 2400 * dop, true); S.loop('dr-vent', clamp((d.cas / 120) ** 2 * (inn ? .45 + Math.min(.4, Math.abs(d.beta) * .035) + Math.min(.25, Math.abs((f.gLoad || 1) - 1) * .5) : .15 * k), 0, .9), .6 + d.cas * .004); S.loop('dr-decro', !s.planeur && f.stall > .35 && !f.onGround && inn ? .5 : 0); S.loop('dr-volets', flaps && inn ? .5 : 0); S.loop('dr-lance', e.dem ? (inn ? .6 : .5 * k) : 0);
     } else {
       const e = E.eng[0], on = e.on && E.fuel > 0, a = on ? .5 + e.n * .5 : e.r > .02 ? e.r * .5 : 0, r = on ? T(e.n, 0, .55, .17, 1, 1, 1) : .2 + e.r * .35; /* hélice à vitesse constante : 2 000 tr/min dès que la puissance monte */ S.loop('pt6', a * (inn ? .65 + e.n * .45 : k * 1.3), r * dop * 1.01, true); S.loop('scie', on ? (.2 + .8 * e.n) * (inn ? .2 : k * .4) : 0, r * dop, true); if (inn) S.loop('vent', clamp((d.cas / 270) ** 1.7, 0, 1) * .4, .9 + d.cas / 1200); else this.souffle(f, E, k, dop, view); S.loop('pt6-train', gear ? (inn ? .5 : .3 * k) : 0); S.loop('pt6-volets', flaps ? (inn ? .25 : .1 * k) : 0); if (inn) this.far.frequency.setTargetAtTime(3800, t, .1);
     }
@@ -145,6 +149,7 @@ export class Sound {
     { const q = inn ? clamp((d.cas / 250) ** 2, 0, 1.6) : 0, r = s.fixedGear ? 0 : .5 * f.gearPos + .65 * (f.spoilPos || 0) + .16 * f.flapPos / Math.max(1, s.flaps.length - 1) + .8 * f.stall; this.roar.g.gain.setTargetAtTime(clamp(q * r, 0, .7), t, .25); this.roar.F.frequency.setTargetAtTime(140 + d.cas * .5, t, .3); }
     if (id === 'dr400' && inn) this.far.frequency.setTargetAtTime(2500, t, .1);
 
+    if (s.planeur && app && app.pl) this.bip(app.pl, inn && !paused && !f.onGround && this.on, t); else if (this.vb) this.vb.g.gain.setTargetAtTime(0, t, .05);
     this.trafic(app, inn, id); this.ambiance(app, inn);
 
     // cellule, roues, pluie, commandes

@@ -50,6 +50,6 @@ export const centre = (la, lo) => ACC[antilles(la, lo) ? la > 17.4 && lo < -62 ?
 export const meilleur = (A, ids, x, y) => { let b = null, s = 1e9; for (const id of ids) { const p = PT[id], q = between(A.x, A.y, p.x, p.y), r = between(p.x, p.y, x, y), v = (q.d + r.d) / NM; if (v < s) { s = v; b = p; } } return b; };
 export const ecartCap = (a, b) => Math.abs(wrap180(a - b));
 // Turbulence de sillage, catégories RECAT-EU : distance en finale (NM) et temps au décollage (s).
-export const SILLAGE = { a350: 'B', a320: 'D', falcon8x: 'E', tbm930: 'F', dr400: 'F', dr500: 'F', rafale: 'E', atr72: 'E', dhc6: 'F', cl415: 'E', b737: 'D', b777: 'B', a380: 'A' };
+export const SILLAGE = { a350: 'B', a320: 'D', falcon8x: 'E', tbm930: 'F', dr400: 'F', dr500: 'F', ask21: 'F', rafale: 'E', atr72: 'E', dhc6: 'F', cl415: 'E', b737: 'D', b777: 'B', a380: 'A' };
 const DI = { A: { A: 3, B: 4, C: 5, D: 5, E: 6, F: 8 }, B: { B: 3, C: 4, D: 4, E: 5, F: 7 }, C: { C: 3, D: 3, E: 4, F: 6 }, D: { F: 5 }, E: { F: 4 }, F: { F: 3 } }, TE = { A: { B: 100, C: 120, D: 140, E: 160, F: 180 }, B: { D: 100, E: 120, F: 140 }, C: { D: 80, E: 100, F: 120 }, D: { F: 120 }, E: { F: 100 }, F: { F: 80 } };
 export const espace = (av, ap) => Math.max(3, (DI[SILLAGE[av] || 'D'] || {})[SILLAGE[ap] || 'D'] || 3), attente = (av, ap) => (TE[SILLAGE[av] || 'D'] || {})[SILLAGE[ap] || 'D'] || 60;

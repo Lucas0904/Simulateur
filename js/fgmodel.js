@@ -16,6 +16,7 @@ import * as B from './ecrans-boeing.js';
 import { ewd380, sd380 } from './ecrans-a380.js';
 import { cabine415 } from './cabine-415.js';
 import { Lots } from './lots.js';
+import { v8 } from './ecrans-planeur.js';
 
 const lcd = v => Object.assign((c, w, h, S) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const L = v(S), q = w / L.length; c.textBaseline = 'middle'; L.forEach(([a, b], i) => { c.fillStyle = '#9fb0bd'; c.font = `600 ${h * .3}px Menlo, monospace`; c.textAlign = 'left'; c.fillText(a, i * q + 4, h * .22); c.fillStyle = '#f2f7fb'; c.font = `600 ${Math.min(h * .8, q * (String(b).length > 4 ? .24 : .34))}px Menlo, monospace`; c.textAlign = 'right'; c.fillText(b, (i + 1) * q - q * .06, h * .56); }); }, { cle: S => [S.f && S.f.sys ? S.f.sys.niv + '/' + (S.f.sys.ecr > 0) + '/' + (S.f.sys.ecr < 22) : '', ...v(S)].join() }); // fenêtres du FCU
 const H380 = [-2.0266, -20.3988, -2.2102, -20.3468], B380 = [-2.2583, -20.3079, -2.381, -20.1586]; // rangées d'écrans de l'A380 : haut puis bas (y, z)
@@ -46,6 +47,8 @@ export const FG = {
     ] },
   atr72: { url: 'assets/atr72/', off: [0, -.35, .95], eye: [-.54, .75, -9.28], pitch: -14, fov: 62, gloss: /^atr72-pax$/, props: atrProps, prop: [], hemi: 4.6, noOut: true, cabine: cabineAtr, helices: [[-4.045, 1.46, -3.9, 1.965], [4.058, 1.46, -3.9, 1.965]],
     lights: { nav: [[-13.45, 1.75, .6, 'r'], [13.45, 1.75, .6, 'g'], [0, .9, 15.4, 'w']], strobe: [[-13.45, 1.75, .8, 'w'], [13.45, 1.75, .8, 'w']], beacon: [[0, 5.35, 14.2, 'r'], [0, -1.5, 1, 'r']], land: [[-1.9, -.9, -.6], [1.9, -.9, -.6], [0, -1.5, -10.4]], k: 1.8 } },
+  ask21: { url: 'assets/ask21/', off: [0, -.65, 1.327], eye: [0, .3, -1.235], pitch: -9, fov: 68, gloss: /^ask21$/, props: ask21Props, prop: [], hemi: 5, noOut: true, lights: { nav: [], land: [], k: 1 },
+    quads: [[[-.0275, .7092, -3.2636], [.0147, .7092, -3.2636], [-.0275, .6662, -3.2598], v8, 256]] },
   dhc6: { url: 'assets/dhc6/', off: [0, -.35, .45], eye: [-.46, .41, -2.7], pitch: -12, fov: 64, gloss: /^paint2-r$/, props: otterProps, prop: [], hemi: 4, noOut: true, helices: [[-2.857, 1.012, -2.68, 1.295], [2.857, 1.012, -2.68, 1.295]],
     lights: { nav: [[-9.8, .98, -.2, 'r'], [9.8, .98, -.2, 'g'], [0, 1.6, 9.1, 'w']], strobe: [[-9.8, .98, 0, 'w'], [9.8, .98, 0, 'w']], beacon: [[0, 3.7, 8.3, 'r']], land: [[-5, .75, -.9], [5, .75, -.9]], k: 1.4 } },
   cl415: { url: 'assets/cl415/', off: [0, 1.9, 1.85], eye: [-.58, .87, -5.39], pitch: -12, fov: 66, gloss: /^texture$/, props: canadairProps, prop: [], hemi: 4.4, noOut: true, cabine: cabine415, helices: [[-3.41, .262, -5.3, 2.04], [3.41, .262, -5.3, 2.04]],
@@ -223,6 +226,15 @@ function dr400Props(P, f, S, dt, A) {
   const a = i + 'annunciators/'; P[a + 'oil-pressure-low'] = on ? 0 : 1; P[a + 'battery-charge'] = on ? 0 : 1; P[a + 'fuel-pressure-low'] = on ? 0 : 1; P[a + 'fuel-low'] = q < .1 ? 1 : 0; P[a + 'flaps'] = f.flap > 0 ? 1 : 0; P[a + 'starter'] = 0; P['controls/lighting/warning-mode'] = 1;
   for (const k of ['adf', 'nav', 'comm[0]', 'pitot']) P['systems/electrical/outputs/' + k] = 13; P[i + 'comm[0]/frequencies/selected-mhz'] = 119.7; P[i + 'comm[0]/frequencies/standby-mhz'] = 121.5; P[i + 'nav[0]/frequencies/selected-mhz'] = D && S.ils.f ? S.ils.f : V ? V.b.f / 1000 : 109.3; P[i + 'nav[0]/frequencies/standby-mhz'] = R && R.r[1].b ? R.r[1].b.f / 1000 : 115.7; P[i + 'adf[0]/frequencies/selected-khz'] = R && R.adf.b ? R.adf.b.f : 328; P[i + 'adf[0]/right-display'] = 356; P[i + 'transponder/inputs/knob-mode'] = 5; P[i + 'transponder/inputs/digit[3]'] = 7; for (const k of [0, 1, 2]) P[i + `transponder/inputs/digit[${k}]`] = 0; P[i + 'adf[0]/indicated-bearing-deg'] = R && R.adf.ok ? (R.adf.brg - d.hdg + 720) % 360 : 90;
   for (const k of ['', '[0]', '[1]', '[2]']) P['systems/electrical/outputs/instrument-lights' + k] = A.night; P['sim/model/material/instruments/factor'] = .9; P['sim/time/utc/day-seconds'] = (S.utc || 0) * 3600;
+}
+function ask21Props(P, f, S, dt) { // planeur : câbles directs, variomètre à énergie totale, brins de laine, ailes souples
+  const d = f.d, i = 'instrumentation/', s = 'surface-positions/', c = 'controls/flight/', v = S.vario, te = v ? v.te : d.vs, G = clamp(f.onGround ? clamp((f.gLoad || 1) - 1, -.2, .2) + .12 * Math.min(1, d.cas / 45) : f.gLoad || 1, -2, 5), a = clamp(f.sf.a, -1, 1);
+  for (const k of ['', '[1]']) { P[i + `airspeed-indicator${k}/indicated-corr-speed-kt`] = S.cas || 0; P[i + `altimeter${k}/indicated-altitude-ft`] = S.alt; P[i + `altimeter${k}/setting-hpa`] = S.qnh || 1013; P[i + `variometer${k}/te-reading-mps`] = clamp(te, -6, 6); P[i + `mc-cready${k}/rot`] = 0; P[i + `magnetic-compass${k}/indicated-heading-deg`] = d.hdg; }
+  P[i + 'ilec-sc7/te-reading-mps'] = clamp(te, -5, 5); slew(P, i + 'turn-indicator/indicated-turn-rate', clamp(-f.om.y * 57.3 / 3, -3, 3), dt * 4); P[i + 'turn-indicator/off-flag-pos'] = 0; slew(P, i + 'slip-skid-ball/indicated-slip-skid', f.onGround ? -d.bank * .3 : -clamp(d.beta * .5, -3.6, 3.6), dt * 4);
+  for (const k of [0, 1]) slew(P, i + `yawstring[${k}]`, d.cas < 12 ? 0 : clamp(d.beta * 1.5, -60, 60) + Math.sin(f.time * 23 + k) * 1.5, dt * 8); P[i + 'lxv8/brightness'] = 1; P[i + 'comm[0]/ptt'] = S.ptt ? 1 : 0;
+  P[s + 'elevator-pos-norm'] = -clamp(f.sf.e, -1, 1) * 3.6; P[s + 'left-aileron-pos-norm'] = a * .8; P[s + 'rudder-pos-norm'] = clamp(f.sf.r, -1, 1) * 4.6; P[s + 'speedbrake-pos-norm'] = f.spoilPos; P[c + 'elevator'] = -clamp(f.sf.e, -1, 1); P[c + 'aileron'] = a; P[c + 'rudder'] = clamp(f.sf.r, -1, 1); P[c + 'elevator-trim'] = -(f.trim || 0); P[c + 'elevator-trim-jump'] = 0;
+  slew(P, 'sim/model/wingflex/left-m', G * .17, dt * 7); P['sim/model/wingflex/right-m'] = P['sim/model/wingflex/left-m']; for (const k of ['canopyF', 'canopyFJ', 'canopyB']) P[`sim/model/door-positions/${k}/position-norm`] = 0; P['controls/electric/battery-switch-pos'] = P['controls/electric/turn-slip-switch-pos'] = 1;
+  for (const k of ['', '[0]', '[1]', '[2]']) { P[`gear/gear${k}/rollspeed-ms`] = f.onGround ? d.gs : 0; P[`gear/gear${k}/compression-norm`] = f.onGround ? .3 : 0; }
 }
 function a320Props(P, f, S, dt) {
   const d = f.d, G = 'sim/multiplay/generic/float', gp = f.gearPos, mv = gp > .01 && gp < .99 ? 1 : 0; f.eng.forEach((e, i) => { const on = e.on && f.fuel > 0; P[`engines/engine[${i + 3}]/n1`] = on ? 19.5 + e.n ** .8 * 79 : Math.max(Math.min(12, d.tas * .08), 19.5 * e.r); slew(P, `engines/engine[${i}]/reverser-pos-norm`, f.reverse ? 1 : 0, dt); P[`controls/cockpit/throttle-lever[${i}]`] = f.reverse ? 0 : f.in.thr; });

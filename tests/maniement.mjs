@@ -30,5 +30,5 @@ const helice = id => { // palonnier à fond, plein gaz contre ralenti, à 15 kt 
 const airbus = id => { // arrondi : sans toucher au manche depuis 100 ft sur 3°, le nez doit baisser un peu et l'avion se poser durement
   const s = PLANES[id], f = air(id, id === 'a320' ? 62000 : 190000, 200, s.vref + 5, s.flaps.length - 1, 1, -3); let p50 = null, pf = 0; for (let t = 0; t < 40 && !f.wheels; t += dt) { f.in.thr = Math.max(0, Math.min(1, f.in.thr + ((s.vref + 5 - f.d.cas) * .02 - (f.d.dV || 0) * .05) * dt)); f.step(dt); if (p50 === null && f.d.ra < 50 * FT) p50 = f.d.pitch; pf = f.d.pitch; } console.log('     toucher sans arrondi', (f.touch.sink / FT * 60).toFixed(0), 'ft/min, assiette à 50 ft', p50.toFixed(1), 'au toucher', pf.toFixed(1)); ok('baisse du nez sans action', p50 - pf, .3, 1.5, '°');
 };
-for (const id of un ? [un] : Object.keys(PLANES)) { console.log(PLANES[id].name); T[id] && T[id](); if (PLANES[id].fam === 'dr400' || id === 'tbm930') helice(id); if (id === 'a320' || id === 'a350') airbus(id); }
+for (const id of un ? [un] : Object.keys(PLANES).filter(k => !PLANES[k].planeur)) { console.log(PLANES[id].name); T[id] && T[id](); if (PLANES[id].fam === 'dr400' || id === 'tbm930') helice(id); if (id === 'a320' || id === 'a350') airbus(id); }
 process.exit(mal ? 1 : 0);

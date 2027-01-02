@@ -120,7 +120,7 @@ export class Flight {
     const sg = clamp(k1 + k2, 0, 1), sa = Math.sin(al), ca = Math.cos(al);
     let lin = CL0 + CLa * al;
     if (al > as - 0.05) lin = Math.min(lin, CLm + 0.02);
-    const spLoss = 1 - 0.55 * this.spoilPos;
+    const spLoss = 1 - (s.spoilCL ?? 0.55) * this.spoilPos;
     const hb = Math.max(0.05, hAgl / s.b), ge = hAgl < s.b && hAgl > 0 ? (16 * hb) ** 2 / (1 + (16 * hb) ** 2) : 1;
     // effet de sol : traînée induite réduite, un peu plus de portance et nez plus lourd près du sol
     const CL = (lin * (1 - sg) + 2 * sa * ca * Math.abs(sa) * 1.1 * sg) * spLoss * (1 + 0.2 * (1 - ge));
@@ -209,7 +209,7 @@ export class Flight {
     this.time += dt;
     const atm = atmosphere(this.pos.y, w.dT, w.qnh);
     // --- vent et turbulence (bruit filtré, échelle liée à la hauteur)
-    w.windAt(this.pos.y, _w);
+    w.windAt(this.pos.y, _w); if (this.asc) _w.y += this.asc; // ascendance (planeur)
     const agl = Math.max(1, this.pos.y - d.gnd); this.souffle(dt, agl);
     _air.copy(this.vel).sub(_w).sub(this.gust); _air.y += this.gust.y * (1 - Math.min(1, Math.sqrt(agl / 60))); // le sol arrête l'air vertical : les tourbillons y sont petits et brefs
     _qi.copy(this.q).invert(); _air.applyQuaternion(_qi);
@@ -368,6 +368,7 @@ export class Flight {
 
     // --- poids, puis roues dans le repère monde
     _f.applyQuaternion(this.q); _f.y -= this.mass * G;
+    if (this.cable) this.cable(dt, _f, _m, _qi); // treuil ou remorqueur (planeur)
     const sc = scaleAt(this.y); let wheels = 0, sinkMax = 0;
     const eau = s.flot && w.eau && this.pos.y - d.gnd < 12 && w.eau(this.x, this.y); // hydravion au-dessus de l'eau
     s.gear.forEach((gr, k) => {
