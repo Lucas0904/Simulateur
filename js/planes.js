@@ -126,6 +126,17 @@ export const PLANES = {
     hull: [[-32, 2.5, 9, 'w'], [32, 2.5, 9, 'w'], [0, -0.3, 27, 't'], [0, -2.4, -26], [-10.5, -4.1, -6, 'w'], [10.5, -4.1, -6, 'w'], [0, -2.8, 2]],
     vr: 140, v2: 147, vref: 138, vy: 270, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true,
   },
+  a380: {
+    ...base, ...liner, id: 'a380', name: 'Airbus A380-800', short: 'A380', cat: 'Avion de ligne long-courrier', from: 'Le plus gros avion de ligne du monde, à deux ponts, assemblé à Toulouse. Quatre Trent 970 de 334 kN et vingt-deux roues.',
+    empty: 277000, payload: 45000, fuel: 259471, fuel0: 0.22, Imass: 386000, I: inertia(386000, 79.75, 72.72),
+    S: 845, b: 79.75, c: 12.27, L: 72.72, CL0: 0.24, CLa: 5.2, CLmax: 1.42, CD0: 0.0142, k: 0.045, Cm0: 0.05, Mcr: 0.84, gearCD: 0.018, gearT: [19, 15], vlo: [250, 250], vle: 250, spoilCD: 0.04, clb: 0.8, flapT: 8, servo: 2,
+    slat1: { CL: 0.02, CLm: 0.42, CD: 0.005, Cm: -0.01, v: 263, ret: 212, ext: 205 },
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 340 }, { n: '1+F', CL: 0.2, CLm: 0.55, CD: 0.009, Cm: -0.03, v: 222 }, { n: '2', CL: 0.34, CLm: 0.8, CD: 0.017, Cm: -0.05, v: 220 }, { n: '3', CL: 0.45, CLm: 0.95, CD: 0.024, Cm: -0.07, v: 196 }, { n: 'FULL', CL: 0.64, CLm: 1.02, CD: 0.042, Cm: -0.09, v: 182 }],
+    engines: [[-25.43, -1, 0.8], [-14.87, -2, -7], [14.87, -2, -7], [25.43, -1, 0.8]].map(p => ({ type: 'jet', T: 334290, spool: 1.5, idle: 0.04, lapse: 0.74, kM: 0.84, kM2: 0.42, sfc: 0.0132, drag: 0.35, p })), cgY: -0.6,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 14, pMax: 15, bankMax: 66, flare: true }, gear: gearSet(0, -5.2, -27.8, 4.5, -5.2, 2.1, 4, 3.6, 70), maxSink: 4.3, gBreak: 4.5,
+    hull: [[-39.8, 3.3, 18.8, 'w'], [39.8, 3.3, 18.8, 'w'], [0, 0.6, 30, 't'], [0, -2.4, -29], [-14.87, -3.9, -6, 'w'], [14.87, -3.9, -6, 'w'], [-25.43, -2.9, 2, 'w'], [25.43, -2.9, 2, 'w'], [0, -3.5, 2]],
+    vr: 138, v2: 145, vref: 138, vy: 260, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true, piste: 2600,
+  },
 };
 // ligne : avion de ligne (habitudes de vol, alarmes, terrains) ; piste : longueur demandée pour un terrain proposé (m)
 for (const k in PLANES) { const s = PLANES[k]; s.ligne = s.ligne ?? !!s.fbw; s.af = !['dr400', 'tbm930', 'atr72', 'dhc6', 'cl415'].includes(s.fam || k) && k !== 'dr500'; s.piste = s.piste ?? (s.ligne ? k === 'a350' ? 2200 : 1700 : 600); }

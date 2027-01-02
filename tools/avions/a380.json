@@ -1,0 +1,15 @@
+{
+"alias": {"Aircraft/A380-omega": "A380-omega"},
+"skip": ["Lights/", "Effects/", "Services", "Autopush", "Ground", "Pushback", "terrain-map", "Instruments/PFD", "Instruments/ND", "Instruments/SD", "Instruments/EWD", "Instruments/MFD", "Instruments/ECAM", "Instruments/WXR", "Instruments/HUD", "FlightDeck/hud"],
+"skipobj": ["^choke"],
+"inside": "FlightDeck|Instruments",
+"maxtex": 2048,
+"knob": 1,
+"heirs": 1,
+"gz": 1,
+"groupes": 1,
+"tex": {},
+"live": ["^gear/", "^sim/multiplay/generic/float", "^engines/", "^fdm/jsbsim/fcs/", "^surface-positions/", "^controls/flight/", "^controls/gear/", "throttle", "^fdm/jsbsim/gear/", "^hydraulics/brakes/"],
+"const": {"systems/electric/outputs/avionics": 28},
+"replace": {"flightdeck-ohp_buttons": "tools/avions/a380-boutons.png", "liveries-f-wwdd": "tools/avions/a380-peinture.png"}
+}

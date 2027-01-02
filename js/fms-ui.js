@@ -14,7 +14,7 @@ export function ecranFms(c, w, h, fms, mfd) {
 }
 
 const PAGES = { a320: [['DIR', 'DIR'], ['PROG', 'PROG'], ['PERF', 'PERF'], ['INIT', 'INIT'], ['DATA', 'DATA'], ['MENU', 'MCDU MENU'], ['F-PLN', 'F-PLN'], ['RADNAV', 'RAD NAV'], ['FUEL', 'FUEL PRED'], ['SEC', 'SEC F-PLN'], ['ATC', 'ATC COMM'], ['AIRPORT', 'AIR PORT']],
-  a350: [['DIR', 'DIR'], ['PERF', 'PERF'], ['INIT', 'INIT'], ['RADNAV', 'NAV AID'], ['FUEL', 'FUEL & LOAD'], ['PROG', 'POSITION'], ['F-PLN', 'F-PLN'], ['AIRPORT', 'DEST'], ['SEC', 'SEC INDEX'], ['DATA', 'DATA'], ['ATC', 'ATC COM'], ['CLR', 'CLR INFO']] };
+  a350: [['DIR', 'DIR'], ['PERF', 'PERF'], ['INIT', 'INIT'], ['RADNAV', 'NAV AID'], ['FUEL', 'FUEL & LOAD'], ['PROG', 'POSITION'], ['F-PLN', 'F-PLN'], ['AIRPORT', 'DEST'], ['SEC', 'SEC INDEX'], ['DATA', 'DATA'], ['ATC', 'ATC COM'], ['CLR', 'CLR INFO']] }; PAGES.a380 = PAGES.a350;
 const FLE = { LEFT: '←', RIGHT: '→', UP: '↑', DOWN: '↓', BACK: '⌫' }, NUM = '1 2 3 4 5 6 7 8 9 . 0 +/-'.split(' ');
 const btn = (k, t = FLE[k] || k, cl = '') => `<button data-t="${k}" class="${cl}"${FLE[k] ? ` aria-label="${{ LEFT: 'Page précédente', RIGHT: 'Page suivante', UP: 'Vers le haut', DOWN: 'Vers le bas', BACK: 'Effacer' }[k]}"` : ''}>${t}</button>`;
 
@@ -31,14 +31,14 @@ export class FmsUi {
   ferme() { this.b.hidden = true; }
   bascule() { this.b.hidden ? this.ouvre() : this.ferme(); }
   monte(id) {
-    this.pour = id; const L = [1, 2, 3, 4, 5, 6], ls = c => `<div class="ls">${L.map(i => `<button data-t="${c}${i}" aria-label="Ligne ${i} ${c === 'L' ? 'gauche' : 'droite'}"></button>`).join('')}</div>`, AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), a350 = id === 'a350';
+    this.pour = id; const L = [1, 2, 3, 4, 5, 6], ls = c => `<div class="ls">${L.map(i => `<button data-t="${c}${i}" aria-label="Ligne ${i} ${c === 'L' ? 'gauche' : 'droite'}"></button>`).join('')}</div>`, AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), a350 = /^a3[58]0$/.test(id);
     const cl = a350 ? `<div class="qw">${'QWERTYUIOP'.split('').map(k => btn(k)).join('')}${'ASDFGHJKL'.split('').map(k => btn(k)).join('')}${btn('BACK')}${btn('/')}${'ZXCVBNM'.split('').map(k => btn(k)).join('')}${btn(' ', 'SPACE', 'k2')}</div><div class="nu">${NUM.map(k => btn(k)).join('')}</div><div class="fl">${['UP', 'LEFT', 'RIGHT', 'DOWN'].map(k => btn(k)).join('')}</div>`
       : `<div class="ga"><div class="fl">${['LEFT', 'UP', 'RIGHT', 'DOWN'].map(k => btn(k)).join('')}</div><div class="nu">${NUM.map(k => btn(k)).join('')}</div></div><div class="le">${AZ.map(k => btn(k)).join('')}${btn('/')}${btn(' ', 'SP')}${btn('OVFY', 'OVFY')}${btn('CLR', 'CLR')}</div>`;
-    this.b.className = id; this.b.innerHTML = `<div class="hm"><b>${a350 ? 'FMS' : 'MCDU'}</b><span></span><button data-x="1">Fermer</button></div><div class="ec">${ls('L')}<canvas aria-label="Écran du calculateur de vol"></canvas>${ls('R')}</div><div class="cl"><div class="pg">${PAGES[id].map(([k, t]) => btn(k, t)).join('')}</div><div class="tx">${cl}</div></div>`; this.cv = this.b.querySelector('canvas'); this.c = this.cv.getContext('2d');
+    this.b.className = a350 ? 'a350' : id; this.b.innerHTML = `<div class="hm"><b>${a350 ? 'FMS' : 'MCDU'}</b><span></span><button data-x="1">Fermer</button></div><div class="ec">${ls('L')}<canvas aria-label="Écran du calculateur de vol"></canvas>${ls('R')}</div><div class="cl"><div class="pg">${PAGES[id].map(([k, t]) => btn(k, t)).join('')}</div><div class="tx">${cl}</div></div>`; this.cv = this.b.querySelector('canvas'); this.c = this.cv.getContext('2d');
     this.cv.addEventListener('pointerdown', e => { const r = this.cv.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * NL, n = Math.ceil((y - 1) / 2); if (n >= 1 && n <= 6) this.touche(((e.clientX - r.left) / r.width < .5 ? 'L' : 'R') + n); }); // toucher une ligne équivaut à sa touche
   }
   taille() { if (this.b.hidden) return; const d = Math.min(devicePixelRatio || 1, 3), r = this.cv.getBoundingClientRect(); this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); }
-  dessine() { if (!this.b.hidden && this.f.ok) ecranFms(this.c, this.cv.width, this.cv.height, this.f, this.pour === 'a350'); }
+  dessine() { if (!this.b.hidden && this.f.ok) ecranFms(this.c, this.cv.width, this.cv.height, this.f, /^a3[58]0$/.test(this.pour)); }
   tick() { if (this.b.hidden) return; const a = this.a; if (a.phase !== 'fly' || !this.f.ok || a.rep.on) return this.ferme(); if (this.pour !== this.f.id) this.monte(this.f.id), this.taille(); if (this.n++ % 12 === 0) this.dessine(); }
 }
 export { existe };
