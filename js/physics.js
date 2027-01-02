@@ -1,5 +1,6 @@
 // Modèle de vol à 6 degrés de liberté.
 // Repère monde : x est, y haut, z sud. Repère avion : x droite, y haut, z arrière.
+import { rotor, neuf, enVol } from './rotor.js';
 import { Quaternion, Vector3 } from '../vendor/three.module.min.js';
 import { RAD, DEG, KT, FT, G, clamp, lerp, smooth, scaleAt, atmosphere, casFrom, tasFromCas, wrap360 } from './geo.js';
 import { regime } from './systemes.js';
@@ -58,6 +59,7 @@ export class Flight {
     const slope = -(n.x * fwd[0] + n.z * fwd[1]) / n.y;
     this.setAttitude(hdg, Math.atan(slope) * DEG + (this.s.groundPitch || 0), 0);
     this.pos.y = this.world.height(mx, my) - main - 0.06;
+    if (this.s.helico) { this.rt = neuf(this.s); this.rt.O = this.eng[0].on ? this.s.helico.rpm * Math.PI / 30 : 0; this.rt.th = this.rt.i[0] = this.s.helico.pas[0]; }
     this.settle = 1.5; this.derive();
   }
 
@@ -67,6 +69,7 @@ export class Flight {
     this.slats = !!this.s.slat1 && flap === 1 && casKt > this.s.slat1.ret; this.flapF = this.slats ? 0 : 1;
     this.park = false; this.iq = this.ip = 0;
     const atm = atmosphere(alt, this.world.dT, this.world.qnh), tas = tasFromCas(casKt * KT, atm);
+    if (this.s.helico) { this.rt = enVol(this.s, atm, tas); this.in.thr = .5; this.eng.forEach(e => e.n = .6); this.setAttitude(hdg, -2, 0); this.world.windAt(alt, _w); this.vel.set(Math.sin(hdg * RAD) * tas * Math.cos(gamma * RAD), tas * Math.sin(gamma * RAD), -Math.cos(hdg * RAD) * tas * Math.cos(gamma * RAD)).add(_w); this.settle = 0; this.hold = this.gamHold = this.bankHold = null; this.derive(); Object.assign(this.d, { tas, cas: casKt, mach: tas / atm.a, alpha: 0, atm, dV: 0 }); return; }
     const Q = 0.5 * atm.rho * tas * tas, M = tas / atm.a, s = this.s;
     let lo = -0.1, hi = this.coefs(0, M, 0).as;
     for (let i = 0; i < 40; i++) {
@@ -244,9 +247,10 @@ export class Flight {
     d.as = c.as * DEG; this.stall = tas > 12 && !this.onGround ? smooth(c.as - 0.07, c.as - 0.015, al) : 0;
     this.stalled = c.sg > 0.4 && !this.onGround;
 
+    const inp = this.in, onG = this.wheels > 0;
+    if (s.helico) { const flow = rotor(this, dt, atm, _air, _f, _m, agl); this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt); } else {
     // --- lois de commande
     const dq = this.dq || 0, effE = Math.max(0.02, (Q + dq) * s.S * s.c * s.Cmde / I[1]), effA = Math.max(0.02, Q * s.S * s.b * s.Clda / I[0]);
-    const inp = this.in, onG = this.wheels > 0;
     let e, a, rud = inp.yaw;
     const inE = qc => {
       const eq = qc - qq;
@@ -366,6 +370,7 @@ export class Flight {
     this.dq = sfl; flow *= this.riche || 1; if (this.sys && this.sys.apu > .2) flow += E0(s); this.flow = flow; this.fuel = Math.max(0, this.fuel - flow * dt);
     this.g = _f.y / (this.mass * G);
 
+    }
     // --- poids, puis roues dans le repère monde
     _f.applyQuaternion(this.q); _f.y -= this.mass * G;
     if (this.cable) this.cable(dt, _f, _m, _qi); // treuil ou remorqueur (planeur)
@@ -389,7 +394,7 @@ export class Flight {
       _fw.set(Math.sin(st), 0, -Math.cos(st)).applyQuaternion(this.q); _fw.addScaledVector(_n, -_fw.dot(_n)).normalize();
       _sd.crossVectors(_fw, _n);
       const vf = _v.dot(_fw), vs = _v.dot(_sd);
-      const br = gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1) * (this.hyd ? this.hyd.frein : 1), 0, 1)) : 0;
+      const br = gr.patin ? 1 : gr.brake ? Math.max(this.park ? 1 : 0, clamp(inp.brake * (this.bloc && this.bloc.frein !== undefined ? this.bloc.frein : 1) * (this.hyd ? this.hyd.frein : 1), 0, 1)) : 0;
       const mu = (hard ? 0.75 : 0.45) * (w.mu ?? (w.wet ? 0.65 : 1)), roll = (hard ? 0.016 : 0.055) + br * mu * (s.frein || 0.62);
       const Fx = -N * roll * clamp(vf / 0.25, -1, 1), slip = Math.atan2(vs, Math.abs(vf) + 0.6);
       const Fy = -N * mu * clamp(slip / 0.14, -1, 1);

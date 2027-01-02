@@ -6,7 +6,7 @@ import { PLANES } from '../js/planes.js';
 import { FT, latToY } from '../js/geo.js';
 const monde = { height: () => 0, normal: (x, y, o) => o.set(0, 1, 0), windAt: (h, o) => o.set(0, 0, 0), turb: 0, dT: 0, qnh: 1013.25 }, dt = 1 / 60; let bad = 0;
 const ck = (n, ok, v = '') => { if (!ok) bad++; console.log(`  ${ok ? 'ok ' : 'NON'} ${n} ${v}`); };
-for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(PLANES).filter(k => !PLANES[k].planeur)) { // planeur : tests/planeur.mjs
+for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(PLANES).filter(k => !PLANES[k].planeur && !PLANES[k].helico)) { // planeur : tests/planeur.mjs
   const s = PLANES[id], jet = s.engines[0].type === 'jet' || !!s.ligne || id === 'dhc6' || id === 'cl415'; console.log(s.name);
   const vol = (alt, kt) => { const f = new Flight(s, monde), a = new Autopilot(f), p = new Pannes(() => .3); p.raz(f); f.placeInAir(0, latToY(48), alt * FT, 90, kt || s.vy * 1.3); a.engage(); a.athr = true; a.spd = Math.round(kt || s.vy * 1.3); a.alt = alt; a.hdg = 90; return [f, a, p]; };
   const run = (f, a, p, T, g) => { const M = []; for (let t = 0; t < T && !f.crashed; t += dt) { g && g(t); a.update(dt); f.step(dt); const m = p.pas(f, a, dt); if (m) M.push(m); } return M; };

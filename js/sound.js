@@ -10,7 +10,7 @@ const T = (x, ...p) => { if (x <= p[0]) return p[1]; for (let i = 2; i < p.lengt
 const COMMON = ['roule', 'roulex', 'toucher', 'pneu', 'pluie', 'tirette', 'clic', 'x-idle', 'x-dist', 'x-rumble', 'dr-ext', 'vent'], CALLS = [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5].map(n => 'v-' + n);
 const JET = ['c-idle', 'c-idle2', 'c-spool', 'c-hum', 'c-comb', 'c-comb2', 'c-rev', 'x-idle', 'x-idler', 'x-spool', 'x-low', 'x-rumble', 'x-dist', 'x-rev', 'vent', 'air', 'train', 'volets', 'levier', 'verrou'], GPWS = ['v-sink', 'v-pull', 'v-gear', 'v-flaps', 'v-bank', 'v-plan', 'v-dont', 'v-terrain', 'v-trop', 'v-trafic', 'v-cent', 'v-mini'];
 const BANK = { dr400: ['dr-int', 'dr-ext', 'dr-helice', 'dr-vent', 'dr-decro', 'dr-volets', 'dr-arret', 'dr-lance'], tbm930: ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall', ...GPWS], a320: [...JET, ...CALLS, ...GPWS, 'v-retard', 'stall', 'criquet', 'crc', 'ap-off'], falcon8x: [...JET, ...CALLS, ...GPWS], rafale: JET };
-BANK.a350 = BANK.a380 = BANK.a320; BANK.b737 = BANK.b777 = [...JET, ...CALLS, ...GPWS, 'stall', 'crc']; BANK.dhc6 = BANK.cl415 = ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall']; BANK.atr72 = ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall', 'criquet', 'crc', 'ap-off', ...CALLS, ...GPWS];
+BANK.a350 = BANK.a380 = BANK.a320; BANK.b737 = BANK.b777 = [...JET, ...CALLS, ...GPWS, 'stall', 'crc']; BANK.dhc6 = BANK.cl415 = ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall']; BANK.ec130 = ['he-int', 'he-ext', 'he-fen', 'he-ral', 'he-tur', 'he-lance', 'he-slap', 'dr-vent']; BANK.atr72 = ['pt6', 'pt6-train', 'pt6-volets', 'vent', 'verrou', 'stall', 'criquet', 'crc', 'ap-off', ...CALLS, ...GPWS];
 const SOUFFLANTE = { a320: [18, 65, 1], a350: [22, 45, .9], falcon8x: [24, 110, .5], tbm930: [5, 33.33, 1], dhc6: [3, 36.7, 1], cl415: [4, 20, 1], atr72: [6, 20, 1], b737: [18, 70, .9], b777: [22, 39, 1], a380: [24, 48, .9] }; // aubes de la soufflante ou pales de l'hélice, tours par seconde à 100 %, force du bourdonnement
 const TONE = { a320: 1, a350: .8, falcon8x: 1.17, rafale: 1.1, b737: 1.04, b777: .74, a380: .78 }; // hauteur du son : plus grave pour les grosses soufflantes
 const IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
@@ -110,7 +110,7 @@ export class Sound {
     S(this.horn.g.gain, f.stall > .35 && !s.ligne && !f.onGround ? .09 : 0, .02); const mv = Math.abs(f.flap - f.flapPos) > .02 || f.gearPos > .01 && f.gearPos < .99; S(this.motor.g.gain, mv ? (inn ? .035 : .01) : 0);
   }
   update(f, view, paused, app) {
-    if (!this.a) return; const id = f.s.fam; if (this.id !== id) this.load(id); this.mute = paused; this.gs = f.d.gs; if (!this.ready) return this.synth(f, view, paused);
+    if (!this.a) return; const id = f.s.helico ? 'ec130' : f.s.fam; if (this.id !== id) this.load(id); this.mute = paused; this.gs = f.d.gs; if (!this.ready) return this.synth(f, view, paused);
     const S = this, t = this.a.currentTime, d = f.d, s = f.s, inn = !!INSIDE[view], jet = !!TONE[id], P = this.prev; this.n = (this.n || 0) + 1;
     if (!this.quiet) { this.quiet = true; for (const n of [this.wind, this.jet, this.roll, this.w1, this.w2, this.p1, this.p2, this.horn, this.motor]) n.g.gain.setTargetAtTime(0, t, .2); }
     this.out.gain.setTargetAtTime(this.on && !paused && !f.crashed ? .55 : 0, t, .12);
@@ -139,6 +139,11 @@ export class Sound {
       // bourdonnement de la soufflante, un par moteur : deux régimes presque égaux battent entre eux
       const B = SOUFFLANTE[id]; if (B) E.eng.forEach((e, i) => { const q = e.on && E.fuel > 0 ? 19.5 + e.n ** .8 * 79 : 0; S.loop('scie' + i, B[2] * T(q, 76, 0, 86, .6, 98, 1) / Math.sqrt(E.eng.length) * (inn ? (view === 'aile' ? .2 : .045) : k * nose * .34), q / 100 * (1 + i * .0032) * dop, !inn, 'scie'); });
       S.loop('air', inn ? .07 : 0); if (!inn) this.souffle(f, E, k, dop, view); if (inn) S.loop('vent', clamp((d.cas / 330) ** 1.6, 0, 1.1) * (id === 'rafale' ? .6 : .42), clamp(.75 + d.cas / 900, .7, 1.4)); S.loop('train', gear ? (inn ? .5 : .25 * k) : 0); S.loop('volets', flaps ? (inn ? .16 : .12 * k) : 0);
+    } else if (id === 'ec130') { // rotor, fenestron et turbine suivent leurs tours ; les pales claquent en descente et en virage serré
+      const r = f.rt || { nr: E.eng[0].r, tq: 50, ng: 90, vr: 0 }, e = E.eng[0], n = r.nr, a = clamp((n - .12) / .6, 0, 1), c = clamp(r.tq / 100, 0, 1.1), g = clamp(r.ng / 100, 0, 1.05);
+      S.loop('he-int', inn ? a * (.42 + c * .35) : 0, Math.max(.2, n)); S.loop('he-ext', inn ? 0 : a * k * (.7 + c * .5), Math.max(.2, n) * dop, true); S.loop('he-fen', a * (inn ? .07 : k * .32), Math.max(.2, n) * dop, !inn);
+      S.loop('he-ral', g > .1 ? clamp(1.5 - g * .9, .3, 1) * g * (inn ? .13 : k * .5) : 0, Math.max(.25, g / .68) * dop, !inn); S.loop('he-tur', clamp((g - .66) * 3, 0, 1) * (inn ? .16 : k * .45), .75 + g * .28 * dop, !inn); S.loop('he-lance', e.dem ? (inn ? .35 : .25 * k) : 0);
+      const desc = clamp(-f.d.vs / 5, 0, 1) * clamp((d.cas - 25) / 30, 0, 1) * clamp((115 - d.cas) / 30, 0, 1), vir = clamp(((f.gLoad || 1) - 1.25) * 2, 0, 1); S.loop('he-slap', f.onGround ? 0 : Math.max(desc, vir, (r.vr || 0)) * a * (inn ? .3 : k * .8), Math.max(.2, n) * dop, !inn); if (inn) S.loop('dr-vent', clamp((d.cas / 150) ** 2 * .6, 0, .8), .6 + d.cas * .003); else this.souffle(f, E, k, dop, view);
     } else if (id === 'dr400') {
       const e = E.eng[0], on = e.on && E.fuel > 0 && !s.planeur, rpm = on || !e.dem ? tours(s.engines[0], e, d.tas, on, f.tr) : 260, a = on ? .45 + e.n * .55 : rpm > 100 ? .12 : 0; if (P.on && !on) S.play('dr-arret', .8); P.on = on;
       S.loop('dr-int', inn ? a : 0, rpm / 1828); S.loop('dr-ext', inn ? 0 : a * k * 1.1, rpm / 2097 * dop, true); S.loop('dr-helice', inn ? a * e.n * .14 : a * k * e.n * .8, rpm / 2400 * dop, true); S.loop('dr-vent', clamp((d.cas / 120) ** 2 * (inn ? .45 + Math.min(.4, Math.abs(d.beta) * .035) + Math.min(.25, Math.abs((f.gLoad || 1) - 1) * .5) : .15 * k), 0, .9), .6 + d.cas * .004); S.loop('dr-decro', !s.planeur && f.stall > .35 && !f.onGround && inn ? .5 : 0); S.loop('dr-volets', flaps && inn ? .5 : 0); S.loop('dr-lance', e.dem ? (inn ? .6 : .5 * k) : 0);
@@ -147,9 +152,9 @@ export class Sound {
     }
     // remous sous la cabine : train sorti, aérofreins, volets, puis décrochage
     { const q = inn ? clamp((d.cas / 250) ** 2, 0, 1.6) : 0, r = s.fixedGear ? 0 : .5 * f.gearPos + .65 * (f.spoilPos || 0) + .16 * f.flapPos / Math.max(1, s.flaps.length - 1) + .8 * f.stall; this.roar.g.gain.setTargetAtTime(clamp(q * r, 0, .7), t, .25); this.roar.F.frequency.setTargetAtTime(140 + d.cas * .5, t, .3); }
-    if (id === 'dr400' && inn) this.far.frequency.setTargetAtTime(2500, t, .1);
+    if ((id === 'dr400' || id === 'ec130') && inn) this.far.frequency.setTargetAtTime(2500, t, .1);
 
-    if (s.planeur && app && app.pl) this.bip(app.pl, inn && !paused && !f.onGround && this.on, t); else if (this.vb) this.vb.g.gain.setTargetAtTime(0, t, .05);
+    this.klaxon(s.helico && app && app.hel && inn && !paused && this.on ? app.hel.klaxon() : 0, t); if (s.planeur && app && app.pl) this.bip(app.pl, inn && !paused && !f.onGround && this.on, t); else if (this.vb) this.vb.g.gain.setTargetAtTime(0, t, .05);
     this.trafic(app, inn, id); this.ambiance(app, inn);
 
     // cellule, roues, pluie, commandes
@@ -159,6 +164,9 @@ export class Sound {
     S.loop('accord', this.voice && this.acc && !paused ? .3 : 0);
     if (BANK[id].includes('crc')) S.loop('crc', f.overspeed || app && app.pnu && app.pnu.sonne ? .5 : 0); else if (app && app.pnu && app.pnu.sonne && !paused && t - (this.sn || 0) > 1.3) { this.sn = t; this.play('carillon', .8, 1.25); }
     for (const q in this.loops) if (this.loops[q].seen !== this.n) this.loop(q, 0);
+  }
+  klaxon(v, t) { // alarme de tours du rotor : 310 Hz, continue quand ils sont trop bas, hachée quand ils sont trop hauts
+    if (!v && !this.hk) return; if (!this.hk) { const o = this.a.createOscillator(), g = this.a.createGain(); o.type = 'square'; o.frequency.value = 310; g.gain.value = 0; o.connect(g); g.connect(this.out); o.start(); this.hk = g; } this.hk.gain.setTargetAtTime(v === 1 || v === 2 && t % .5 < .25 ? .1 : 0, t, .01);
   }
   souffle(f, E, k, dop, view) { // air sur la cellule, dehors : fort train et volets sortis, et tout près de la carlingue
     const s = f.s, q = Math.min(1.4, (E.gs || 0) / 85), v = s.fixedGear ? .3 : .16 + .5 * f.gearPos + .3 * f.flapPos / Math.max(1, s.flaps.length - 1) + .3 * (f.spoilPos || 0); this.loop('ventx', q ** 2.6 * (SOL[view] ? v * k * .7 : .1 + v * .18), clamp(.55 + q * .25, .5, 1.3) * dop, true, 'vent');

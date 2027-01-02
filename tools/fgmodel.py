@@ -32,6 +32,24 @@ def locate(path, here):
         if cur and os.path.exists(cur): return cur
     return None
 
+def sgi(path): # anciennes images .rgb de Silicon Graphics, avec ou sans compression, que PIL ne lit pas toutes
+    b = open(path, 'rb').read(); magic, rle, bpc, dim, w, h, c = np.frombuffer(b[:12], '>u2,u1,u1,>u2,>u2,>u2,>u2')[0]
+    if magic != 474 or bpc != 1: raise ValueError('pas une image SGI')
+    c = int(c) if dim > 2 else 1; w, h = int(w), int(h); o = np.zeros((c, h, w), np.uint8)
+    if not rle: o[:] = np.frombuffer(b[512:512 + c * h * w], np.uint8).reshape(c, h, w)
+    else:
+        deb = np.frombuffer(b[512:512 + 4 * h * c], '>u4').reshape(c, h)
+        for z in range(c):
+            for y in range(h):
+                i, x = int(deb[z, y]), 0
+                while x < w:
+                    k = b[i]; i += 1; n = k & 127
+                    if not n: break
+                    if k & 128: o[z, y, x:x + n] = np.frombuffer(b[i:i + min(n, w - x)], np.uint8); i += n
+                    else: o[z, y, x:x + n] = b[i]; i += 1
+                    x += n
+    return Image.fromarray(o[:, ::-1].transpose(1, 2, 0).squeeze(), {1: 'L', 2: 'LA', 3: 'RGB', 4: 'RGBA'}[c])
+
 def load_xml(path):
     e = ET.fromstring(re.sub(rb'^[^<]*', b'', open(path, 'rb').read()))
     here = os.path.dirname(path)
@@ -297,6 +315,7 @@ def model(path, chain, over={}):
             tp = None
             if tex:
                 tp = locate(tex, os.path.dirname(ac)) or locate(tex, here) or locate(os.path.basename(tex), os.path.dirname(ac))
+                if not tp and tex.endswith('.rgb'): tp = locate(tex[:-4] + '.png', os.path.dirname(ac)) # converti par l'auteur sans corriger le modèle
                 if not tp: miss.add(tex)
             for (mt, two), (P, N, U) in tris(ob).items(): parts.append(dict(name=ob['name'], src=os.path.relpath(ac, root), tex=tp, mat=mats[mt] if mt < len(mats) else [1]*3+[0]*3+[0]*3+[0, 0], two=two, ch=ch, P=np.array(P), N=np.array(N), U=np.array(U)))
     for n in e.findall('text'): # afficheurs à segments : position, sens de lecture, vertical, taille, alignement
@@ -402,7 +421,10 @@ for g in groups.values():
     J.append(d)
 T = {}
 for p, n in texs.items():
-    im = Image.open(cfg.get('replace', {}).get(n, p)); im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
+    p = cfg.get('replace', {}).get(n, p)
+    try: im = sgi(p) if re.search(r'\.(rgba?|sgi)$', p) else Image.open(p)
+    except Exception: im = Image.new('RGB', (4, 4), (160, 160, 160)); print('image illisible, gris à la place :', p) # anciens .rgb
+    im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
     a = 0
     if im.mode == 'RGBA':
         h = np.array(im)[..., 3]; a = 0 if h.min() > 250 else 1 if ((h > 12) & (h < 243)).mean() < .04 else 2

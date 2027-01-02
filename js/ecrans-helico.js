@@ -1,0 +1,45 @@
+// Écrans de l'EC130 : VEMD (premier indicateur de limite, paramètres de la turbine et du véhicule), radio, transpondeur, et planche hors de la cabine
+import { F, T, Ln, Bx, Pg, horizon, dial, needle, ticks, nums, arcC, rng, gpsMap, horsBord, p3 } from './instruments.js';
+import { clamp, lerp } from './geo.js';
+const WH = '#f2f5f6', G = '#35d06a', YL = '#f4c430', RD = '#ff4a36', CY = '#55d5f0', GR = '#8ea0aa', AR = '"Helvetica Neue", Arial, sans-serif', nb = (v, n = 0) => v.toFixed(n).replace('.', ',');
+const pts = (v, L) => { if (v <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (v <= L[i][0]) return lerp(L[i - 1][1], L[i][1], (v - L[i - 1][0]) / (L[i][0] - L[i - 1][0])); return L[L.length - 1][1]; };
+// FLI : la valeur la plus proche de sa limite commande l'aiguille. 9,6 au maximum continu, 10 au décollage, 10,4 en transitoire
+export function fli(f) {
+  const r = f.rt || { tq: 0, ng: 0, t4: 15 }, a = [pts(r.tq, [[0, 0], [92.7, 9.6], [100, 10], [104, 10.4], [115, 11.5]]), pts(r.ng, [[0, 0], [67, 2.5], [97.1, 9.6], [101.1, 10], [103, 10.4], [108, 11.5]]), pts(r.t4, [[0, 0], [480, 2], [849, 9.6], [915, 10], [945, 10.4], [1000, 11.5]])], k = a.indexOf(Math.max(...a)); return { v: a[k], k, tq: r.tq, ng: r.ng, t4: r.t4 };
+}
+const temp = f => (f.d.atm ? f.d.atm.T : 288) - 273.15, cadre = (c, w, h) => { c.fillStyle = '#020304'; c.fillRect(0, 0, w, h); const k = w / 400; c.save(); c.scale(k, k); return h / k; };
+export function vemdHaut(c, w, h, S) { // page moteur : au démarrage trois colonnes, puis le FLI
+  const f = S.f, H = cadre(c, w, h), L = fli(f), e = f.eng[0], y = f.sys; if (y && !y.niv) return c.restore();
+  const lance = L.ng < 60 && (f.onGround || !e.on), F_ = f.fuel, q = clamp(F_ / f.s.fuel, 0, 1); F(c, 15, 600, AR); // carburant à gauche
+  T(c, 'FUEL', 34, 14, CY); Bx(c, 20, 26, 24, H - 76, null, WH, 2); { const z = (H - 80) * q; Bx(c, 22, 28 + H - 80 - z, 20, z, F_ < 48 ? RD : '#2f7fd6'); } F(c, 22, 700, AR); T(c, nb(F_), 32, H - 34, F_ < 48 ? RD : WH); F(c, 12, 600, AR); T(c, 'kg', 32, H - 14, GR);
+  if (lance) {
+    F(c, 15, 700, AR); [['TRQ', L.tq, 110, 100, '%', 0], ['T4', L.t4, 1000, 865, '°C', 0], ['NG', L.ng, 110, 101, '%', 1]].forEach(([n, v, m, l, u, d], i) => { const x = 130 + i * 100, Y = H * .45, a = z => -130 + clamp(z / m, 0, 1) * 260; arcC(c, x, Y, 42, a(0), a(l * .97), G, 5); arcC(c, x, Y, 42, a(l * .97), a(l), YL, 5); arcC(c, x, Y, 42, a(l), a(m), RD, 5); needle(c, x, Y, a(v), 38, 3, WH, .05); F(c, 15, 700, AR); T(c, n, x, 18, CY); F(c, 22, 700, AR); T(c, nb(v, d), x, Y + 46, v > l ? RD : WH); F(c, 12, 600, AR); T(c, u, x, Y + 64, GR); });
+    F(c, 15, 700, AR); T(c, e.dem ? 'DÉMARRAGE' : 'ENGINE STOP', 230, H - 20, e.dem ? YL : GR);
+  } else {
+    const x = 176, Y = H * .56, R = 92, a = z => -135 + clamp(z, 0, 11.5) * 20.5; arcC(c, x, Y, R, a(0), a(9.6), WH, 3); arcC(c, x, Y, R, a(9.6), a(10), YL, 9); arcC(c, x, Y, R, a(10), a(10.4), RD, 9); arcC(c, x, Y, R, a(10.4), a(11.5), RD, 3); ticks(c, x, Y, R, a, rng(0, 11, 1), 11, WH, 2.5); F(c, 17, 700, AR); nums(c, x, Y, R - 24, a, rng(0, 11, 1)); needle(c, x, Y, a(L.v), R - 4, 5, L.v > 10 ? RD : L.v > 9.6 ? YL : G, .08); F(c, 15, 700, AR); T(c, 'FLI', x, Y + 30, CY); F(c, 27, 700, AR); T(c, nb(L.v, 1), x, Y + 54, L.v > 10 ? RD : L.v > 9.6 ? YL : WH);
+    [['TRQ', nb(L.tq), '%', L.tq > 100, L.tq > 92.7], ['T4', nb(L.t4), '°C', L.t4 > 915, L.t4 > 849], ['NG', nb(L.ng, 1), '%', L.ng > 101.1, L.ng > 97.1]].forEach(([n, v, u, r, j], i) => { const Y = 34 + i * 62; F(c, 15, 700, AR); T(c, n, 292, Y, i === L.k ? WH : CY, 'left'); if (i === L.k) Ln(c, [290, Y + 10, 322, Y + 10], WH, 2); F(c, 27, 700, AR); T(c, v, 372, Y + 24, r ? RD : j ? YL : WH, 'right'); F(c, 12, 600, AR); T(c, u, 376, Y + 26, GR, 'left'); });
+    F(c, 15, 600, AR); T(c, 'OAT ' + nb(temp(f)) + ' °C', 292, H - 24, WH, 'left'); F(c, 15, 700, AR); if (L.v > 10) T(c, 'LIMIT', x, 14, RD); else if (f.ral) T(c, 'IDLE', x, 14, YL);
+  } c.restore();
+}
+vemdHaut.ms = 80;
+export function vemdBas(c, w, h, S) { // page véhicule : carburant, huile, électricité, puis rotor
+  const f = S.f, H = cadre(c, w, h), e = f.eng[0], y = f.sys, on = e.on; if (y && !y.niv) return c.restore(); const ff = (f.flow || 0) * 3600, L = [['FUEL FLOW', nb(ff), 'kg/h'], ['ENDURANCE', ff > 20 ? `${Math.floor(f.fuel / ff)}:${String(Math.floor(f.fuel / ff * 60 % 60)).padStart(2, '0')}` : '--:--', ''], ['ENG OIL', on ? nb(Math.min(88, 40 + f.time * .2)) : nb(Math.max(15, temp(f))), '°C'], ['OIL PRESS', nb(e.r > .05 ? 3.6 * Math.min(1, e.r * 1.2) : 0, 1), 'bar'], ['BUS', nb(y ? y.v || 0 : 28, 1), 'V'], ['GENE', y && y.alt ? '62' : '0', 'A']];
+  F(c, 14, 700, AR); T(c, 'VEHICLE', 200, 14, CY); Ln(c, [12, 26, 388, 26], GR, 1); L.forEach(([n, v, u], i) => { const x = i % 2 ? 208 : 16, Y = 52 + (i >> 1) * 56; F(c, 14, 600, AR); T(c, n, x, Y, CY, 'left'); F(c, 26, 700, AR); T(c, v, x + 118, Y + 23, WH, 'right'); F(c, 14, 600, AR); T(c, u, x + 126, Y + 25, GR, 'left'); });
+  const r = f.rt; F(c, 15, 700, AR); if (r) { Ln(c, [12, H - 58, 388, H - 58], GR, 1); const m = f.mass, dh = clamp(Math.round(m), 0, 9999); T(c, 'MASSE', 16, H - 34, CY, 'left'); T(c, dh + ' kg', 180, H - 34, m > 2427 ? RD : WH, 'right'); T(c, 'VNE', 208, H - 34, CY, 'left'); T(c, nb(vne(f)) + ' kt', 372, H - 34, f.d.cas > vne(f) ? RD : WH, 'right'); } c.restore();
+}
+vemdBas.ms = 300;
+export const vne = f => Math.max(30, (f.eng[0].on ? 155 : 125) - 3 * Math.max(0, f.d.alt / .3048) / 1000);
+const lcd = (c, w, h, L, col) => { c.fillStyle = '#120404'; c.fillRect(0, 0, w, h); F(c, h * .74, 700); for (const [t, x] of L) T(c, t, w * x, h * .54, col); };
+export const radio155 = Object.assign((c, w, h, S) => { const R = S.radio, n = k => R && R.r[k].b ? (R.r[k].b.f / 1000).toFixed(2) : '113.60'; if (S.f.sys && !S.f.sys.niv) { c.fillStyle = '#120404'; return c.fillRect(0, 0, w, h); } lcd(c, w, h, [[((S.com || 121500) / 1000).toFixed(2), .125], [((S.comStby || 121500) / 1000).toFixed(2), .375], [n(0), .625], [n(1), .875]], '#ff5a30'); }, { ms: 500 });
+export const transpondeur = Object.assign((c, w, h, S) => { c.fillStyle = '#0a0d0c'; c.fillRect(0, 0, w, h); if (S.f.sys && !S.f.sys.niv) return; F(c, h * .62, 700); T(c, String(S.sqk || '7000').padStart(4, '0'), w * .36, h * .52, '#ffb347'); F(c, h * .3, 700, AR); T(c, 'ALT', w * .8, h * .3, '#ffb347'); T(c, 'FL' + String(Math.max(0, Math.round(S.alt / 100))).padStart(3, '0'), w * .8, h * .7, '#ffb347'); }, { ms: 500 });
+export const gps430 = Object.assign((c, w, h, S) => { if (S.f.sys && !S.f.sys.niv) { c.fillStyle = '#020306'; c.fillRect(0, 0, w, h); } else gpsMap(c, w, h, S); }, { ms: 400 });
+function planche(c, w, h, S) { // mêmes instruments que sur la planche, lisibles de loin
+  const f = S.f, r = f.rt || { nr: 1, tq: 0 }, el = !f.sys || f.sys.niv > 0; c.fillStyle = '#3b4850'; c.fillRect(0, 0, w, h); const R = 90;
+  { const x = 108, y = 112, a = v => v < 20 ? v * .8 : 16 + (v - 20) * 2.02; dial(c, x, y, R); arcC(c, x, y, R * .97, a(20), a(vne(f)), G, 7); arcC(c, x, y, R * .97, a(vne(f)), a(vne(f)) + 3, RD, 12); ticks(c, x, y, R * .96, a, rng(20, 160, 10), 10, WH, 2); F(c, 18, 700, AR); nums(c, x, y, R * .68, a, rng(20, 160, 20)); F(c, 12, 600, AR); T(c, 'KNOTS', x, y + 24, GR); needle(c, x, y, a(S.cas), R * .86, 5); }
+  { const x = 312, y = 112; c.save(); c.beginPath(); c.arc(x, y, R * 1.06, 0, 7); c.clip(); horizon(c, x, y, R * 2.2, R * 2.2, 2.7, S, { arc: 84 }); c.restore(); c.strokeStyle = '#26292d'; c.lineWidth = 7; c.beginPath(); c.arc(x, y, R * 1.06, 0, 7); c.stroke(); }
+  { const x = 516, y = 112, m = S.alt, a = z => z * .36; dial(c, x, y, R); ticks(c, x, y, R * .96, a, rng(0, 980, 20), 7, WH, 1.5); ticks(c, x, y, R * .96, a, rng(0, 900, 100), 13, WH, 3); F(c, 20, 700, AR); nums(c, x, y, R * .68, a, rng(0, 900, 100), v => v / 100); F(c, 13, 700, AR); T(c, String(Math.round(S.qnh)), x + 34, y + 1, CY); needle(c, x, y, a(m % 10000 / 10), R * .5, 6); needle(c, x, y, a(m % 1000), R * .88, 4); }
+  { const x = 108, y = 314, a = v => clamp((v - 170) * .93 - 130, -140, 150); dial(c, x, y, R); arcC(c, x, y, R * .97, a(320), a(375), YL, 7); arcC(c, x, y, R * .97, a(375), a(405), G, 7); arcC(c, x, y, R * .97, a(405), a(430), YL, 7); for (const v of [320, 430]) { arcC(c, x, y, R * .94, a(v) - 1.5, a(v) + 1.5, RD, 14); } ticks(c, x, y, R * .96, a, rng(200, 450, 10), 7, WH, 1.5); F(c, 17, 700, AR); nums(c, x, y, R * .66, a, rng(200, 450, 50)); const n = r.nr * 386; F(c, 24, 700); T(c, nb(n), x, y + 48, n < 360 || n > 410 ? RD : G); F(c, 12, 600, AR); T(c, 'NR', x, y + 68, GR); needle(c, x, y, a(n), R * .84, 5); }
+  { c.save(); c.translate(216, 222); c.beginPath(); c.roundRect(0, 0, 250, 186, 8); c.clip(); vemdHaut(c, 250, 186, S); c.restore(); }
+  { const x = 560, y = 314, a = z => clamp(z, -2000, 2000) * .08 - 90; dial(c, x, y, 76); ticks(c, x, y, 73, a, rng(-2000, 2000, 250), 7); ticks(c, x, y, 73, a, rng(-2000, 2000, 500), 12, WH, 3); F(c, 16, 700, AR); nums(c, x, y, 50, a, [-2000, -1000, 0, 1000], v => Math.abs(v / 100)); needle(c, x, y, a(S.vs), 62, 4); }
+}
+horsBord('ec130', [[0, 645, planche, 420]]);

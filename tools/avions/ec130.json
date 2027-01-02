@@ -1,0 +1,54 @@
+{
+ "alias": {
+  "Aircraft/ec130": "ec130"
+ },
+ "skip": [
+  "Effects/",
+  "[Ll]ight/",
+  "Wake",
+  "Luggage",
+  "Floats",
+  "People",
+  "mgpu",
+  "SearchLight",
+  "VEMD/(initphase|enginestart|FLI|vehicle|flightreport)",
+  "Generic/marker"
+ ],
+ "skipobj": [
+  "[Ss]hadow",
+  "^(Comm|Nav)[A-Z]?\\d\\.\\d"
+ ],
+ "replace": {
+  "default": "/tmp/ec/livree.png"
+ },
+ "tex": {
+  "default": 2048
+ },
+ "inside": "Instruments/",
+ "maxtex": 1024,
+ "knob": 1,
+ "heirs": 1,
+ "gz": 1,
+ "groupes": 1,
+ "const": {
+  "sim/model/variant": 1,
+  "/sim/model/variant": 1,
+  "sim/model/ec130/antenna_left": 0,
+  "sim/model/ec130/copilot_controls": 1,
+  "sim/model/ec130/cockpit-windscreen-option": 0,
+  "sim/model/ec130/interior_passengers": 5,
+  "systems/electrical/volts": 28,
+  "/systems/electrical/volts": 28
+ },
+ "live": [
+  "rotors/main/(rpm|yaw-deg|roll-deg|blade)",
+  "rotors/tail/(rpm|blade)",
+  "controls/(flight|engines|rotor|electric|switches|fuel|lighting/(nav|beacon|taxi|landing))",
+  "engines/engine",
+  "instrumentation/",
+  "consumables",
+  "torque-pct",
+  "doors/front[lr]"
+ ],
+ "note": "Après conversion : l'aiguille des minutes (MinuteHand) lit la propriété clock/minute-deg."
+}
