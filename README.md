@@ -24,7 +24,7 @@ Quand `actif` vaut `true` dans `js/acces-config.js`, le simulateur ne se charge 
 ## Développer
 Aucune compilation : servir le dossier (`python3 -m http.server 8080`), puis ouvrir `http://localhost:8080`.
 Essais en vol automatiques : `node tests/flight.mjs [avion]`.
-Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports. `tools/balisage.py --ecrit` le corrige ensuite (seuils décalés, altitudes, largeurs) avec les fiches AD 2 du SIA et écrit `data/balisage.json` : longueur et catégorie de la ligne d'approche, feux à éclats, pente et place du PAPI, feux d'axe, de zone de toucher et de bord, bout par bout, pour 129 terrains (cycle du 24 décembre 2026). Les autres terrains gardent un balisage supposé d'après la longueur. Simplifié : feux à éclats fixes, place du PAPI déduite de la hauteur d'œil publiée.
+Pistes : `tools/airports.py` recrée `data/airports.json` depuis OurAirports. `tools/balisage.py --ecrit` le corrige ensuite (seuils décalés, altitudes, largeurs) avec les fiches AD 2 du SIA et écrit `data/balisage.json` : longueur et catégorie de la ligne d'approche, feux à éclats, pente et place du PAPI, feux d'axe, de zone de toucher et de bord, bout par bout, pour 129 terrains (cycle du 24 décembre 2026). Les autres terrains gardent un balisage supposé d'après la longueur. Simplifié : place du PAPI déduite de la hauteur d'œil publiée.
 Navigation : `tools/nav.py` crée `data/nav.json`. Sources, licences et limites dans `docs/NAVIGATION.md`.
 
 ## Modèles 3D et licences

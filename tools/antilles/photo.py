@@ -5,7 +5,7 @@ photo.py DOSSIER_DES_MOSAIQUES ILE…   puis index.py"""
 import sys, os, json, math, io, urllib.request, concurrent.futures as cf
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
+from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom, binary_dilation, binary_opening
 from iles import B
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'antilles'); os.makedirs(D + '/photo', exist_ok=True)
 C = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'courbe.json')))
@@ -24,12 +24,23 @@ def lit_relief(z, x, y):
     f = f'{D}/relief/{z}-{x}-{y}.png'
     if not os.path.exists(f): return np.full((256, 256), -5, np.float32)
     p = np.asarray(Image.open(f).convert('RGB')).astype(np.float32); return p[..., 0] * 256 + p[..., 1] + p[..., 2] / 256 - 32768
+def nuages(S, R): # nuages restés sur les crêtes : blancs, au-dessus de 250 m ; remplacés par la forêt voisine, bords fondus
+    m = binary_opening((S[2] > 620) & (S[2] > S[0] * .72) & (S[1] > 900) & (R > 250), iterations=2); m |= (S[1] < 30) & (R > 250); m = binary_dilation(m, iterations=9); q = 0
+    if not m.any(): return S, 0
+    F = S.astype(np.float32).copy(); reste = m.copy(); M = gaussian_filter(m.astype(np.float32), 2.5)
+    for d in (60, 110, 170, 240, 330, 450, 600):
+        for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1)):
+            sh = (a * d, b * d); o = reste & ~np.roll(m, sh, (0, 1)) & (np.roll(R, sh, (0, 1)) > 200)
+            if o.any(): F[:, o] = np.stack([np.roll(S[c], sh, (0, 1))[o] for c in range(3)]); reste &= ~o
+        if not reste.any(): break
+    k = np.maximum(M, m * .999); return S * (1 - k) + F * k, int(m.sum())
 def ile(src, k):
     b = B[k]; n = 2 ** 14; x0, x1 = int(X(b[0]) * n), int(X(b[2]) * n) + 1; y0, y1 = int(Y(b[3]) * n), int(Y(b[1]) * n) + 1
     S = np.load(f'{src}/{k}.npy'); H, W = S.shape[1:]; assert (H, W) == ((y1 - y0) * 256, (x1 - x0) * 256)
     # terre d'après le relief préparé (niveau 13 : un point pour deux)
     a0, b0 = x0 // 2, y0 // 2; R = np.concatenate([np.concatenate([lit_relief(13, x, y) for x in range(a0, (x1 - 1) // 2 + 1)], 1) for y in range(b0, (y1 - 1) // 2 + 1)], 0)
     T = (R > .3).repeat(2, 0).repeat(2, 1)[(y0 - 2 * b0) * 256:, (x0 - 2 * a0) * 256:][:H, :W]
+    Z = R.repeat(2, 0).repeat(2, 1)[(y0 - 2 * b0) * 256:, (x0 - 2 * a0) * 256:][:H, :W]; S, nb = nuages(S, Z); print(k, 'nuages retirés :', nb, 'points')
     px = 40075016.7 / n / 256 * math.cos(math.radians((b[1] + b[3]) / 2)); d = distance_transform_edt(~T) * px
     O = np.stack([np.interp(S[c], np.r_[0, C[c][0], C[c][0][-1] * 1.8], np.r_[max(0, C[c][1][0] - 8), C[c][1], 250]) for c in range(3)], 2).astype(np.float32)
     # eau : lissée (vagues et reflets de la mosaïque), puis blanche au large, où le simulateur dessine sa propre mer ; le blanc pur veut dire « pas de photo »
