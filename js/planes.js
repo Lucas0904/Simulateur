@@ -126,6 +126,16 @@ export const PLANES = {
     hull: [[-32, 2.5, 9, 'w'], [32, 2.5, 9, 'w'], [0, -0.3, 27, 't'], [0, -2.4, -26], [-10.5, -4.1, -6, 'w'], [10.5, -4.1, -6, 'w'], [0, -2.8, 2]],
     vr: 140, v2: 147, vref: 138, vy: 270, cruise: 290, mCruise: 0.85, vmo: 340, mmo: 0.89, vs0: 112, vs1: 160, ceil: 43100, toFlap: 1, cruiseAlt: 39000, glass: 'a350', ils: true, autoland: true, autobrake: true, callouts: true,
   },
+  b777: {
+    ...base, ...liner, id: 'b777', name: 'Boeing 777-300ER', short: '777-300ER', cat: 'Avion de ligne long-courrier', from: 'Le plus gros biréacteur en service, avec les moteurs les plus puissants de son époque : deux GE90-115B de 513 kN. Commandes de vol électriques, mais avec un vrai manche.',
+    empty: 167829, payload: 38000, fuel: 145538, fuel0: 0.22, Imass: 245000, I: inertia(245000, 64.8, 73.86),
+    S: 436.8, b: 64.8, c: 7.9, L: 73.86, CL0: 0.24, CLa: 5.4, CLmax: 1.42, CD0: 0.0165, k: 0.0395, Cm0: 0.05, Mcr: 0.835, gearCD: 0.021, gearT: [20, 14], vlo: [270, 270], vle: 270, spoilCD: 0.045, clb: 0.72, Cmq: -60, flapT: 11, servo: 2.2,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 330 }, { n: '1', CL: 0.06, CLm: 0.42, CD: 0.006, Cm: -0.01, v: 265 }, { n: '5', CL: 0.2, CLm: 0.6, CD: 0.011, Cm: -0.03, v: 245 }, { n: '15', CL: 0.4, CLm: 0.73, CD: 0.019, Cm: -0.05, v: 230 }, { n: '20', CL: 0.5, CLm: 0.8, CD: 0.025, Cm: -0.06, v: 225 }, { n: '25', CL: 0.65, CLm: 0.87, CD: 0.035, Cm: -0.08, v: 200 }, { n: '30', CL: 0.76, CLm: 0.93, CD: 0.046, Cm: -0.09, v: 180 }],
+    engines: [-9.75, 9.75].map(x => ({ type: 'jet', T: 513000, spool: 1.5, idle: 0.04, lapse: 0.86, kM: 0.95, kM2: 0.46, sfc: 0.0139, drag: 0.35, p: [x, -2.3, -5.5] })), cgY: -0.6,
+    fbw: { gMax: 2.5, gMin: -1, aMax: 14, pMax: 15, bankMax: 66, flare: true }, gear: gearSet(0, -5.05, -28.5, 5.62, -5.1, 2.2, 4, 3.6, 70), maxSink: 4.3, gBreak: 4.5,
+    hull: [[-32.4, 1.2, 8, 'w'], [32.4, 1.2, 8, 'w'], [0, -0.3, 33, 't'], [0, -2.5, -30], [-9.75, -4.15, -5, 'w'], [9.75, -4.15, -5, 'w'], [0, -2.7, 2]],
+    vr: 145, v2: 152, vref: 147, vy: 260, cruise: 300, mCruise: 0.84, vmo: 330, mmo: 0.89, vs0: 119, vs1: 160, ceil: 43100, toFlap: 2, cruiseAlt: 35000, glass: 'boeing', ils: true, autoland: true, autobrake: true, callouts: true, ligne: true, piste: 2400,
+  },
   a380: {
     ...base, ...liner, id: 'a380', name: 'Airbus A380-800', short: 'A380', cat: 'Avion de ligne long-courrier', from: 'Le plus gros avion de ligne du monde, à deux ponts, assemblé à Toulouse. Quatre Trent 970 de 334 kN et vingt-deux roues.',
     empty: 277000, payload: 45000, fuel: 259471, fuel0: 0.22, Imass: 386000, I: inertia(386000, 79.75, 72.72),
