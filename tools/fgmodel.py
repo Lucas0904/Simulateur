@@ -402,7 +402,9 @@ for g in groups.values():
     J.append(d)
 T = {}
 for p, n in texs.items():
-    im = Image.open(cfg.get('replace', {}).get(n, p)); im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
+    try: im = Image.open(cfg.get('replace', {}).get(n, p))
+    except Exception: im = Image.new('RGB', (4, 4), (160, 160, 160)); print('image illisible, gris à la place :', p) # anciens .rgb
+    im = im.convert('RGBA' if 'A' in im.getbands() or im.mode == 'P' and 'transparency' in im.info else 'RGB'); mx = cfg.get('tex', {}).get(n, cfg.get('maxtex', 1024)); k = min(1, mx / max(im.size)); size = [max(4, round(s * k)) for s in im.size]
     a = 0
     if im.mode == 'RGBA':
         h = np.array(im)[..., 3]; a = 0 if h.min() > 250 else 1 if ((h > 12) & (h < 243)).mean() < .04 else 2
