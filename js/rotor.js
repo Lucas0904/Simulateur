@@ -2,7 +2,7 @@
 // Repère de l'avion : x à droite, y en haut, z vers l'arrière. Angles en radians. Essai : tests/helico.mjs
 import { RAD, DEG, KT, G, clamp, lerp, smooth, wrap180 } from './geo.js';
 
-export const neuf = s => ({ O: 0, vi: 0, a: 0, b: 0, th: 0, ca: 0, cb: 0, tt: 0, P: 0, Pe: 0, tq: 0, ng: 0, t4: 15, vr: 0, T: 0, psi: 0, i: [0, 0, 0, 0], pt: 0, vh: null, cap: null, nr: 1, H: s.helico });
+export const neuf = s => ({ O: 0, vi: 0, a: 0, b: 0, th: 0, ca: 0, cb: 0, tt: 0, P: 0, Pe: 0, tq: 0, ng: 0, t4: 15, vr: 0, T: 0, psi: 0, i: [0, 0, 0, 0], pt: 0, vh: null, cap: null, nr: 1 });
 export function enVol(s, atm, tas) { const r = neuf(s), H = s.helico; r.O = H.rpm * Math.PI / 30; r.th = r.i[0] = .15; r.vi = tas > 20 ? 3 : 10; r.Pe = 3e5; r.tt = r.Pe / r.O / H.queue; r.ng = 92; r.t4 = 700; r.vh = tas > 9 ? tas : 0; return r; }
 
 // Vitesse induite moyenne (m/s) : vol d'avancement par Glauert, montée et descente verticales par les essais (Leishman)
@@ -61,12 +61,12 @@ function commandes(f, r, dt, p, q, y, u, v, onG, O0) {
   // --- pas collectif
   let th = brut;
   if (f.assist) {
-    if (r.O < O0 * .9 && av || onG && L < .53) { th = H.pas[0]; I[0] = onG ? H.pas[0] + .028 : r.th; }
+    if (r.O < O0 * .9 && av || onG && L < .56) { th = H.pas[0]; I[0] = onG ? H.pas[0] + .028 : r.th; }
     else if (!av && !onG && ra > 11) { th = clamp(r.th + ((r.O / O0 - 1.035) * .55 + (r.dO || 0) * .5) * dt * 3, H.pas[0], H.pas[1] * .8); I[0] = r.th; } // turbine arrêtée : baisser le pas garde les tours
     else {
-      const z = L - .5, w = Math.abs(z) < .035 ? 0 : (Math.abs(z) - .035) / .465 * Math.sign(z); let vc = w > 0 ? w * 8.5 : w * 7.5; if (!av) vc = -Math.max(.5, ra * .33); if (vc < 0) vc = Math.max(vc, -(.55 + ra * .32)); // près du sol, la descente ralentit toute seule
+      const z = L - .5, w = Math.abs(z) < .055 ? 0 : (Math.abs(z) - .055) / .445 * Math.sign(z); let vc = w > 0 ? w * 8.5 : w * 7.5; if (!av) vc = -Math.max(.5, ra * .33); if (vc < 0) vc = Math.max(vc, -(.55 + ra * .32)); // près du sol, la descente ralentit toute seule
       if (vc < -2.2 && Math.hypot(vf, vl) < 9) vc = -2.2; /* évite l'anneau tourbillonnaire */ if (w === 0 && !onG && av) { r.alt = r.alt ?? f.pos.y; vc = clamp((r.alt - f.pos.y) * .7, -1.5, 1.5); } else r.alt = null;
-      const er = vc - vz, bas = av && r.nr < .985, lim = (r.tq > 98 || bas || r.dec > .006) && er > 0 ? 0 : 1; I[0] = clamp(I[0] + er * .035 * dt * lim - (r.tq > 101 ? .03 * dt : 0) - (bas ? clamp((.985 - r.nr) * 2, 0, .12) * dt : 0), H.pas[0], H.pas[1]); th = I[0] + er * .016 * lim - (bas ? clamp((.985 - r.nr) * .6, 0, .05) : 0); if (onG && L >= .53) I[0] += .02 * dt;
+      const er = vc - vz, bas = av && r.nr < .985, lim = (r.tq > 98 || bas || r.dec > .006) && er > 0 ? 0 : 1; I[0] = clamp(I[0] + er * .035 * dt * lim - (r.tq > 101 ? .03 * dt : 0) - (bas ? clamp((.985 - r.nr) * 2, 0, .12) * dt : 0), H.pas[0], H.pas[1]); th = I[0] + er * .016 * lim - (bas ? clamp((.985 - r.nr) * .6, 0, .05) : 0); if (onG && L >= .56) I[0] += .02 * dt;
     }
     th = clamp(th, H.pas[0], H.pas[1]);
   } else I[0] = r.th;
@@ -75,7 +75,7 @@ function commandes(f, r, dt, p, q, y, u, v, onG, O0) {
   let ca, cb, ct; const Qe = r.Pe / Math.max(r.O, 8) / H.queue, rapide = smooth(9, 18, Math.hypot(u, v));
   if (f.assist && !onG || f.law && !onG) {
     const ne = Math.abs(inp.pitch) < .05, nr = Math.abs(inp.roll) < .05, va = Math.abs(u) > 14 ? u : vf; let pc, bc;
-    if (ne) { if (r.vh === null) r.vh = va > 9 ? va : 0; if (r.vh === 0 && va > 12) r.vh = va; const ev = clamp(r.vh - va, -7, 7); I[1] = clamp(I[1] - ev * .0032 * dt * (1 + (r.vh ? 0 : 1)), -.16, .12); r.du = (r.du || 0) * .94 + (va - (r.va_ ?? va)) / dt * .06; pc = I[1] + clamp(-ev * .028 + r.du * .035, -.22, .22); } else { r.vh = null; pc = I[1] + inp.pitch * .36; }
+    if (ne) { if (r.vh === null) r.vh = va > 9 ? va : 0; if (r.arret) { r.vh = 0; if (Math.abs(va) < 1) r.arret = 0; } else if (r.vh === 0 && va > 12) r.vh = va; const ev = clamp(r.vh - va, -7, 7); I[1] = clamp(I[1] - ev * .0032 * dt * (1 + (r.vh ? 0 : 1)), -.16, .12); r.du = (r.du || 0) * .94 + (va - (r.va_ ?? va)) / dt * .06; pc = I[1] + clamp(-ev * .028 + r.du * .035, -.22, .22); } else { r.vh = null; r.arret = 0; pc = I[1] + inp.pitch * .36; }
     r.va_ = va; if (nr) { const k = 1 - rapide; r.dv = (r.dv || 0) * .94 + (vl - (r.vl_ ?? vl)) / dt * .06; I[2] = clamp(I[2] - vl * .006 * dt * k, -.09, .09); bc = (I[2] + clamp(-vl * .045 - r.dv * .03, -.22, .22)) * k; if (rapide > .5 && Math.abs(b) < .06 && Math.abs(inp.yaw) < .05) { r.route = r.route ?? d.hdg; bc += clamp(-v * .02, -.1, .1); } else r.route = null; } else { r.route = null; bc = inp.roll * lerp(.3, .6, rapide); } r.vl_ = vl;
     if (!av && ne && ra > 30) { const ev = clamp(33.5 - u, -8, 8); pc = clamp(-ev * .03 + (r.du || 0) * .03, -.2, .2); I[1] = 0; r.vh = 33; } // autorotation : 65 nœuds
     else if (!av && ne && ra <= 30) { const ar = smooth(30, 9, ra); pc = lerp(pc, ra > 3.5 ? .24 * smooth(4, 16, u) : .03, ar); } // arrondi

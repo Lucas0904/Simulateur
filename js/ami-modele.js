@@ -40,7 +40,7 @@ export class AmiModele extends FGAircraft {
   static async cree(spec, D0) { const R = charge(spec.id, D0); R.n++; let D; try { D = await R.p; } catch (e) { R.n--; throw e; } const m = new AmiModele(spec, D); m.R = R; m.assemble(D); return m; }
   assemble(D) {
     this.inside(false); for (const o of [...this.inn]) this.body.remove(o); const fixe = new Set(this.out), G = new Map(), lie = new Set(this.em.map(e => e.m)); // pièces à matière animée : laissées seules
-    for (const g of this.dyn.values()) if (g.ops.some(o => /^tex/.test(o.t))) for (const o of g.list) fixe.delete(o); for (const o of this.props || []) fixe.delete(o);
+    for (const g of this.dyn.values()) if (g.ops.some(o => /^tex/.test(o.t))) for (const o of g.list) fixe.delete(o); for (const o of this.props || []) fixe.delete(o); for (const o of this.out) if (/^(blurred|rotor_disc)/.test(o.name)) fixe.delete(o);
     const mob = new Set(); for (const g of this.dyn.values()) for (const o of g.list) mob.add(o);
     for (const o of fixe) { const m = o.material; if (!m.isMeshStandardMaterial || lie.has(m) || !o.geometry.index) continue; const k = [m.map ? m.map.uuid : '', m.roughness, m.metalness, m.side, m.transparent, m.opacity, m.alphaTest].join('|'); let l = G.get(k); if (!l || l.length >= NB) G.set(k, l = []); l.push(o); }
     this.lots = []; const S = D.lots || (D.lots = []); let i = 0; for (const l of G.values()) {

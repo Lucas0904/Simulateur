@@ -14,7 +14,7 @@ export const PANNES = {
   carbu: { n: 'Givrage du carburateur', d: 'Le régime baisse peu à peu.', pour: ['dr400'] },
 };
 for (const k in PANNES) if (k !== 'carbu' && PANNES[k].pour.includes('dr400')) PANNES[k].pour.push('dr500'); // injection : pas de givrage du carburateur
-PANNES.pression.pour.splice(PANNES.pression.pour.indexOf('cl415'), 1); PANNES.train.pour.splice(PANNES.train.pour.indexOf('dhc6'), 1); for (const k of ['extinction', 'volets', 'badin']) PANNES[k].pour.push('dhc6'); // train fixe
+for (const k of ['moteur', 'extinction', 'feu', 'badin']) PANNES[k].pour.push('ec130'); PANNES.pression.pour.splice(PANNES.pression.pour.indexOf('cl415'), 1); PANNES.train.pour.splice(PANNES.train.pour.indexOf('dhc6'), 1); for (const k of ['extinction', 'volets', 'badin']) PANNES[k].pour.push('dhc6'); // train fixe
 export const pannesDe = id => Object.keys(PANNES).filter(k => PANNES[k].pour.includes(id));
 const psat = h => 101325 * Math.pow(Math.max(.05, 1 - 2.25577e-5 * h), 5.2559);
 
@@ -76,6 +76,10 @@ export const titre = (f, q) => ({ moteur: `Panne moteur${num(f, q)}`, extinction
 export const rouge = (f, q) => !!(ROUGE[q.id] || mono(f) && (q.id === 'moteur' || q.id === 'extinction'));
 // Étapes : [texte, contrôle automatique ou null, action ou null, nom du bouton]
 export function procedure(f, q) {
+  if (f.s.helico && q.id !== 'badin') { // autorotation, d'après le manuel de vol du modèle FlightGear et les fiches de l'EC130 B4
+    const e = f.eng[0], off = () => q.id === 'feu' ? q.coupe > 0 : !e.on, urg = ['Prévenir le contrôle : MAYDAY', (g, a) => !!(a && a.atc.urg), 'mayday', 'Annoncer'], auto = [['Pas collectif en bas : le rotor garde ses tours', () => !f.rt || f.rt.nr > .83], ['Vitesse : 65 nœuds', () => Math.abs(f.d.cas - 65) < 10], ['Terrain choisi, face au vent : 1 km parcouru pour 300 m de hauteur']], fin = [['Vers 20 m : lever le nez pour freiner'], ['Vers 3 m : remettre à plat, puis tirer le pas collectif']];
+    return q.id === 'feu' ? [...auto.slice(0, 2), ['Turbine arrêtée, essence coupée', off, 'couper', 'Couper'], ['Feu éteint', () => !!q.fini], ['Ne pas relancer'], urg, ...fin] : q.id === 'extinction' ? [...auto, ['Assez haut : relancer la turbine', () => e.on, 'relance', 'Relancer'], urg, ...fin] : [...auto, urg, ...fin];
+  }
   const id = f.s.fam, dr = id === 'dr400', tbm = id === 'tbm930', air = id === 'a320' || id === 'a350' || id === 'a380', e = q.k !== null && f.eng[q.k], h = () => f.d.alt / FT, v = () => f.d.cas, urg = ['Prévenir le contrôle : MAYDAY', (g, a) => !!(a && a.atc.urg), 'mayday', 'Annoncer'], off = () => q.id === 'feu' ? q.coupe > 0 : !e.on, coupe = [mono(f) ? 'Couper le moteur' : `Moteur ${q.k + 1} coupé`, off, 'couper', 'Couper'], lourd = f.mass >= 2835;
   const plane = dr ? f.s.id === 'dr500' ? 'Planer à 170 km/h (92 kt), volets rentrés : 9,3 km par kilomètre de hauteur' : 'Planer à 135 km/h (73 kt), volets rentrés : 9 à 10 km par kilomètre de hauteur' : 'Planer à 120 kt, volets et train rentrés', vp = dr ? f.s.id === 'dr500' ? 92 : 73 : 120, plan = [plane, () => Math.abs(v() - vp) < 8 && f.flapPos < .1];
   const pose = dr ? [['Ceintures serrées, champ choisi, face au vent'], ['Essence fermée et contact général coupé avant le toucher', () => !e.on, 'couper', 'Couper']] : [['Terrain accessible : train sorti. Sinon, train rentré'], ['Terrain assuré : volets LDG', () => f.flap === 2], [`Finale à ${lourd ? 85 : 80} kt`]];

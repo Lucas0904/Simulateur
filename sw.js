@@ -12,6 +12,7 @@ APP.push('js/pannes.js', 'js/pannes-ui.js'); // pannes et procédures
 APP.push('js/plafonnier.js', 'js/fms.js', 'js/fms-ui.js', 'js/systemes.js', 'js/systemes-ui.js'); // circuits de bord
 APP.push('js/alarmes.js', 'js/ecoute.js'); // sons
 APP.push('js/flotte.js', 'js/ami-modele.js', 'js/relais.js', 'js/trafic-ami.js', 'vendor/schnorr.min.js'); // tous les avions du trafic
+APP.push('js/helico.js', 'js/rotor.js', 'js/ecrans-helico.js'); // hélicoptère
 APP.push('js/planeur.js', 'js/ascendances.js', 'js/ecrans-planeur.js'); // vol à voile
 APP.push('acces.css', 'admin.html', 'js/acces.js', 'js/acces-api.js', 'js/acces-config.js', 'js/admin.js', 'js/classement.js', 'firestore.rules'); // codes d'accès
 APP.push('data/degagements.json', 'js/aide.js', 'atc.css', 'data/frequences.json', 'data/circuits.json', 'js/circuits.js', 'js/atc.js', 'js/atc-donnees.js', 'js/atc-phrases.js', 'js/atc-ui.js');

@@ -5,7 +5,7 @@ import { brumer } from './brume.js';
 import { Voie } from './trafic.js';
 import { PLANES, proche } from './planes.js';
 
-const TYPE = { a320: 'A320', a350: 'A350', falcon8x: 'Falcon', tbm930: 'TBM', rafale: 'Rafale', dr400: 'DR400', dr500: 'DR500', ask21: 'Planeur', atr72: 'ATR', dhc6: 'Twin Otter', cl415: 'Canadair', b737: '737', b777: '777', a380: 'A380' }, TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
+const TYPE = { a320: 'A320', a350: 'A350', falcon8x: 'Falcon', tbm930: 'TBM', rafale: 'Rafale', dr400: 'DR400', dr500: 'DR500', ask21: 'Planeur', ec130: 'H130', atr72: 'ATR', dhc6: 'Twin Otter', cl415: 'Canadair', b737: '737', b777: '777', a380: 'A380' }, TYPES = ['a350', 'a320', 'falcon8x', 'tbm930', 'dr400'], _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
 const VENTS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
 export const versCap = h => VENTS[Math.round(wrap360(h) / 45) % 8];
 export const nomPoste = n => /^(Poste|Aviation)/.test(n) ? n : 'Poste ' + n;

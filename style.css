@@ -131,4 +131,5 @@ html.tel #bord{display:none!important}html.tel,html.tel body{background:#000}htm
 #rep.ral{flex-wrap:wrap}#rep.ral input{order:9;flex:1 1 60%}#rep.ral span{order:10}
 .ral-on #inst{display:none!important}
 
+body.helico:not(.tel) #inst:not(.bandeau){width:min(430px,100vw - 480px)}#bstat{display:none}body.helico #bstat{display:block}body.helico :is(#bap,#bflap,#bgo,#bspoil,#brev,#bgear,#bmcdu,#bpark,#bbrk,#trim,[data-a=flapu]){display:none}body.helico #thrT{background:linear-gradient(#5b7387 44%,#ffc850 44% 56%,#5b7387 56%)}
 body.planeur :is(#bap,#bflap,#bgo,#bspoil,#brev,#bgear,#bmcdu,[data-a=flapu],[data-a=sys]){display:none}

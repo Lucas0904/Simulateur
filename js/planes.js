@@ -42,10 +42,10 @@ export const PLANES = {
     vr: 41, v2: 54, vref: 52, vy: 43, cruise: 57, vmo: 151, vs0: 39, vs1: 38, ceil: 26000, cruiseAlt: 4000, glass: false, finesse: 33.5, vtreuil: 81, vremorque: 97,
   },
   ec130: {
-    ...base, ...light, id: 'ec130', helico: { rpm: 386, R: 5.345, pales: 3, corde: 0.35, a: 5.7, lock: 6.6, J: 960, h: [0, 1.62, -0.05], bas: 1.55, mat: 0.05, moyeu: 46e3, queue: 6.05, pas: [0.02, 0.27], cd: 0.0095, kind: 1.2, P: 557e3, therm: 1.14, sfc: 250, f: [1.05, 7, 5.5], ph: [1.1, -0.12, 4.1], der: [1.1, 0.16] }, name: 'Airbus Helicopters H130 (EC130 B4)', short: 'EC130', cat: 'Hélicoptère monoturbine', from: 'L\'hélicoptère des vols touristiques et des transports sanitaires : rotor arrière caréné, grande cabine vitrée, pilote à gauche. Il décolle et se pose partout.',
+    ...base, ...light, id: 'ec130', fam: 'dr400', helico: { rpm: 386, R: 5.345, pales: 3, corde: 0.35, a: 5.7, lock: 6.6, J: 960, h: [0, 1.62, -0.05], bas: 1.55, mat: 0.05, moyeu: 46e3, queue: 6.05, pas: [0.02, 0.27], cd: 0.0095, kind: 1.2, P: 557e3, therm: 1.14, sfc: 250, f: [1.05, 7, 5.5], ph: [1.1, -0.12, 4.1], der: [1.1, 0.16] }, name: 'Airbus Helicopters H130 (EC130 B4)', short: 'EC130', cat: 'Hélicoptère monoturbine', from: 'L\'hélicoptère des vols touristiques et des transports sanitaires : rotor arrière caréné, grande cabine vitrée, pilote à gauche. Il décolle et se pose partout.',
     empty: 1400, payload: 260, fuel: 430, fuel0: 0.6, Imass: 2100, I: [1100, 4500, 3900], S: 10, b: 5, c: 2, L: 10.7, CL0: 0, CLa: 1, CLmax: 1.2, CD0: 0.1, k: 0.03, Cm0: 0, Cma: -1, Cmq: -10, Cmde: 1,
     flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 155 }], engines: [{ type: 'turboprop', P: 557e3, Ts: 1, eta: 0.1, flat: 1.14, rpm: 386, sfc: 0, windmill: 0, drag: 0, p: [0, 0, 0] }],
-    gear: [[-1.09, -1.5], [1.09, -1.5], [-1.09, 1.25], [1.09, 1.25]].map(([x, z]) => ({ p: [x, -1.55, z], k: 9, c: 7, patin: 1 })), fixedGear: true, maxSink: 3.6, gBreak: 4.5,
+    gear: [[-1.09, -1.5], [1.09, -1.5], [-1.09, 1.25], [1.09, 1.25]].map(([x, z]) => ({ p: [x, -1.565, z], k: 6, c: 4, patin: 1, steer: 0.001 })), fixedGear: true, maxSink: 3.6, gBreak: 4.5,
     hull: [[-5, 1.75, 0, 'w'], [5, 1.75, 0, 'w'], [0, 1.6, -5, 'w'], [0, -0.75, 6.3, 't'], [0, -1, -2.6], [0, -1.1, 0]],
     vr: 40, v2: 60, vref: 60, vy: 70, cruise: 125, vmo: 155, vs0: 0, vs1: 0, ceil: 23000, cruiseAlt: 3000, glass: false, piste: 30, rate: 1500,
   },

@@ -3,6 +3,7 @@
 
   python3 tools/sons.py <a320-family> <dr400-dauphin> <PC-12> <fgdata> assets/sons
   python3 tools/sons.py - - - <fgdata> assets/sons     (refait seulement les sons tirés de fgdata)
+  EC130=<ec130/Sounds> python3 tools/sons.py - - - - assets/sons     (refait seulement les sons de l'hélicoptère)
 
 Chaque boucle est refermée par un fondu, puis entourée d'un peu de la même boucle :
 le décalage ajouté par le MP3 ne s'entend donc jamais. sons.json donne le début et la
@@ -41,6 +42,10 @@ ONCE = {
     'v-cent': 'fg:Sounds/mk-viii/100-above.wav', 'v-mini': 'fg:Sounds/mk-viii/minimums.wav', 'v-trafic': 'fg:Sounds/tcas/female/traffic.wav',
 }
 
+H = os.environ.get('EC130')  # dossier ec130/Sounds du modèle FlightGear (GPL-2) : ne refait que les sons de l'hélicoptère
+HELICO = {'he-int': ('ec_rotor_in', 5.4), 'he-ext': ('ec_rotor_out', 5.8), 'he-fen': ('fenestron_ec135', .88), 'he-ral': ('idle_ec135_out', 5), 'he-tur': ('flight_ec135_out', 6), 'he-lance': ('starter_loop', 2.6), 'he-slap': ('blade_vortex', 2.8)}
+if H: LOOPS, ONCE = {k: (f'{H}/{f}.wav', d) for k, (f, d) in HELICO.items()}, {}
+
 
 def read(path):
     if path.startswith('fg:') and not os.path.exists(f'{F}/{path[3:]}'): data = subprocess.run(['git', '-C', F, 'show', 'HEAD:' + path[3:]], capture_output=True, check=True).stdout
@@ -54,7 +59,13 @@ def write(name, x, rate):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(R), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, '-map_metadata', '-1', f'{OUT}/{name}.mp3'], input=x.tobytes(), check=True)
 
 
+def cale(x, longest):  # coupe la boucle après un nombre entier de coups de pale, pour que le battement reste régulier
+    m = min(len(x), int(longest * R)); n = min(int(.35 * R), m // 4); a = x[:n]; L = range(int(m * .72), m - n, 8); e = np.sqrt((a * a).sum()) + 1e-9
+    k = max(L, key=lambda i: float((a * x[i:i + n]).sum()) / (e * (np.sqrt((x[i:i + n] ** 2).sum()) + 1e-9))); t = np.linspace(0, 1, n, dtype=np.float32); y = x[:k].copy(); y[:n] = a * t + x[k:k + n] * (1 - t); return y
+
+
 def loop(x, longest):
+    if H: return cale(x, longest)
     keep = min(len(x), int(longest * R)); start = (len(x) - keep) // 2; x = x[start:start + keep]
     n = min(int(.35 * R), keep // 4); t = np.linspace(0, np.pi / 2, n, dtype=np.float32); y = x[:keep - n].copy()
     y[:n] = x[:n] * np.sin(t) + x[keep - n:] * np.cos(t)
@@ -62,7 +73,8 @@ def loop(x, longest):
 
 
 os.makedirs(OUT, exist_ok=True); meta = {}
-if A == '-':
+if H: meta = json.load(open(f'{OUT}/sons.json'))
+elif A == '-':
     meta = json.load(open(f'{OUT}/sons.json')); LOOPS = {k: v for k, v in LOOPS.items() if v[0].startswith('fg:')}; ONCE = {k: v for k, v in ONCE.items() if v.startswith('fg:')}
 for name, (path, longest) in LOOPS.items():
     y = loop(read(path), longest); p = int(PAD * R); reps = np.concatenate([y[-p:], y, y[:p]]) if len(y) > p else np.tile(y, 3)

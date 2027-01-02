@@ -97,6 +97,16 @@ Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux c
 - **Modèle 3D** : ATR 72 de FlightGear, série 500. Livrée France Sim peinte par nous. La planche de la série 600 est dessinée pour le simulateur (`js/cabine-atr.js`, `js/ecrans-atr.js`) : cinq dalles verticales, horizon de secours, train, claviers du calculateur. Casquette, pylône et plafonnier restent ceux de la série 500.
 - **Particularités** : pas de groupe auxiliaire, le moteur 2 tourne hélice freinée au parking (« Hotel mode ») ; leviers CL pour les hélices et le carburant ; aucun aérofrein.
 
+## Hélicoptère H130 (EC130 B4)
+
+Cellule, cabine, instruments et sons : modèle FlightGear (GPL-2.0). Livrée et immatriculation F-HMBL inventées. Les deux écrans du VEMD, la radio et le transpondeur sont redessinés (`js/ecrans-helico.js`).
+
+- Publié (fiches de limitations de l'EC130 B4, caractéristiques commerciales, manuel de vol du modèle) : masse maximale 2 427 kg, rotor de 10,69 m à 386 tr/min, turbine Arriel 2B1 de 557 kW au décollage, vitesse maximale 155 kt moins 3 kt par 1 000 ft, montée 1 800 ft/min à 70 kt, rotor entre 320 et 430 tr/min turbine arrêtée, autorotation à 65 kt, alarme sous 360 et au-dessus de 410 tr/min, couple 92,7 % en continu et 100 % au décollage, T4 849 et 915 °C, réserve à 48 kg.
+- Mesuré par `tests/helico.mjs` : couple de 79 % en stationnaire à pleine charge, 1 672 ft/min de montée, 125 kt à 70 % de couple, 2 016 ft/min de descente en autorotation.
+- Estimé : inerties, raideur du moyeu, traînée du fuselage, effet de sol et anneau tourbillonnaire (d'après des formules générales), réponse de la turbine, durée du démarrage.
+
+Le vol est calculé dans `js/rotor.js` : poussée, souffle, effet de sol, portance de translation, anneau tourbillonnaire, tours du rotor, autorotation. Avec l'aide au pilotage, la manette au repère tient la hauteur, le manche lâché tient le stationnaire ou la vitesse, et le pas collectif se baisse seul si la turbine s'arrête. Sans aide, la manette est le pas collectif. Pas de pilote automatique, ni de vol de ligne ou de carrière.
+
 ## Planeur ASK 21
 
 Cellule, cabine et instruments : modèle FlightGear (GPL-2.0). Immatriculation F-CSIM inventée. Le calculateur LX V8 est redessiné (`js/ecrans-planeur.js`).
