@@ -54,7 +54,7 @@ export class Epreuve {
   base() { const A = this.a.byId.get(this.J.base); return A; }
 
   // --- commande
-  agit() {
+  agit() { if (this.a.pl && this.a.pl.on) return this.a.pl.largue();
     if (!this.on || this.a.paused || this.a.over) return; const s = this.s, f = this.a.f, u = this.a.ui; if (this.sp) return this.sp.agit(this); if (f.onGround) return u.toast('Largage impossible au sol', 1);
     if (s.k === 'feu') { const q = this.eau, v = q.l / q.n; if (this.lache > 0) return; if (s.eau < v * .3) return u.toast(f.s.ecope ? 'Réservoir vide : va écoper sur l\'eau, entre 70 et 80 kt' : `Réservoir vide : pose-toi à ${this.nomB} pour le remplir`, 1); this.lache = Math.min(s.eau, v); this.debit = v / 1.4; s.n++; this.haut = f.d.agl; this.avant = s.F.reduce((t, q) => t + q[2], 0); this.att = 7; }
     if (s.k === 'secours' && s.sac > 0) { s.sac--; s.n++; this.P.push({ k: 2, x: f.x, y: f.y, h: f.pos.y - 2, v: [f.vel.x, f.vel.y - 1, f.vel.z], t: 0 }); u.toast('Colis largué'); }
@@ -130,6 +130,6 @@ export class Epreuve {
     N.fin();
   }
   tick() { // bouton, trois images sur une
-    const b = $('blarg'), v = this.on && !this.s.bilan && (this.s.k === 'feu' || this.s.k === 'secours' && this.s.ph === 'largue' || this.s.ph === 'cata') && !this.a.rep.on; if (this.sp) this.sp.optique(this); if (b.hidden === v) b.hidden = !v; if (v) { const t = this.sp ? 'Catapulter' : this.s.k === 'feu' ? 'Larguer l\'eau' : 'Larguer le colis'; if (b.textContent !== t) b.textContent = t; }
+    const b = $('blarg'), v = this.on && !this.s.bilan && (this.s.k === 'feu' || this.s.k === 'secours' && this.s.ph === 'largue' || this.s.ph === 'cata') && !this.a.rep.on, g = !v && !!this.a.pl && this.a.pl.accroche && this.a.pl.l.ph !== 'pret' && !this.a.rep.on; if (this.sp) this.sp.optique(this); if (b.hidden === (v || g)) b.hidden = !(v || g); if (g && b.textContent !== 'Larguer le câble') b.textContent = 'Larguer le câble'; if (v) { const t = this.sp ? 'Catapulter' : this.s.k === 'feu' ? 'Larguer l\'eau' : 'Larguer le colis'; if (b.textContent !== t) b.textContent = t; }
   }
 }

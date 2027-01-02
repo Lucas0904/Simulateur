@@ -31,6 +31,16 @@ export const PLANES = {
     hull: [[-4.3, 0.35, 0.2, 'w'], [4.3, 0.35, 0.2, 'w'], [0, -0.35, 4.1, 't'], [0, -0.5, -2.4], [0, 1, 0]],
     vr: 60, v2: 84, vref: 70, vy: 92, cruise: 135, vmo: 166, vs0: 55, vs1: 60, ceil: 14500, toFlap: 1, toTrim: 0.06, cruiseAlt: 5500, glass: false,
   },
+  ask21: {
+    ...base, ...light, id: 'ask21', fam: 'dr400', planeur: true, name: 'Schleicher ASK 21', short: 'ASK 21', cat: 'Planeur biplace école', from: 'Le planeur école des clubs : 17 m d\'envergure, aucun moteur. On monte au treuil ou derrière un remorqueur, puis on cherche les ascendances sous les cumulus, fortes en été au milieu du jour, et le long des pentes au vent.',
+    empty: 360, payload: 180, fuel: 1, fuel0: 1, Imass: 540, I: [8900, 2350, 10600],
+    S: 17.95, b: 17, c: 1.12, L: 8.35, CL0: 0.42, CLa: 5.5, CLmax: 1.27, CD0: 0.0088, k: 0.0255, Cm0: 0.085, Mcr: 0.7, gearCD: 0, spoilCD: 0.082, spoilCL: 0.07, stallK: 55, wingDrop: 0.02,
+    CLde: 0.3, Cma: -1, Cmq: -20, Cmde: 0.75, CYb: -0.35, CYdr: 0.11, Clb: -0.095, Clp: -0.56, Clr: 0.24, Clda: 0.079, Cldr: 0.003, Cnb: 0.05, Cnr: -0.05, Cnda: 0.018, Cndr: 0.032, Cnp: -0.06,
+    flaps: [{ n: '0', CL: 0, CLm: 0, CD: 0, Cm: 0, v: 151 }], engines: [{ type: 'piston', P: 1, Ts: 0.001, eta: 0.1, rpm: 1, sfc: 0, windmill: 0, drag: 0, p: [0, 0, 0] }],
+    gear: [{ p: [0, -0.62, -1.97], k: 2, c: 1, steer: 0.01 }, { p: [0, -0.64, 0.316], k: 9, c: 6, brake: 1 }, { p: [0, -0.18, 4.93], k: 2, c: 1 }, { p: [-8.4, 0.5, 0.07], k: 0.5, c: 0.4, bout: 1 }, { p: [8.4, 0.5, 0.07], k: 0.5, c: 0.4, bout: 1 }],
+    fixedGear: true, maxSink: 4.5, gBreak: 6.5, hull: [[-8.4, 0.75, 0, 'w'], [8.4, 0.75, 0, 'w'], [0, -0.3, -2.7], [0, 0.55, -0.7]],
+    vr: 41, v2: 54, vref: 52, vy: 43, cruise: 57, vmo: 151, vs0: 39, vs1: 38, ceil: 26000, cruiseAlt: 4000, glass: false, finesse: 33.5, vtreuil: 81, vremorque: 97,
+  },
   dhc6: {
     ...base, ...light, id: 'dhc6', name: 'DHC-6 Twin Otter', short: 'Twin Otter', cat: 'Biturbine à décollage court', from: 'Dix-neuf places, train fixe et grands volets : l\'avion des îles, de Saint-Barthélemy aux Saintes. Livrée antillaise.',
     empty: 3350, payload: 1500, fuel: 1114, fuel0: 0.55, Imass: 5200, I: inertia(5200, 19.81, 15.77, 0.25, 0.36, 0.38),

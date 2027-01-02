@@ -1,0 +1,14 @@
+{
+ "alias": { "Aircraft/ASK21_v9": "ASK21/ASK21_v9" },
+ "skip": ["Effects/", "Immat", "ar-6201", "bxp6401", "-mi\\.xml", "engconsole", "vario-knots", "Anemoi", "partial_panel", "lxv8-screen"],
+ "skipobj": ["^transponder_patch$", "^wingwheel", "hotspot", "^(asi|alt|tsi|raz)\\.glass$"],
+ "inside": "Interior",
+ "garde": [],
+ "peint": { "^(fuselage|gearfairing.*|wing\\..*|aileron.|elevator|rudder)$": "ask21.png" },
+ "replace": { "ask21": "/tmp/fgmodel/ask21-livree.png" },
+ "maxtex": 1024,
+ "tex": { "ask21": 2048, "interior-interior": 2048 },
+ "knob": 1, "heirs": 1, "gz": 1, "groupes": 1,
+ "const": { "sim/model/variant": 0, "/sim/model/variant": 0, "instrumentation/partial-panel/asi": 0, "instrumentation/partial-panel/alt": 0, "/sim/model/livery/instruments/vsi": 0, "/sim/model/transponder": 0, "/sim/model/windcompass": 0 },
+ "live": ["^/?surface-positions/", "^/?controls/flight/", "^/?gear/", "^/?instrumentation/", "wingflex", "^/?controls/(electric|switches|gear)", "door-positions/canopy"]
+}

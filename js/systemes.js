@@ -15,6 +15,7 @@ const BOEING = (gen, irs, hyd) => [['bat', 'BATTERY', ON, 1, 'elec'], ['ext', 'P
 const LIGNE3 = { a320: 1, a350: 1, b737: 1, b777: 1, a380: 1 }; // trois réservoirs, APU et air de lancement
 const otter = id => id === 'dhc6' || id === 'cl415'; // deux turbines, mêmes règles de circuits
 export const DEF = {
+  ask21: { cmd: [['bat', 'Batterie des instruments', ON, 1, 'elec']], res: [], tension: [12.6, 12.6] },
   dr400: { cmd: [['bat', 'Batterie', ON, 1, 'elec'], ['gen', 'Alternateur', ON, 1, 'elec'], ['ess', 'Robinet d\'essence', ['Fermé', 'Ouvert'], 1, 'carb'], ['pompe', 'Pompe électrique', ON, 0, 'carb'], ['mel', 'Mélange', ['Étouffoir', 'Pauvre', 'Appauvri', 'Riche', 'Réglé par l\'aide'], 4, 'mot'], ['rech', 'Réchauffage carburateur', ['Froid', 'Chaud'], 0, 'mot'], ['mag', 'Magnétos', ['Coupées', 'Droite', 'Gauche', 'Les deux'], 3, 'mot'], ['balise', 'Feu anticollision', ON, 1, 'feux']],
     res: [['Principal', 109]], tension: [12.4, 13.8] },
   dr500: { cmd: [['bat', 'Batterie', ON, 1, 'elec'], ['gen', 'Alternateur', ON, 1, 'elec'], ['ess', 'Robinet d\'essence', ['Fermé', 'Principal', 'Aile gauche', 'Aile droite'], 1, 'carb'], ['pompe', 'Pompe électrique', ON, 0, 'carb'], ['mel', 'Mélange', ['Étouffoir', 'Pauvre', 'Appauvri', 'Riche', 'Réglé par l\'aide'], 4, 'mot'], ['pas', 'Hélice', ['2 300 tr/min', '2 450 tr/min, croisière', '2 500 tr/min, montée', 'Plein petit pas, 2 700 tr/min', 'Réglée par l\'aide'], 4, 'mot'], ['mag', 'Magnétos', ['Coupées', 'Droite', 'Gauche', 'Les deux'], 3, 'mot'], ['balise', 'Feu anticollision', ON, 1, 'feux']],
@@ -43,7 +44,7 @@ const DUREE = { atr72: 45, dhc6: 26, cl415: 34, b737: 48, b777: 58, dr400: 2.2, 
 export class Systemes {
   constructor() { this.auto = 0; this.dit = new Set(); }
   // froid : tout coupé au poste ; sinon avion prêt, moteurs en marche
-  raz(f, froid) { // 1 : prêt à lancer les moteurs, 2 : tout coupé
+  raz(f, froid) { if (f.s.planeur) { f.sys = { sw: { bat: 1 }, bat: 1, apu: 0, niv: 2, irs: 0, boot: 1, ecr: 0, p: {}, acc: 1, rat: 0, t: [], aide: 0, v: 12.6 }; f.hyd = null; f.reg = 1; f.deseq = 0; this.auto = 0; this.dit.clear(); return; } // 1 : prêt à lancer les moteurs, 2 : tout coupé
     const D = DEF[f.s.id], sw = {}; for (const [k, , , v] of D.cmd) sw[k] = froid ? 0 : v; if (froid === 2) { if ('ptu' in sw) sw.ptu = sw.hb = sw.hg = sw.hj = 1; else if ('hg' in sw) sw.hg = sw.hj = 1; if (sw.gen === 0 && f.s.fam !== 'dr400') sw.gen = 1; }
     const pret = froid === 1; if (pret) for (const [k, , , v] of D.cmd) sw[k] = { cl: 1, ext: 0, apum: 1, abl: 1, mode: 1, cond: 0, pompe: f.s.fam === 'tbm930' ? 2 : 1, aux: 1 }[k] ?? v;
     f.sys = { sw, bat: 1, apu: pret && D.apu ? 1 : 0, niv: froid === 2 ? 0 : pret && !D.apu ? 1 : 2, irs: froid === 2 ? 1 : 0, boot: froid === 2 ? 0 : 1, ecr: 0, p: {}, acc: 1, rat: 0, t: null, aide: pret ? 1 : 0 }; f.hyd = null; f.reg = 1; f.deseq = 0; this.auto = 0; this.dit.clear(); this.remplit(f); this.pressions(f, 99);
@@ -139,7 +140,7 @@ export class Systemes {
     const N = DEF[f.s.id].hyd || { G: 'GREEN', J: 'YELLOW', B: 'BLUE' }; if (vol && (airbus(f) || id === 'atr72')) for (const k in y.p) if (y.p[k] < .5) L.push(`HYD ${N[k]} : pression basse`); return L;
   }
   pas(f, app, dt) {
-    if (!f.sys) return null; const y = f.sys, sol = f.onGround && f.d.gs < .3; y.extOk = sol && (f.park || !!y.sw.ext) && !!app && !!app.prise(); const a = this.demarrage(f, dt); this.courant(f, dt); const b = this.carburant(f, dt); this.pressions(f, dt); if (f.s.fam === 'dr400') this.piston(f, dt); let msg = a || b;
+    if (!f.sys || f.s.planeur) return null; const y = f.sys, sol = f.onGround && f.d.gs < .3; y.extOk = sol && (f.park || !!y.sw.ext) && !!app && !!app.prise(); const a = this.demarrage(f, dt); this.courant(f, dt); const b = this.carburant(f, dt); this.pressions(f, dt); if (f.s.fam === 'dr400') this.piston(f, dt); let msg = a || b;
     if (app && !y.niv) { if (app.ap.on) { app.ap.off(); msg = msg || 'Plus de courant : pilote automatique coupé'; } app.ap.athr = false; }
     if (!f.onGround) for (const t of this.alertes(f)) if (!this.dit.has(t)) { this.dit.add(t); msg = msg || t; }
     if (y.aide && f.eng.every(tourne)) { const w = y.sw; y.aide = 0; for (const k of ['apum', 'abl', 'mode', 'ext']) if (k in w) w[k] = 0; if (f.s.fam === 'tbm930') { w.pompe = 1; w.cond = 2; } if ('cl' in w) w.cl = 2; if (f.s.fam === 'rafale') w.aux = 2; if (f.s.fam === 'dr400') w.pompe = 0; } // départ préparé : l'équipage remet tout en position de vol

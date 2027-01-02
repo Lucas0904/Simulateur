@@ -9,7 +9,7 @@ export class Alarmes {
   // rend { voix: [clé, texte] ou null, accord: vrai tant que l'alerte d'altitude dure, bip: carillon }
   pas(f, ap, app) {
     const t = f.time, id = f.s.id, o = { voix: null, accord: false, bip: false }; if (this.t === null || t < this.t || t - this.t > 3 || this.id !== id) { this.raz(); this.id = id; this.t = t; this.apOn = ap.on; return o; }
-    const dt = t - this.t; this.t = t; if (!dt) { o.accord = this.accord > 0; return o; } if (id === 'dr400' || id === 'dr500' || id === 'dhc6' || id === 'cl415' || id === 'rafale') return o;
+    const dt = t - this.t; this.t = t; if (!dt) { o.accord = this.accord > 0; return o; } if (id === 'dr400' || id === 'dr500' || id === 'ask21' || id === 'dhc6' || id === 'cl415' || id === 'rafale') return o;
     const d = f.d, ra = d.ra / FT, fpm = d.vs / FT * 60, alt = d.alt / FT, train = f.s.fixedGear || f.gearPos > .9, sol = f.onGround, tr = ap.dev ? ap.dev() : null;
     const dis = (k, texte, delai, prio) => { if (o.voix && !prio || t - (this.fois[k] ?? -1e9) < delai) return; this.fois[k] = t; o.voix = [k, texte]; };
     // altitude affichée : approche à moins de 750 ft (200 ft au Garmin du TBM), puis écart de plus de 250 ft (200 ft)

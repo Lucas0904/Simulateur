@@ -97,6 +97,21 @@ Modèle du DR400 élargi, rehaussé et allongé par `tools/robin/dr500.py` aux c
 - **Modèle 3D** : ATR 72 de FlightGear, série 500. Livrée France Sim peinte par nous. La planche de la série 600 est dessinée pour le simulateur (`js/cabine-atr.js`, `js/ecrans-atr.js`) : cinq dalles verticales, horizon de secours, train, claviers du calculateur. Casquette, pylône et plafonnier restent ceux de la série 500.
 - **Particularités** : pas de groupe auxiliaire, le moteur 2 tourne hélice freinée au parking (« Hotel mode ») ; leviers CL pour les hélices et le carburant ; aucun aérofrein.
 
+## Planeur ASK 21
+
+Cellule, cabine et instruments : modèle FlightGear (GPL-2.0). Immatriculation F-CSIM inventée. Le calculateur LX V8 est redessiné (`js/ecrans-planeur.js`).
+
+- Publié (manuel de vol et essais du constructeur) : envergure 17 m, surface 17,95 m², masse à vide 360 kg, 600 kg au plus, vitesse à ne jamais dépasser 280 km/h, treuil 150 km/h au plus, remorquage 180 km/h au plus, finesse 32,6 à 88 km/h (470 kg) et 33,4 à 107 km/h (570 kg), chute minimale 0,66 m/s, décrochage 74 km/h à 600 kg, chute de 3,6 à 4,8 m/s aérofreins sortis.
+- Mesuré par `tests/planeur.mjs` : finesse 32,2 et 32,3, chute 0,71 m/s à 72 km/h, décrochage 72 km/h, 3,5 m/s aérofreins sortis.
+- Estimé : inerties, lacet inverse, effet des commandes, force du treuil, trajectoire du remorqueur.
+
+La manette des gaz commande les aérofreins ; en bout de course, ils serrent le frein de roue. Pas de pilote automatique.
+
+- Treuil (`js/planeur.js`) : placé en bout de piste, il tient environ 108 km/h sans dépasser 1,12 fois le poids du planeur. Le câble part seul à 70 degrés d'angle. Sur 1 100 m de piste, le largage se fait entre 340 m (sans vent) et 400 m (5 m/s de face).
+- Remorqueur : un DR400 sur une trajectoire calculée, relié par 50 m de câble élastique. Il monte à 3,1 m/s à 115 km/h, puis tourne à 1 400 m du terrain. Le câble casse si on s'écarte trop. Avec l'aide au pilotage et le manche au neutre, le planeur suit seul.
+- Ascendances (`js/ascendances.js`) : une colonne sous chaque tour de cumulus, d'autres plus faibles sans nuage, et le vent qui remonte les pentes. Leur force dépend de la hauteur du soleil, de la couverture et de la pluie : presque rien en hiver ou le soir, 3 à 4 m/s en été au milieu du jour. Forces et rayons estimés, l'été en plaine et en montagne n'est pas distingué. Elles n'agissent que sur les planeurs.
+- Variomètre à énergie totale, avec son : il ne bouge pas quand on échange de la vitesse contre de la hauteur.
+
 ## Maniement
 
 Essai : `node tests/maniement.mjs`, qui compare l'avion piloté au manche aux essais publiés.

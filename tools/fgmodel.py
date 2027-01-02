@@ -160,6 +160,25 @@ def lit_ac(path):
         else: i += 1
     return mats, objs
 
+def decoupe(p, n):
+    """Triangles d'un polygone : éventail s'il est convexe, sinon oreilles coupées une à une"""
+    ev = [(0, k, k + 1) for k in range(1, len(p) - 1)]
+    if len(p) < 4: return ev
+    tour = lambda a, b, c: np.cross(p[b] - p[a], p[c] - p[a]) @ n
+    if all(tour(*t) > -1e-12 for t in ev): return ev
+    L, R = list(range(len(p))), []
+    while len(L) > 3:
+        m = None
+        for i in range(len(L)):
+            a, b, c = L[i - 1], L[i], L[(i + 1) % len(L)]; s = tour(a, b, c)
+            if s <= 1e-14: continue
+            if any(q not in (a, b, c) and min(tour(a, b, q), tour(b, c, q), tour(c, a, q)) > -1e-14 and min(np.abs(p[q] - p[k]).max() for k in (a, b, c)) > 1e-9 for q in L): continue
+            j = np.linalg.norm(p[a] - p[c]); m = (j, i) if m is None or j < m[0] else m
+        if m is None: # polygone dégénéré : on retire le point le plus plat
+            i = min(range(len(L)), key=lambda i: abs(tour(L[i - 1], L[i], L[(i + 1) % len(L)])))
+        else: i = m[1]; R.append((L[i - 1], L[i], L[(i + 1) % len(L)]))
+        L.pop(i)
+    return R + [tuple(L)]
 def tris(o):
     """Triangles avec normales lissées sous l'angle de pli ; renvoie {matière: (pos, nrm, uv)}"""
     if '_t' in o: return o['_t']
@@ -181,8 +200,8 @@ def tris(o):
             if fl & 0x10:
                 nn = sum((F[k][3] * F[k][4] for k in at[i] if F[k][3] @ n >= c), np.zeros(3)); q = np.linalg.norm(nn); nn = nn / q if q > 1e-12 else n
             vs.append((V[i], nn, (u * o['rep'][0] + o['off'][0], v * o['rep'][1] + o['off'][1])))
-        for k in range(1, len(vs) - 1):
-            for w in (vs[0], vs[k], vs[k + 1]): P.append(w[0]); N.append(w[1]); U.append(w[2])
+        for t in decoupe([w[0] for w in vs], n):
+            for w in (vs[t[0]], vs[t[1]], vs[t[2]]): P.append(w[0]); N.append(w[1]); U.append(w[2])
     o['_t'] = res = {k: tuple(np.array(x) for x in v) for k, v in res.items()}
     return res
 
@@ -274,6 +293,7 @@ def model(path, chain, over={}):
             tex = ob['tex']
             for x in ch:
                 if isinstance(x, dict) and x.get('tex'): tex = x['tex']
+            tex = next((t for r, t in cfg.get('peint', {}).items() if re.search(r, ob['name'])), tex) # pièces dont la livrée est posée par une animation
             tp = None
             if tex:
                 tp = locate(tex, os.path.dirname(ac)) or locate(tex, here) or locate(os.path.basename(tex), os.path.dirname(ac))

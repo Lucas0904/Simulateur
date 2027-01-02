@@ -130,3 +130,5 @@ html.tel #bord{display:none!important}html.tel,html.tel body{background:#000}htm
 .mnl{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px 14px}.mnl label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;font-size:14px}.mnl label.on{background:rgba(255,200,80,.2)}.mnl select{max-width:180px}body.avecmanette #stick{opacity:.16}
 #rep.ral{flex-wrap:wrap}#rep.ral input{order:9;flex:1 1 60%}#rep.ral span{order:10}
 .ral-on #inst{display:none!important}
+
+body.planeur :is(#bap,#bflap,#bgo,#bspoil,#brev,#bgear,#bmcdu,[data-a=flapu],[data-a=sys]){display:none}

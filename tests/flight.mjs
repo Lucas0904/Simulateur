@@ -22,7 +22,7 @@ const EXP = { // décollage (m), montée (ft/min), vitesse max palier (kt vraie 
   a380: { to: [1100, 2400], climb: [2300, 5800], mach: [0.86, 0.91, 37000], vs1: [130, 172], vs0: [98, 122] },
   rafale: { to: [250, 800], climb: [15000, 62000], mach: [1.5, 2.1, 36000], vs1: [85, 125], vs0: [80, 120] },
 };
-for (const id in PLANES) {
+for (const id in PLANES) { if (PLANES[id].planeur) continue;
   if (only && id !== only) continue;
   const s = PLANES[id], X = EXP[id] || {}; console.log(s.name);
   const nav = f => new Autopilot(f), dt = 1 / 60;

@@ -11,7 +11,7 @@ const run = (f, t) => { for (let i = 0; i < t / dt; i++) f.step(dt); };
 const air = (s, v, flap, gear, gam = 0) => { const f = new Flight(s, world()); f.placeInAir(0, Y, 900, 90, v, gam, flap, gear); return f; };
 // ralentissement au ralenti, en kt par mille nautique
 const decel = (s, v, flap, gear, gam = 0) => { const f = air(s, v, flap, gear, gam); f.in.thr = 0; f.eng.forEach(e => e.n = 0); const v0 = f.d.cas; let d = 0; for (let i = 0; i < 600; i++) { f.step(dt); d += f.d.gs * dt; } return (v0 - f.d.cas) / d * NM; };
-for (const id in PLANES) {
+for (const id in PLANES) { if (PLANES[id].planeur) continue;
   if (only && id !== only) continue;
   const s = PLANES[id], last = s.flaps.length - 1; console.log(s.name);
   const g0 = s.fixedGear ? 1 : 0;
